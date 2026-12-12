@@ -86,7 +86,11 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - **Borrar cuenta** (desactivar) y **recuperarla** dentro de los 30 días.
 - Leer un perfil respetando `can_view_profile` (ficha básica o perfil completo).
 
-### 3. `social`: seguidores y grupos
+### 3. `social` ✅: seguidores y grupos
+**API:** `follow`, `unfollow`, `removeFollower`, `listFollowRequests`, `acceptFollowRequest`, `rejectFollowRequest`, `listFollowers`, `listFollowing`, `listMyGroups`, `createGroup`, `renameGroup`, `deleteGroup`, `listGroupMembers`, `addGroupMember`, `removeGroupMember`.
+
+**Detalles:** el estado del follow lo decide la BD; `follow` es idempotente. Las listas se paginan por `(accepted_at, id)`. "Amigos cercanos" no se puede borrar ni renombrar.
+
 - Seguir y dejar de seguir; la BD decide si el follow queda aceptado o pendiente.
 - Solicitudes: listar las pendientes, aceptar, rechazar y eliminar seguidores.
 - Listas de seguidores y seguidos (solo si `can_view_profile`).
