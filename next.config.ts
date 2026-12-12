@@ -45,6 +45,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false, // no anunciar el framework
+  experimental: {
+    // Next guarda en memoria el cuerpo de cada petición que pasa por el proxy:
+    // se acota (imágenes de 10 MB + margen). Los cuerpos lentos los corta nginx.
+    proxyClientMaxBodySize: "11mb",
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

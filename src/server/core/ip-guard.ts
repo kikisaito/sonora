@@ -1,0 +1,127 @@
+/**
+ * Primera barrera anti-DoS en la capa de aplicación (L7). Se ejecuta en el
+ * proxy de Next.js ANTES de cualquier ruta, solo en memoria: rechazar una
+ * petición cuesta microsegundos y nunca toca la base de datos.
+ *
+ * - Cubo de fichas (token bucket) por IP: permite ráfagas normales y corta
+ *   las inundaciones con 429 + Retry-After.
+ * - Reglas más estrictas para las rutas de login (fuerza bruta).
+ * - Cubo global del proceso: si llegan demasiadas peticiones en total
+ *   (muchas IPs a la vez), responde 503 en vez de colapsar.
+ * - Tabla acotada (LRU): rotar millones de IPs no agota la memoria.
+ * - IPv6 se agrupa por /64 (un atacante suele tener un /64 entero).
+ *
+ * No sustituye a una CDN/WAF: un ataque volumétrico (L3/L4) satura la red
+ * antes de llegar aquí. Ver docs/SEGURIDAD.md §7.
+ */
+
+export interface GuardDecision {
+  ok: boolean;
+  status?: 429 | 503;
+  retryAfterSec?: number;
+}
+
+interface Rule {
+  /** Peticiones que se pueden hacer de golpe. */
+  burst: number;
+  /** Fichas que se recuperan por segundo (ritmo sostenido). */
+  perSec: number;
+}
+
+export interface GuardOptions {
+  maxEntries?: number;
+  /** Límite global del proceso (todas las IPs). */
+  globalBurst?: number;
+  globalPerSec?: number;
+}
+
+/** Reglas por prefijo de ruta; gana el primer prefijo que coincide. */
+const RULES: [prefix: string, rule: Rule][] = [
+  ["/api/auth/sign-in", { burst: 10, perSec: 0.2 }],
+  ["/api/auth/sign-up", { burst: 5, perSec: 0.05 }],
+  ["/api/auth/request-password-reset", { burst: 3, perSec: 0.02 }],
+  ["/api/auth/forget-password", { burst: 3, perSec: 0.02 }],
+  ["/api/auth", { burst: 30, perSec: 1 }],
+  ["/api", { burst: 120, perSec: 10 }],
+];
+/** Páginas y demás. */
+const DEFAULT_RULE: Rule = { burst: 200, perSec: 20 };
+
+interface Bucket {
+  tokens: number;
+  updatedAt: number;
+}
+
+function ruleFor(path: string): { name: string; rule: Rule } {
+  for (const [prefix, rule] of RULES) if (path.startsWith(prefix)) return { name: prefix, rule };
+  return { name: "*", rule: DEFAULT_RULE };
+}
+
+/** Normaliza la IP: IPv6 agrupada por /64, IPv4 tal cual. */
+export function ipKey(ip: string): string {
+  const clean = ip.trim().toLowerCase().replace(/^::ffff:/, "");
+  if (!clean.includes(":")) return clean;
+  // Expande "::" lo justo para quedarnos con los 4 primeros grupos (/64)
+  const [head = "", tail = ""] = clean.split("::");
+  const h = head ? head.split(":") : [];
+  const t = tail ? tail.split(":") : [];
+  const groups = clean.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
+  return `${groups.slice(0, 4).map((g) => g || "0").join(":")}::/64`;
+}
+
+function take(b: Bucket, rule: Rule, now: number): number {
+  const elapsed = Math.max(0, now - b.updatedAt) / 1000;
+  b.tokens = Math.min(rule.burst, b.tokens + elapsed * rule.perSec);
+  b.updatedAt = now;
+  if (b.tokens >= 1) {
+    b.tokens -= 1;
+    return 0;
+  }
+  return Math.ceil((1 - b.tokens) / rule.perSec); // segundos hasta la siguiente ficha
+}
+
+export function createIpGuard(opts: GuardOptions = {}) {
+  const maxEntries = opts.maxEntries ?? 100_000;
+  const globalRule: Rule = { burst: opts.globalBurst ?? 5_000, perSec: opts.globalPerSec ?? 1_500 };
+  const buckets = new Map<string, Bucket>();
+  const global: Bucket = { tokens: globalRule.burst, updatedAt: 0 };
+
+  return {
+    check(ip: string, path: string, now: number = Date.now()): GuardDecision {
+      // 1) Límite global del proceso: protege CPU y memoria frente a muchas IPs
+      const globalWait = take(global, globalRule, now);
+      if (globalWait > 0) return { ok: false, status: 503, retryAfterSec: Math.max(1, globalWait) };
+
+      // 2) Límite por IP y tipo de ruta
+      const { name, rule } = ruleFor(path);
+      const key = `${name}|${ipKey(ip)}`;
+      let b = buckets.get(key);
+      if (b) {
+        buckets.delete(key); // LRU: se reinserta al final
+      } else {
+        b = { tokens: rule.burst, updatedAt: now };
+        if (buckets.size >= maxEntries) buckets.delete(buckets.keys().next().value!); // expulsa el más antiguo
+      }
+      buckets.set(key, b);
+      const wait = take(b, rule, now);
+      return wait > 0 ? { ok: false, status: 429, retryAfterSec: wait } : { ok: true };
+    },
+    size: () => buckets.size,
+  };
+}
+
+/**
+ * IP del cliente según la cabecera del proxy de confianza (CLIENT_IP_HEADER).
+ * En x-forwarded-for se usa la ÚLTIMA entrada: la añade nuestro proxy; las
+ * anteriores las puede inventar el cliente.
+ */
+export function clientIp(headers: Headers, headerName = process.env.CLIENT_IP_HEADER || "x-forwarded-for"): string {
+  const raw = headers.get(headerName);
+  if (!raw) return "unknown";
+  const parts = raw.split(",").map((s) => s.trim()).filter(Boolean);
+  const ip = headerName.toLowerCase() === "x-forwarded-for" ? parts.at(-1) : parts[0];
+  return ip && ip.length <= 64 ? ip : "unknown";
+}
+
+/** Instancia del proceso. */
+export const ipGuard = createIpGuard();
