@@ -1,6 +1,6 @@
 # Sonora — Arquitectura del backend
 
-> Versión 0.1 · 12/12/2026
+> Versión 0.2 · 12/12/2026 · Todos los módulos del backend implementados y probados (91 pruebas)
 > Complementa [REQUISITOS.md](REQUISITOS.md), [DISENO_BD.md](DISENO_BD.md) y [STACK.md](STACK.md).
 
 ## 1. Capas
@@ -39,20 +39,20 @@
 | # | Módulo | Requisitos | Tablas de las que es dueño | Depende de |
 |---|--------|-----------|----------------------------|------------|
 | 0 | `core` ✅ | — | — | — |
-| 1 | `auth` | M1 | `users` (alta), `user_identities`, `sessions`, `verifications` | core, mail |
-| 2 | `users` | M2 | `users` (perfil), `user_favorite_genres`, `username_reservations` | core, media, catalog |
-| 3 | `social` | M3 | `follows`, `audience_groups`, `audience_group_members` | core, users |
-| 4 | `catalog` | M4 (parte) | `genres`, `genre_aliases`, `artists`, `artist_aliases`, `songs`, `provider_tracks`, `song_artists`, `song_genres` | core |
-| 5 | `media` | M2, M4 | `storage_deletions` (la procesa) | core |
-| 6 | `posts` | M4 | `posts`, `post_audience`, `hashtags`, `post_hashtags`, `post_mentions` | core, catalog, media, social |
-| 7 | `interactions` | M7 | `likes`, `saves` | core, posts |
-| 8 | `playback` | M6 | `plays` | core, catalog, posts |
-| 9 | `feed` | M5, M10 | `feed_sessions`, `feed_session_items`, `post_impressions` | core, posts, reco |
-| 10 | `reco` | M10, M11 | `user_genre_affinity`, `user_artist_affinity`, `user_similarity`, `pymk_suggestions`, `pymk_dismissed`, `reco_queue` | core |
-| 11 | `search` | M5 | — (solo lee) | core |
-| 12 | `moderation` | M8, M9 | `reports`, `moderation_log`, `users` (suspensión y roles), `posts` (ocultar) | core, users, posts |
-| 13 | `mail` | M1 | — | core |
-| — | `worker` | — | — (orquesta tareas) | reco, media, catalog, auth, moderation |
+| 1 | `auth` ✅ | M1 | `users` (alta), `user_identities`, `sessions`, `verifications` | core, mail |
+| 2 | `users` ✅ | M2 | `users` (perfil), `user_favorite_genres`, `username_reservations` | core, media, catalog |
+| 3 | `social` ✅ | M3 | `follows`, `audience_groups`, `audience_group_members` | core, users |
+| 4 | `catalog` ✅ | M4 (parte) | `genres`, `genre_aliases`, `artists`, `artist_aliases`, `songs`, `provider_tracks`, `song_artists`, `song_genres` | core |
+| 5 | `media` ✅ | M2, M4 | `storage_deletions` (la procesa) | core |
+| 6 | `posts` ✅ | M4 | `posts`, `post_audience`, `hashtags`, `post_hashtags`, `post_mentions` | core, catalog, media, social |
+| 7 | `interactions` ✅ | M7 | `likes`, `saves` | core, posts |
+| 8 | `playback` ✅ | M6 | `plays` | core, catalog, posts |
+| 9 | `feed` ✅ | M5, M10 | `feed_sessions`, `feed_session_items`, `post_impressions` | core, posts, reco |
+| 10 | `reco` ✅ | M10, M11 | `user_genre_affinity`, `user_artist_affinity`, `user_similarity`, `pymk_suggestions`, `pymk_dismissed`, `reco_queue` | core |
+| 11 | `search` ✅ | M5 | — (solo lee) | core |
+| 12 | `moderation` ✅ | M8, M9 | `reports`, `moderation_log`, `users` (suspensión y roles), `posts` (ocultar) | core, users, posts |
+| 13 | `mail` ✅ | M1 | — | core |
+| — | `worker` ✅ | — | — (orquesta tareas) | reco, media, catalog, auth, moderation |
 
 ### 0. `core` ✅ (hecho)
 La base que usan todos: configuración validada (`env`), cliente de BD con tipos generados (`db`, `withTx`), errores (`AppError`, `fromDbError`), identidad de quien pide (`Viewer`, `requireViewer`, `requireStaff`) y paginación por cursor.
@@ -169,11 +169,19 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - **Personas que quizá conozcas:** lectura de `pymk_suggestions` y descartar sugerencias.
 - Es el único módulo que conoce los algoritmos. Si un día se usa Neo4j, solo cambia aquí.
 
-### 11. `search`: búsqueda
+### 11. `search` ✅: búsqueda
+**API:** `search(viewer, q, { types?, limit? })` → `{ songs, artists, users, hashtags, posts }`.
+
+**Detalles:** nombres con `ILIKE` + similitud trigram sin tildes (usa los índices GIN); posts con `websearch_to_tsquery('spanish', …)` (admite comillas y `-palabra`). El lematizador de español de Postgres no siempre une singular y plural ("atardeceres" ≠ "atardecer").
+
 - Una búsqueda que devuelve canciones, artistas, usuarios y hashtags (trigram, sin tildes), y posts por texto completo en español.
 - Los resultados de posts y perfiles pasan por las reglas de acceso.
 
-### 12. `moderation`: reportes y staff
+### 12. `moderation` ✅: reportes y staff
+**API:** `report`, `listReports`, `hidePost`, `unhidePost`, `deletePostAsStaff`, `suspendUser`, `reactivateUser`, `changeRole`, `resolveReport`, `dismissReport`, `mergeSongs`, `mergeArtists`, `listModerationLog`.
+
+**Detalles:** cada acción comprueba `can_moderate_user` y escribe la auditoría en la misma transacción. Al resolver con una acción se puede pasar `reportId` para cerrar el reporte a la vez. Suspender cierra las sesiones del usuario.
+
 - **Reportar** un post o un usuario (spam, contenido ofensivo, suplantación).
 - **Panel del staff:** reportes pendientes, ocultar y mostrar posts, borrar posts, suspender y reactivar usuarios, cambiar roles (solo Dev) y unir duplicados del catálogo.
 - Cada acción comprueba `can_moderate_user` y escribe en `moderation_log` **en la misma transacción**.
@@ -211,14 +219,14 @@ tests/modules/posts.test.ts   # pruebas contra la BD de pruebas
 
 | Paso | Módulos | Resultado visible |
 |------|---------|-------------------|
-| 1 | `catalog` | Buscar canciones en Deezer/iTunes y guardarlas sin duplicados |
+| 1 | `catalog` ✅ | Buscar canciones en Deezer/iTunes y guardarlas sin duplicados |
 | 2 | `mail` + `auth` | Registro, verificación, Google y sesiones |
 | 3 | `users` + `media` | Onboarding y perfil editable con fotos |
-| 4 | `social` | Seguir, solicitudes y grupos |
+| 4 | `social` ✅ | Seguir, solicitudes y grupos |
 | 5 | `posts` + `interactions` | Publicar, editar, borrar, likes y guardados |
 | 6 | `playback` + `feed` (Explorar y Siguiendo) | Feeds y reproducción |
 | 7 | `reco` + worker + `feed` (Para ti) | Recomendaciones y personas que quizá conozcas |
-| 8 | `search` | Buscador |
-| 9 | `moderation` | Reportes y panel del staff |
+| 8 | `search` ✅ | Buscador |
+| 9 | `moderation` ✅ | Reportes y panel del staff |
 
 `catalog` va primero porque no depende de nadie y permite probar contra los proveedores reales desde el inicio, incluido el spike de sus términos de uso.
