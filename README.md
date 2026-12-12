@@ -65,6 +65,7 @@ Los puertos de Postgres no son los estándar (5432) para no chocar con un Postgr
 | `npm run db:types` | Regenera los tipos de Kysely desde la BD |
 | `npm run typecheck` | Comprueba los tipos de TypeScript |
 | `npm run lint` | ESLint |
+| `npm run seed:demo` | Crea 10 personas, 18 publicaciones con canciones reales de Deezer, follows y me gusta (**solo BD local**; contraseña: `DEMO_PASSWORD` de tu `.env`) |
 | `npm run worker -- --once <tarea>` | Ejecuta una tarea una vez: `reco-recompute`, `daily-purge`, `storage-cleanup`, `plays-partitions`, `catalog-availability` |
 
 Prueba directa de las reglas SQL:

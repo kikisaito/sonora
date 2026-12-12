@@ -18,7 +18,8 @@
     "test": "vitest run",
     "worker": "tsx --env-file=.env src/worker/index.ts",
     "pretest": "npm run db:test:migrate",
-    "test:stress": "npm run db:test:migrate && vitest run --mode stress"
+    "test:stress": "npm run db:test:migrate && vitest run --mode stress",
+    "seed:demo": "tsx --env-file=.env scripts/seed-demo.mts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",

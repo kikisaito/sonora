@@ -56,7 +56,7 @@ export function PostCard({ post: initial, queue }: { post: PostView; queue?: Pos
       <div className="group relative">
         <Link href={`/p/${post.id}`} aria-label={`Ver ${post.song.title}`}>
           {post.imageUrl ? (
-            <img src={post.imageUrl} alt={`Portada de ${post.song.title}`} className="block w-full object-cover" loading="lazy" />
+            <img src={post.imageUrl} alt={`Portada de ${post.song.title}`} className="block min-h-48 w-full bg-muted object-cover" loading="lazy" />
           ) : (
             <div className="grid aspect-square place-items-center bg-gradient-to-br from-primary/80 to-indigo-900 text-5xl">🎶</div>
           )}
