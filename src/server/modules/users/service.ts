@@ -133,7 +133,7 @@ export function getProfileById(viewer: Viewer, id: string): Promise<Profile> {
 export async function getMyAccount(viewer: Pick<Viewer, "id">) {
   const u = await db()
     .selectFrom("users")
-    .select(["id", "email", "username", "display_name", "avatar_path", "is_private", "role", "onboarding_completed_at", "terms_version", "username_changed_at"])
+    .select(["id", "email", "username", "display_name", "avatar_path", "is_private", "role", "onboarding_completed_at", "terms_version", "username_changed_at", "two_factor_enabled"])
     .where("id", "=", viewer.id)
     .executeTakeFirst();
   if (!u) throw new AppError("NOT_FOUND", "Cuenta no encontrada");
@@ -148,6 +148,9 @@ export async function getMyAccount(viewer: Pick<Viewer, "id">) {
     role: u.role,
     onboarded: u.onboarding_completed_at !== null,
     mustAcceptTerms: u.terms_version !== TERMS_VERSION,
+    mfaEnabled: u.two_factor_enabled,
+    /** Staff sin MFA: la app debe pedirle que lo active antes de moderar. */
+    mustEnableMfa: (u.role === "admin" || u.role === "dev") && !u.two_factor_enabled,
     nextUsernameChangeAt: nextUsernameChangeAt && nextUsernameChangeAt > new Date() ? nextUsernameChangeAt : null,
   };
 }

@@ -12,6 +12,8 @@ export interface Viewer {
   role: Role;
   /** true si ya eligió @usuario y géneros (onboarding completo) */
   onboarded: boolean;
+  /** true si tiene la verificación en dos pasos activada */
+  mfa?: boolean;
 }
 
 export function isStaff(v: Viewer): boolean {
@@ -25,8 +27,14 @@ export function requireViewer(v: Viewer | null): Viewer {
   return v;
 }
 
+/**
+ * Exige rol de staff Y verificación en dos pasos activada. La BD lo vuelve a
+ * comprobar (is_staff, can_moderate_user), así que un Viewer falsificado no
+ * basta.
+ */
 export function requireStaff(v: Viewer | null): Viewer {
   const viewer = requireViewer(v);
   if (!isStaff(viewer)) throw new AppError("FORBIDDEN", "Solo para moderadores");
+  if (!viewer.mfa) throw new AppError("FORBIDDEN", "Activa la verificación en dos pasos para usar las herramientas de moderación");
   return viewer;
 }

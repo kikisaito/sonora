@@ -14,13 +14,13 @@ EXCEPTION WHEN OTHERS THEN
   END IF;
 END $$;
 
-INSERT INTO users (id, email, email_verified, username, display_name, is_private, role) VALUES
- ('00000000-0000-0000-0000-00000000000a', 'ana@x.test',   true, 'ana',   'Ana',   false, 'user'),
- ('00000000-0000-0000-0000-00000000000b', 'beto@x.test',  true, 'beto',  'Beto',  true,  'user'),
- ('00000000-0000-0000-0000-00000000000c', 'carla@x.test', true, 'carla', 'Carla', false, 'user'),
- ('00000000-0000-0000-0000-00000000000d', 'dani@x.test',  true, 'dani',  'Dani',  false, 'user'),
- ('00000000-0000-0000-0000-0000000000ad', 'adm@x.test',   true, 'adm',   'Admin', false, 'admin'),
- ('00000000-0000-0000-0000-0000000000de', 'dev@x.test',   true, 'dev',   'Dev',   false, 'dev');
+INSERT INTO users (id, email, email_verified, username, display_name, is_private, role, two_factor_enabled) VALUES
+ ('00000000-0000-0000-0000-00000000000a', 'ana@x.test',   true, 'ana',   'Ana',   false, 'user', false),
+ ('00000000-0000-0000-0000-00000000000b', 'beto@x.test',  true, 'beto',  'Beto',  true,  'user', false),
+ ('00000000-0000-0000-0000-00000000000c', 'carla@x.test', true, 'carla', 'Carla', false, 'user', false),
+ ('00000000-0000-0000-0000-00000000000d', 'dani@x.test',  true, 'dani',  'Dani',  false, 'user', false),
+ ('00000000-0000-0000-0000-0000000000ad', 'adm@x.test',   true, 'adm',   'Admin', false, 'admin', true),
+ ('00000000-0000-0000-0000-0000000000de', 'dev@x.test',   true, 'dev',   'Dev',   false, 'dev', true);
 
 INSERT INTO songs (id, isrc, title) VALUES ('00000000-0000-0000-0000-000000000501', 'TEST00000001', 'Canción');
 
@@ -65,7 +65,12 @@ BEGIN
   -- Staff: no ve lo no público salvo que esté reportado (decisión 25)
   ASSERT NOT can_view_post(adm, p_beto), 'staff sin reporte no ve';
   INSERT INTO reports (reporter_id, target_post_id, reason) VALUES (carla, p_beto, 'spam');
-  ASSERT can_view_post(adm, p_beto), 'staff con reporte ve';
+  ASSERT can_view_post(adm, p_beto), 'staff con reporte (y MFA) ve';
+  -- Sin MFA, el staff no tiene poderes (migración _mfa.sql)
+  UPDATE users SET two_factor_enabled = false WHERE id = adm;
+  ASSERT NOT can_view_post(adm, p_beto), 'staff sin MFA no ve lo reportado';
+  ASSERT NOT can_moderate_user(adm, carla), 'staff sin MFA no modera';
+  UPDATE users SET two_factor_enabled = true WHERE id = adm;
 
   -- Grupo "Amigos cercanos": solo seguidores
   INSERT INTO audience_group_members (group_id, member_id) VALUES (cf_ana, carla);

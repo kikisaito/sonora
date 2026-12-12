@@ -29,9 +29,9 @@ export async function getViewer(headers: Headers): Promise<SessionUser | null> {
   if (!session) return null;
   const u = await db()
     .selectFrom("users")
-    .select(["id", "email", "role", "status", "onboarding_completed_at", "email_verified"])
+    .select(["id", "email", "role", "status", "onboarding_completed_at", "email_verified", "two_factor_enabled"])
     .where("id", "=", session.user.id)
     .executeTakeFirst();
   if (!u || u.status !== "active" || !u.email_verified) return null;
-  return { id: u.id, email: u.email, role: u.role, onboarded: u.onboarding_completed_at !== null };
+  return { id: u.id, email: u.email, role: u.role, onboarded: u.onboarding_completed_at !== null, mfa: u.two_factor_enabled };
 }

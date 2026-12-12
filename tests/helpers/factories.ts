@@ -12,7 +12,7 @@ export interface TestUser extends Viewer {
 
 /** Crea un usuario verificado y con onboarding completo. */
 export async function createUser(
-  opts: { username?: string; role?: Role; isPrivate?: boolean; emailVerified?: boolean } = {},
+  opts: { username?: string; role?: Role; isPrivate?: boolean; emailVerified?: boolean; mfa?: boolean } = {},
 ): Promise<TestUser> {
   const username = opts.username ?? `u${next()}`.slice(0, 30);
   const email = `${username}@test.local`;
@@ -26,10 +26,12 @@ export async function createUser(
       role: opts.role ?? "user",
       is_private: opts.isPrivate ?? false,
       onboarding_completed_at: new Date(),
+      // El staff debe tener MFA; para probar lo contrario, pasar mfa: false
+      two_factor_enabled: opts.mfa ?? (opts.role === "admin" || opts.role === "dev"),
     })
-    .returning(["id", "role"])
+    .returning(["id", "role", "two_factor_enabled"])
     .executeTakeFirstOrThrow();
-  return { id: row.id, role: row.role, onboarded: true, username, email };
+  return { id: row.id, role: row.role, onboarded: true, mfa: row.two_factor_enabled, username, email };
 }
 
 /** Crea una canción mínima en el catálogo (sin pasar por el proveedor). */

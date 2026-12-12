@@ -38,6 +38,7 @@ export interface GuardOptions {
 /** Reglas por prefijo de ruta; gana el primer prefijo que coincide. */
 const RULES: [prefix: string, rule: Rule][] = [
   ["/api/auth/sign-in", { burst: 10, perSec: 0.2 }],
+  ["/api/auth/two-factor/verify", { burst: 10, perSec: 0.2 }],
   ["/api/auth/sign-up", { burst: 5, perSec: 0.05 }],
   ["/api/auth/request-password-reset", { burst: 3, perSec: 0.02 }],
   ["/api/auth/forget-password", { burst: 3, perSec: 0.02 }],

@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { twoFactor } from "better-auth/plugins";
 import pg from "pg";
 import { env } from "../../core/env";
 import { sendPasswordResetEmail, sendVerificationEmail } from "../mail";
@@ -33,6 +34,11 @@ function createAuth() {
         "/forget-password": { window: 600, max: 3 },
         "/reset-password": { window: 600, max: 5 },
         "/send-verification-email": { window: 600, max: 3 },
+        // Segundo factor: además del bloqueo por cuenta (10 fallos → 15 min)
+        "/two-factor/verify-totp": { window: 60, max: 5 },
+        "/two-factor/verify-backup-code": { window: 60, max: 5 },
+        "/two-factor/enable": { window: 600, max: 5 },
+        "/two-factor/disable": { window: 600, max: 5 },
       },
     },
     advanced: {
@@ -109,6 +115,30 @@ function createAuth() {
           },
         }
       : {},
+
+    // MFA (OWASP A07, ASVS 2.7/2.8): TOTP con app autenticadora + 10 códigos
+    // de respaldo. Secreto y códigos cifrados en la BD. Tras 10 fallos seguidos
+    // del segundo factor, la cuenta se bloquea 15 minutos.
+    plugins: [
+      twoFactor({
+        issuer: "Sonora",
+        totpOptions: { digits: 6, period: 30 },
+        backupCodeOptions: { amount: 10, length: 10, storeBackupCodes: "encrypted" },
+        accountLockout: { enabled: true, maxFailedAttempts: 10, durationSeconds: 900 },
+        schema: {
+          user: { fields: { twoFactorEnabled: "two_factor_enabled" } },
+          twoFactor: {
+            modelName: "two_factors",
+            fields: {
+              userId: "user_id",
+              backupCodes: "backup_codes",
+              failedVerificationCount: "failed_verification_count",
+              lockedUntil: "locked_until",
+            },
+          },
+        },
+      }),
+    ],
 
     databaseHooks: {
       user: {

@@ -493,6 +493,16 @@ export interface StorageDeletions {
   queued_at: Generated<Timestamp>;
 }
 
+export interface TwoFactors {
+  backup_codes: string;
+  failed_verification_count: Generated<number>;
+  id: Generated<string>;
+  locked_until: Timestamp | null;
+  secret: string;
+  user_id: string;
+  verified: Generated<boolean>;
+}
+
 export interface UserArtistAffinity {
   artist_id: string;
   score: number;
@@ -555,6 +565,7 @@ export interface Users {
   suspended_by: string | null;
   terms_accepted_at: Timestamp | null;
   terms_version: string | null;
+  two_factor_enabled: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   username: string | null;
   username_changed_at: Timestamp | null;
@@ -627,6 +638,7 @@ export interface DB {
   song_genres: SongGenres;
   songs: Songs;
   storage_deletions: StorageDeletions;
+  two_factors: TwoFactors;
   user_artist_affinity: UserArtistAffinity;
   user_favorite_genres: UserFavoriteGenres;
   user_genre_affinity: UserGenreAffinity;
