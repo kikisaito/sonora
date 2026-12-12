@@ -1,0 +1,51 @@
+import { db } from "../../core/db";
+import { sendWelcomeEmail } from "../mail";
+
+/**
+ * Borra la cuenta sin verificar que use este email (y en cascada sus
+ * identidades y sesiones). Nunca toca una cuenta verificada.
+ */
+export async function purgeUnverifiedUser(email: string): Promise<number> {
+  const res = await db().deleteFrom("users").where("email", "=", email.toLowerCase()).where("email_verified", "=", false).executeTakeFirst();
+  return Number(res.numDeletedRows);
+}
+
+/** Registros sin verificar más antiguos que `hours` (lo ejecuta el worker). */
+export async function purgeStaleUnverifiedUsers(hours = 24): Promise<number> {
+  const res = await db()
+    .deleteFrom("users")
+    .where("email_verified", "=", false)
+    .where("created_at", "<", new Date(Date.now() - hours * 3_600_000))
+    .executeTakeFirst();
+  return Number(res.numDeletedRows);
+}
+
+/** Borra sesiones y tokens de verificación caducados (lo ejecuta el worker). */
+export async function purgeExpiredAuthData(): Promise<void> {
+  const now = new Date();
+  await db().deleteFrom("sessions").where("expires_at", "<", now).execute();
+  await db().deleteFrom("verifications").where("expires_at", "<", now).execute();
+}
+
+/**
+ * Envía el correo de bienvenida una sola vez: la marca se pone antes de
+ * enviar, de forma atómica, para que dos llamadas simultáneas no lo dupliquen.
+ */
+export async function sendWelcomeIfNeeded(userId: string): Promise<boolean> {
+  const row = await db()
+    .updateTable("users")
+    .set({ welcome_email_sent_at: new Date() })
+    .where("id", "=", userId)
+    .where("welcome_email_sent_at", "is", null)
+    .where("email_verified", "=", true)
+    .returning(["email", "display_name"])
+    .executeTakeFirst();
+  if (!row) return false;
+  await sendWelcomeEmail(row.email, row.display_name);
+  return true;
+}
+
+/** Cierra todas las sesiones de un usuario (suspensión, desactivación). */
+export async function revokeUserSessions(userId: string): Promise<void> {
+  await db().deleteFrom("sessions").where("user_id", "=", userId).execute();
+}

@@ -57,7 +57,16 @@
 ### 0. `core` ✅ (hecho)
 La base que usan todos: configuración validada (`env`), cliente de BD con tipos generados (`db`, `withTx`), errores (`AppError`, `fromDbError`), identidad de quien pide (`Viewer`, `requireViewer`, `requireStaff`) y paginación por cursor.
 
-### 1. `auth`: cuentas y sesiones
+### 1. `auth` ✅: cuentas y sesiones
+**API (`index.ts`):** `auth()` (instancia de Better Auth), `getViewer(headers)`, `purgeUnverifiedUser`, `purgeStaleUnverifiedUsers`, `purgeExpiredAuthData`, `sendWelcomeIfNeeded`, `revokeUserSessions`. Rutas HTTP en `src/app/api/auth/[...all]/route.ts`.
+
+**Detalles de la implementación:**
+- Better Auth 1.7 ya impide por defecto unir Google a una cuenta sin verificar (`requireLocalEmailVerified`). Para que el dueño real no quede bloqueado, `mapProfileToUser` de Google borra antes la cuenta sin verificar con ese email.
+- Los registros sin verificar caducan a las 24 h (tarea del worker).
+- Los ids los genera la BD (`generateId: false` → `uuid_v7()`). Sesiones de 30 días.
+- El login con Google solo se activa si `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` están definidos.
+
+**Diseño original:**
 - Configura **Better Auth** sobre nuestras tablas (`users`, `user_identities`, `sessions`, `verifications`).
 - Registro con email y contraseña con **correo de verificación**, login con **Google**, cierre de sesión y recuperación de contraseña.
 - **Defensa contra el secuestro de cuentas:** una cuenta sin verificar nunca se une a un login de Google, y se borra si alguien entra con Google usando ese email.
@@ -139,8 +148,10 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - **Panel del staff:** reportes pendientes, ocultar y mostrar posts, borrar posts, suspender y reactivar usuarios, cambiar roles (solo Dev) y unir duplicados del catálogo.
 - Cada acción comprueba `can_moderate_user` y escribe en `moderation_log` **en la misma transacción**.
 
-### 13. `mail`: correos
-- Plantillas con React Email: verificación, bienvenida (con enlaces a los términos y la privacidad) y recuperación de contraseña.
+### 13. `mail` ✅: correos
+**API:** `sendVerificationEmail`, `sendWelcomeEmail`, `sendPasswordResetEmail`. Las plantillas son HTML simple en `templates.ts` (se descartó React Email: para 3 correos no compensaba la dependencia). Las pruebas leen la bandeja de Mailpit.
+
+- Plantillas: verificación, bienvenida (con enlaces a los términos y la privacidad) y recuperación de contraseña.
 - Envío por SMTP (Mailpit en local, Resend en producción).
 
 ### `worker`: tareas en segundo plano

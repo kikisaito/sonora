@@ -24,7 +24,7 @@
 | Login | **Better Auth** | Google OAuth, email + contraseña con verificación y sesiones guardadas en nuestra Postgres (ver §3) |
 | Tareas en segundo plano | **pg-boss** (en el *worker*) | Cola y tareas programadas (cada 5 min, diarias, mensuales) guardadas en la misma Postgres, sin Redis |
 | Imágenes | API **S3** + **sharp** | Las fotos se comprimen en el navegador y se validan y redimensionan en el servidor |
-| Correos | **Nodemailer** (SMTP) + **React Email** | Plantillas en React; el SMTP se cambia por configuración |
+| Correos | **Nodemailer** (SMTP) + plantillas HTML propias | El SMTP se cambia por configuración. React Email se descartó al implementar: para 3 correos no compensaba |
 | Validación | **Zod** | Formularios, Server Actions y respuestas del proveedor de música |
 | Estado del cliente | **TanStack Query** (feeds infinitos) + **Zustand** (reproductor) | El reproductor vive en el layout raíz y no se corta al navegar |
 | Pruebas | **Vitest** + **Playwright** | Las reglas de privacidad se prueban contra una Postgres real |
