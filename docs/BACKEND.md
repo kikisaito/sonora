@@ -62,6 +62,8 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 ### 1. `auth` ✅: cuentas y sesiones
 **API (`index.ts`):** `auth()` (instancia de Better Auth), `getViewer(headers)`, `purgeUnverifiedUser`, `purgeStaleUnverifiedUsers`, `purgeExpiredAuthData`, `sendWelcomeIfNeeded`, `revokeUserSessions`. Rutas HTTP en `src/app/api/auth/[...all]/route.ts`.
 
+**MFA (v1.2):** plugin `twoFactor` (TOTP + 10 códigos de respaldo cifrados, bloqueo de la cuenta tras 10 fallos). `Viewer.mfa` indica si está activo; `requireStaff` y la BD exigen MFA al staff. Ver SEGURIDAD.md §9.
+
 **Detalles de la implementación:**
 - Better Auth 1.7 ya impide por defecto unir Google a una cuenta sin verificar (`requireLocalEmailVerified`). Para que el dueño real no quede bloqueado, `mapProfileToUser` de Google borra antes la cuenta sin verificar con ese email.
 - Los registros sin verificar caducan a las 24 h (tarea del worker).

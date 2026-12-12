@@ -64,6 +64,9 @@ Red social para descubrir música (feed tipo Pinterest con previews de canciones
 8. Cualquier evento de seguridad relevante se registra con `securityLog()`, sin datos personales ni secretos.
 9. **Anti-DoS**: una operación cara nueva (más de ~50 ms de BD) necesita su propio límite pequeño en `LIMITS` y, si se puede, reutilizar resultados recientes (ver `freshOrRecentSession` en `feed`). Nada que se ejecute en `src/proxy.ts` puede tocar la BD.
 10. **Llamadas a terceros** solo con `fetchJson` (tiempo límite, tamaño máximo y cortacircuitos).
+11. **SQL**: prohibidos `sql.raw`, `sql.lit`, `sql.id`, `sql.ref`, nombres de tabla interpolados y SQL concatenado. La auditoría de `tests/security/sql-injection.test.ts` falla si aparecen; una excepción justificada se marca con `// sql-safe: <motivo>`.
+12. **Mínimo privilegio**: la app solo tiene DML (rol `sonora_app`). Si algo necesita DDL en tiempo de ejecución, va en una función `SECURITY DEFINER` con `search_path` fijo y sin parámetros de texto.
+13. **Staff = MFA**: cualquier poder nuevo del staff pasa por `requireStaff` y por una regla SQL que exija `two_factor_enabled`.
 
 ## Mapa de módulos (`src/server/modules/`)
 
@@ -96,6 +99,9 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **PowerShell estropea UTF-8** al redirigir archivos a `psql`: usa Bash para `< db/tests/rules_smoke.sql`.
 - **`mockFetch` solo afecta a `fetch`:** el cliente S3 usa su propio HTTP, así que las pruebas de imágenes van contra RustFS real aunque fetch esté simulado.
 - **Lematizador de español:** "atardeceres" y "atardecer" no comparten raíz; no escribas pruebas que dependan de eso.
+- **Las pruebas usan un usuario de mínimo privilegio**: `resetDb`, `ownerQuery` y el setup global usan la conexión de dueño (`OWNER_DATABASE_URL`); nada más debería necesitarla.
+- **`$'` en `String.replace`** es un patrón especial (texto tras la coincidencia): al editar código con expresiones regulares que terminan en `$'`, usa `split/join`.
+- **MFA de Better Auth tiene dos capas de bloqueo**: por reto (pocos fallos) y por cuenta (10 fallos en total → 15 min).
 - **Descarte de carga por espera, no por cola**: un tope fijo de peticiones en cola bloquea ráfagas legítimas; se usa la espera estimada (`core/db.ts`).
 - **Next.js guarda el cuerpo antes del proxy**: el límite de tamaño del proxy no frena un cuerpo lento (slowloris); eso lo hace nginx.
 - **PL/pgSQL y `NEW`**: un `CASE` que menciona `NEW.columna` falla en las tablas sin esa columna aunque esa rama no se ejecute; usa `IF/ELSIF` por tabla.

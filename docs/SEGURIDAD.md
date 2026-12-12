@@ -1,6 +1,6 @@
 # Sonora — Seguridad
 
-> Versión 1.1 · 12/12/2026 · Añade la protección anti-DoS (§7)
+> Versión 1.2 · 12/12/2026 · Anti-DoS (§7), inyección SQL en profundidad y mínimo privilegio (§8), MFA (§9)
 > Pruebas de estrés y de seguridad por módulo, hardening según **OWASP Top 10 (2021)** y ASVS 4.0, y resultado tras repetir las pruebas.
 
 ## 1. Resumen
@@ -11,7 +11,11 @@
 | Pruebas de estrés (`npm run test:stress`, 19) | 17 ✅ · **2 ❌** | **19 ✅** |
 | Pruebas funcionales (91) | 91 ✅ | **91 ✅** |
 | Anti-DoS (`tests/security/dos.test.ts`, 16) — v1.1 | **0 ✅ · 16 ❌** | **16 ✅** |
-| Total | 130 / 164 | **164 / 164** |
+| Inyección SQL y mínimo privilegio (`sql-injection.test.ts`, 7) — v1.2 | 4 ✅ · **3 ❌** | **7 ✅** |
+| MFA (`mfa.test.ts`, 12) — v1.2 | no existía | **12 ✅** |
+| Total | — | **183 / 183** (164 en `npm test` + 19 de estrés) |
+
+Desde la v1.2, **toda la batería se ejecuta con un usuario de base de datos de mínimo privilegio**, el mismo modelo que en producción.
 | `npm audit` (dependencias de producción) | 0 vulnerabilidades | 0 vulnerabilidades |
 
 Además, el estrés destapó **un fallo que no estaba previsto en ninguna prueba**: `getProfileById("")` (un id vacío) quitaba el filtro de la consulta y **devolvía el perfil de otra persona**. Está corregido y cubierto por las pruebas.
@@ -124,11 +128,11 @@ El hardening añade una consulta por acción (límite de frecuencia) y la firma 
 |--------|---------------|-----------|
 | La CSP permite `'unsafe-inline'` en scripts | Next.js lo necesita si no se usan *nonces* | Añadir un middleware con nonce por petición cuando exista el frontend |
 | Los límites de login van por IP de `x-forwarded-for` | Depende de que el proxy de producción fije esa cabecera | Configurar el proxy para sobrescribirla; si no hay proxy, desactivar esa cabecera en Better Auth |
-| Sin bloqueo por cuenta tras varios fallos (solo por IP) | Better Auth no lo trae | Contador de fallos por email con espera progresiva |
-| Sin segundo factor (MFA) | Fuera del MVP | Plugin `twoFactor` de Better Auth, al menos para admin y dev |
+| Sin bloqueo por cuenta en el paso de la **contraseña** (solo por IP; con MFA sí hay bloqueo del segundo factor) | Better Auth no lo trae | Contador de fallos por email con espera progresiva |
+| MFA opcional para usuarios normales | Decisión de producto (fricción) | Animar a activarlo o exigirlo a cuentas con muchos seguidores |
+| Sin WebAuthn/passkeys | Fuera del MVP | Plugin `passkey` de Better Auth (resiste el phishing mejor que TOTP) |
 | No se comprueban contraseñas filtradas | Requiere un servicio externo | Plugin `haveIBeenPwned` (k-anonimato) |
 | Una URL firmada sigue valiendo hasta 2 h aunque el autor restrinja el post | Es el precio de poder cachear | Bajar el TTL o firmar al vuelo si hace falta revocación inmediata |
-| El usuario de la BD es dueño del esquema | Cómodo en local | En producción: un rol solo con DML para la app y otro para migraciones |
 | Slowloris y ataques volumétricos | No se pueden frenar desde Next.js | Requisitos de despliegue de §7: CDN/WAF y nginx |
 | Los límites por IP son por instancia | Están en memoria para que rechazar sea barato | Con varias instancias, el límite global lo pone nginx/CDN |
 | Los logs solo salen por consola | No hay alojamiento elegido | Enviarlos a un recolector con alertas para `rate_limited` y `unhandled_error` |
@@ -185,11 +189,58 @@ Se añadió en la v1.1. La protección tiene **dos niveles**, y el código solo 
 4. Postgres **no expuesto a internet**; solo la app y el worker se conectan.
 5. Si hay varias instancias de la app, los límites por IP son por instancia: el límite efectivo se multiplica. El límite de nginx/CDN sigue siendo el global.
 
-## 8. Cómo repetir las pruebas
+## 8. Inyección SQL (en profundidad) y mínimo privilegio
+
+### Pruebas
+- **27 cargas maliciosas** de todas las familias del OWASP Testing Guide (WSTG-INPV-05): tautologías, `UNION` para extraer emails y hashes, consultas apiladas (`DROP`, `DELETE`, `INSERT`, `UPDATE users SET role`), **ciegas por tiempo** (`pg_sleep`), por errores, comentarios, `$$` y escapes de Postgres, comodines, URL-encoding, comillas de ancho completo y bytes nulos.
+- Contra **10 puntos de entrada**: búsqueda, hashtag, género, cursores de Explorar y de Para ti, perfil, disponibilidad y cambio de @usuario, detalle de post y reporte.
+- Se comprueba que: ningún dato cambia (recuento de tablas, nadie asciende a dev), la respuesta nunca trae emails ni hashes, **ninguna tarda** (un `pg_sleep` ejecutado se notaría) y no hay errores internos.
+- **Segundo orden**: el texto malicioso se guarda en nombre, bio, grupo y descripción, y después se reutiliza en lecturas y búsquedas. Vuelve como texto y no rompe nada.
+
+**Resultado de la línea base:** las 27 técnicas fallaron en los 10 puntos de entrada. Todas las consultas usan parámetros (Kysely y `sql``` con `${}`).
+
+### Auditoría estática (`sql-injection.test.ts`)
+Recorre `src/` y falla si encuentra `sql.raw`, `sql.lit`, `sql.id`, `sql.ref`, consultas a mano (`pool.query` con plantillas), nombres de tabla interpolados o SQL concatenado con `+`. La única excepción posible es una línea marcada con `// sql-safe: <motivo>`.
+- **Hallazgo:** `interactions` construía el nombre de la tabla (`likes`/`saves`) con interpolación. Era seguro por el tipo, pero es el patrón que acaba rompiéndose. Ahora se elige entre dos literales fijos.
+
+### Mínimo privilegio en la BD (`..._least_privilege_role.sql`)
+Si alguna vez se colara una inyección, el daño quedaría limitado a los datos que el usuario podría tocar de todas formas:
+
+| Rol | Puede | No puede |
+|-----|-------|----------|
+| **`sonora_app`** (la app y el worker) | `SELECT`, `INSERT`, `UPDATE` y `DELETE` de datos; ejecutar funciones | `DROP`, `ALTER`, `CREATE`, `TRUNCATE`; modificar o borrar `moderation_log`; cambiar a otro rol |
+| **Dueño del esquema** | Todo | — (solo se usa para migraciones) |
+
+- El mantenimiento de particiones (que crea y borra tablas) se hace con funciones `SECURITY DEFINER` con `search_path` fijo: solo reciben un número.
+- **Las 164 pruebas se ejecutan conectadas como un usuario miembro de `sonora_app`** (`tests/global-setup.ts`). Así se demuestra que la app funciona con mínimo privilegio, y no solo que el rol existe.
+- **Hallazgo de la línea base:** el rol no existía; la app se conectaba como dueña del esquema.
+
+En producción:
+```sql
+CREATE ROLE sonora_web LOGIN PASSWORD '<aleatoria>' IN ROLE sonora_app;
+```
+`DATABASE_URL` de la app y del worker usa `sonora_web`. Las migraciones se ejecutan aparte con la credencial del dueño, por ejemplo `DATABASE_URL=<dueño> npm run db:migrate`.
+
+## 9. Verificación en dos pasos (MFA)
+
+| Aspecto | Implementación |
+|---------|----------------|
+| Factor | **TOTP** (RFC 6238: 6 dígitos, 30 s) con cualquier app autenticadora (Google Authenticator, Authy, 1Password…) |
+| Respaldo | **10 códigos de un solo uso**, mostrados al activar el MFA |
+| Almacenamiento | Secreto y códigos de respaldo **cifrados** en la BD (tabla `two_factors`) |
+| Activación | Exige la **contraseña** y confirmar un código; hasta entonces no queda activo |
+| Login | Con MFA activo, la contraseña sola **no da sesión**: devuelve `twoFactorRedirect` y hace falta el código |
+| Fuerza bruta | **Capa 1:** cada reto de login caduca tras pocos fallos (hay que volver a meter la contraseña). **Capa 2:** 10 fallos sumando varios logins bloquean la cuenta 15 minutos, incluso con el código correcto. **Capa 3:** límites por IP (proxy y Better Auth, 5 por minuto) |
+| Política | **Opcional para usuarios. Obligatorio para admin y dev** |
+| Staff sin MFA | `requireStaff` lo rechaza y además **la BD** no le concede poderes: `is_staff`, `can_moderate_user` y la rama de staff de `can_view_post` exigen `two_factor_enabled`. Un Viewer falsificado con `mfa: true` no sirve. `getMyAccount().mustEnableMfa` avisa a la app para que se lo pida |
+
+Endpoints (Better Auth): `/api/auth/two-factor/enable`, `/verify-totp`, `/verify-backup-code`, `/generate-backup-codes` y `/disable`.
+
+## 10. Cómo repetir las pruebas
 
 ```bash
 npm run infra:up
-npm test               # funcionales + seguridad + anti-DoS (145)
+npm test               # funcionales + seguridad + anti-DoS + SQLi + MFA (164), con usuario de mínimo privilegio
 npm run test:stress    # concurrencia + carga (19; ~1 min)
 npm audit --omit=dev
 docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < db/tests/rules_smoke.sql
