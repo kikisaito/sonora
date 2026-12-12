@@ -1,4 +1,5 @@
 -- Prueba rápida de las reglas de la BD. Se ejecuta en una transacción y se deshace.
+-- Funciona aunque la BD tenga otros datos (solo mira los suyos).
 -- Uso: docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < db/tests/rules_smoke.sql
 BEGIN;
 
@@ -35,7 +36,7 @@ DECLARE
   cf_ana uuid; p_pub uuid; p_cf uuid; p_ex uuid; p_beto uuid; log_id bigint;
 BEGIN
   -- Al crear usuarios: contadores y "Amigos cercanos"
-  ASSERT (SELECT count(*) FROM user_stats) = 6, 'user_stats por usuario';
+  ASSERT (SELECT count(*) FROM user_stats WHERE user_id IN (ana, beto, carla, dani, adm, dev)) = 6, 'user_stats por usuario';
   SELECT id INTO cf_ana FROM audience_groups WHERE owner_id = ana AND is_close_friends;
   ASSERT cf_ana IS NOT NULL, 'Amigos cercanos creado';
 
