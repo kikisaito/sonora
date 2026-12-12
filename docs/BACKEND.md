@@ -79,7 +79,17 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Listas de seguidores y seguidos (solo si `can_view_profile`).
 - **Grupos de audiencia:** crear, renombrar y borrar grupos; añadir y quitar miembros (la BD exige que sean seguidores). "Amigos cercanos" no se puede borrar.
 
-### 4. `catalog`: música
+### 4. `catalog` ✅: música
+**API (`index.ts`):** `searchTracks`, `resolveTrack`, `getPlayable`, `checkAvailability`, `getSong`, `getArtist`, `songIdsFor`, `listGenres`, `mergeSongs`, `mergeArtists`.
+
+**Detalles de la implementación:**
+- La búsqueda **no guarda nada**: solo `resolveTrack` (al publicar) crea filas.
+- La API pública de iTunes **no da ISRC**, así que las versiones de iTunes se emparejan con artistas existentes por nombre normalizado, pero la canción solo se une por ISRC (Deezer).
+- La tienda de iTunes es `MX`. Los géneros que ningún alias reconoce se crean como canónicos al vuelo (migración `..._seed_genres.sql` con 30 géneros y sus alias).
+- Al unir duplicados, los posts **no** cambian de canción (la BD lo impide); los lectores siguen `merged_into_id` con `songIdsFor`.
+- Límite de iTunes: 18 peticiones por minuto por proceso. Caché de búsquedas: 5 minutos.
+
+**Diseño original:**
 - Interfaz **`MusicProvider`** con dos implementaciones: `deezer` (principal) e `itunes` (respaldo). Métodos: `search(q)`, `getTrack(id)`, `getPreview(id)`.
 - **Resolución canónica:** convierte un resultado del proveedor en `songs` + `provider_tracks`, emparejando por ISRC, y crea o empareja `artists` y `genres` mediante sus alias.
 - **Previews:** devuelve una URL válida; si caducó, pide una nueva. Si la versión está `unavailable`, usa otra versión de la misma canción.
