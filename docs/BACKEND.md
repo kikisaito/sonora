@@ -234,3 +234,46 @@ tests/modules/posts.test.ts   # pruebas contra la BD de pruebas
 | 9 | `moderation` ✅ | Reportes y panel del staff |
 
 `catalog` va primero porque no depende de nadie y permite probar contra los proveedores reales desde el inicio, incluido el spike de sus términos de uso.
+
+## 5. API HTTP (`src/app/api/**`)
+
+Todas las rutas usan `route(acceso, fn)` de `src/server/http/route.ts`, que se encarga de:
+
+- leer la sesión y exigir el nivel de acceso;
+- **comprobar el `Origin`** en POST/PATCH/PUT/DELETE (CSRF);
+- devolver JSON con `cache-control: no-store`;
+- convertir errores con `toHttpError` (`{ error, message }`, más `Retry-After` en 429 y 503);
+- dejar pasar los errores internos de Next con `unstable_rethrow`.
+
+Niveles de acceso: `public` (sin sesión), `session` (con sesión, aunque falte el onboarding), `user` (sesión y onboarding completo) y `staff` (admin o dev con MFA).
+
+| Método y ruta | Acceso | Módulo |
+|---------------|--------|--------|
+| `GET /api/health` | public | estado de la BD |
+| `GET /api/genres` | public | catalog |
+| `GET` · `PATCH` · `DELETE /api/me` | session · user · user | users (cuenta, perfil, desactivar) |
+| `POST /api/me/onboarding` · `POST /api/me/terms` | session | users |
+| `GET` · `PUT /api/me/username` (`?u=`) | session · user | users |
+| `PUT /api/me/privacy` | user | users |
+| `POST` · `DELETE /api/me/avatar` · `/api/me/banner` (multipart `image`) | user | users + media |
+| `GET /api/me/likes` · `/saves` · `/trash` · `/requests` | user | interactions, posts, social |
+| `POST /api/me/requests/[userId]` `{action: accept\|reject}` | user | social |
+| `DELETE /api/me/followers/[userId]` | user | social |
+| `GET` · `POST /api/me/groups` · `PATCH` · `DELETE /api/me/groups/[groupId]` | user | social |
+| `GET` · `POST /api/me/groups/[groupId]/members` · `DELETE …/members/[userId]` | user | social |
+| `POST /api/account/reactivate` | sesión de Better Auth | users |
+| `GET /api/feed/explore` (`?genre`) · `/following` · `/for-you` (`?session`) | user | feed |
+| `GET /api/search?q&types` · `GET /api/catalog/search?q` | user | search, catalog |
+| `POST /api/posts` (multipart: `data` JSON + `image`) | user | posts |
+| `GET` · `PATCH` · `DELETE /api/posts/[id]` · `POST …/restore` | user | posts |
+| `POST` · `DELETE /api/posts/[id]/like` · `/save` · `GET …/likers` | user | interactions |
+| `GET` · `POST /api/posts/[id]/play` | user | playback |
+| `GET /api/users/[username]` · `/posts` · `/followers` · `/following` | user | users, posts, social |
+| `POST` · `DELETE /api/users/[username]/follow` | user | social |
+| `GET /api/songs/[id]` · `/api/artists/[id]` · `/api/hashtags/[tag]` | user | catalog + posts |
+| `GET /api/suggestions` · `DELETE /api/suggestions/[userId]` | user | reco |
+| `POST /api/reports` | user | moderation |
+| `GET /api/staff/reports` · `/api/staff/log` · `POST /api/staff/actions` | staff | moderation |
+| `/api/auth/*` | Better Auth | auth (login, registro, MFA) |
+
+Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato de errores.
