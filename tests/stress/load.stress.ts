@@ -105,7 +105,7 @@ describe("tiempos de respuesta con volumen del MVP", () => {
     await measure("Explorar por género", 300, () => explore(viewer, { genre: "pop" }));
     await measure("Siguiendo", 400, () => following(viewer));
     await measure("Para ti: ranking (500 candidatos)", 2500, () => rankForYou(viewer));
-    const s = await measure("Para ti: abrir sesión", 3000, () => forYou(viewer));
+    const s = await measure("Para ti: reabrir (reutiliza el ranking)", 3000, () => forYou(viewer));
     await measure("Para ti: página siguiente", 250, () => forYou(viewer, { sessionId: s.sessionId, cursor: s.nextCursor }));
   }, 120_000);
 

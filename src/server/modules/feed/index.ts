@@ -63,6 +63,38 @@ export interface ForYouPage extends Page<PostView> {
   sessionId: string;
 }
 
+/** Ventana en la que abrir "Para ti" otra vez reutiliza el ranking ya calculado. */
+const REUSE_SECONDS = 60;
+/** Cálculos en curso por usuario: las aperturas simultáneas comparten uno solo. */
+const inflight = new Map<string, Promise<string>>();
+
+/**
+ * Sesión para empezar "Para ti" desde arriba (anti-DoS): reutiliza una sesión
+ * creada hace menos de un minuto; si no hay, calcula el ranking una sola vez
+ * aunque lleguen varias peticiones a la vez, y como mucho 6 veces por minuto.
+ */
+async function freshOrRecentSession(viewer: Viewer): Promise<string> {
+  const recent = await db()
+    .selectFrom("feed_sessions")
+    .select("id")
+    .where("user_id", "=", viewer.id)
+    .where("created_at", ">", new Date(Date.now() - REUSE_SECONDS * 1000))
+    .where("expires_at", ">", new Date())
+    .orderBy("created_at", "desc")
+    .executeTakeFirst();
+  if (recent) return recent.id;
+
+  let p = inflight.get(viewer.id);
+  if (!p) {
+    p = (async () => {
+      await rateLimit("feed.rank", viewer.id);
+      return createSession(viewer);
+    })().finally(() => inflight.delete(viewer.id));
+    inflight.set(viewer.id, p);
+  }
+  return p;
+}
+
 async function createSession(viewer: Viewer): Promise<string> {
   const ranked = await rankForYou(viewer);
   return withTx(async (tx) => {
@@ -112,7 +144,7 @@ export async function forYou(viewer: Viewer, opts: { sessionId?: string | null; 
       sessionId = null; // caducada: se empieza de nuevo
     }
   }
-  sessionId ??= await createSession(viewer);
+  sessionId ??= await freshOrRecentSession(viewer);
 
   const rows = await db()
     .selectFrom("feed_session_items as i")

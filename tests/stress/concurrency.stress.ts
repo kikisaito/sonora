@@ -163,10 +163,11 @@ describe("procesos en paralelo", () => {
     expect(tags.map((t) => `#${t.tag}`)).toEqual([final.description!.split(" ")[1]]);
   });
 
-  it("abrir 'Para ti' 10 veces a la vez → 10 sesiones válidas", async () => {
+  it("abrir 'Para ti' 10 veces a la vez → un solo ranking compartido (anti-DoS)", async () => {
     const [yo, autor] = await users(2);
     await publish(autor!);
     const pages = await Promise.all(Array.from({ length: 10 }, () => forYou(yo!)));
-    expect(new Set(pages.map((p) => p.sessionId)).size).toBe(10);
+    expect(new Set(pages.map((p) => p.sessionId)).size).toBe(1);
+    expect(pages.every((p) => p.items.length === 1)).toBe(true);
   });
 });
