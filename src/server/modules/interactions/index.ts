@@ -57,9 +57,11 @@ export type CollectionItem = { postId: string; createdAt: Date } & ({ available:
 async function listCollection(viewer: Viewer, table: "likes" | "saves", cursor?: string | null, limit?: number): Promise<Page<CollectionItem>> {
   const size = pageSize(limit);
   const c = decodeCursor(cursor);
-  const rows = await db()
-    // likes y saves tienen las mismas columnas: se tipa como likes
-    .selectFrom(`${table} as x` as "likes as x")
+  // La tabla sale de dos literales fijos, nunca de texto construido (auditoría SQL).
+  // likes y saves tienen las mismas columnas, así que comparten el tipo de la consulta.
+  const likesFrom = () => db().selectFrom("likes as x");
+  const from = table === "likes" ? likesFrom() : (db().selectFrom("saves as x") as unknown as ReturnType<typeof likesFrom>);
+  const rows = await from
     .innerJoin("posts as p", "p.id", "x.post_id")
     .select(["x.post_id as id", "x.created_at as createdAt"])
     .select((eb) => eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("p.id")]).as("visible"))
