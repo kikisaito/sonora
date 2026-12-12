@@ -5,7 +5,8 @@
 import { sql } from "kysely";
 import { db, withTx } from "../../core/db";
 import { AppError } from "../../core/errors";
-import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
+import { rateLimit } from "../../core/rate-limit";
+import { decodeCursor, pageSize, toPage, UUID_RE, type Page } from "../../core/pagination";
 import type { Viewer } from "../../core/viewer";
 import { hydratePosts, pageOfVisiblePosts, type PostView } from "../posts";
 import { rankForYou } from "../reco";
@@ -20,13 +21,14 @@ import { rankForYou } from "../reco";
 export async function explore(viewer: Viewer, opts: { genre?: string | null; cursor?: string | null; limit?: number } = {}): Promise<Page<PostView>> {
   const size = pageSize(opts.limit);
   const c = decodeCursor(opts.cursor);
+  await rateLimit("feed", viewer.id);
   let q = db()
     .selectFrom("posts as p")
     .select(["p.id", "p.created_at as createdAt"])
     .where("p.is_discoverable", "=", true);
   if (opts.genre) {
     q = q.where("p.song_id", "in", (eb) =>
-      eb.selectFrom("song_genres as sg").innerJoin("genres as g", "g.id", "sg.genre_id").select("sg.song_id").where("g.slug", "=", opts.genre!),
+      eb.selectFrom("song_genres as sg").innerJoin("genres as g", "g.id", "sg.genre_id").select("sg.song_id").where("g.slug", "=", String(opts.genre).slice(0, 60)),
     );
   }
   if (c) q = q.where((eb) => eb.or([eb("p.created_at", "<", c.createdAt), eb.and([eb("p.created_at", "=", c.createdAt), eb("p.id", "<", c.id)])]));
@@ -38,7 +40,9 @@ export async function explore(viewer: Viewer, opts: { genre?: string | null; cur
 // ───────────────────────── Siguiendo ─────────────────────────
 
 /** Posts de la gente que sigo (aceptado) que puedo ver, por fecha. */
-export function following(viewer: Viewer, opts: { cursor?: string | null; limit?: number } = {}): Promise<Page<PostView>> {
+export async function following(viewer: Viewer, opts: { cursor?: string | null; limit?: number } = {}): Promise<Page<PostView>> {
+  decodeCursor(opts.cursor); // valida antes de contar el uso
+  await rateLimit("feed", viewer.id);
   return pageOfVisiblePosts(
     viewer,
     (q) =>
@@ -85,6 +89,10 @@ async function createSession(viewer: Viewer): Promise<string> {
  */
 export async function forYou(viewer: Viewer, opts: { sessionId?: string | null; cursor?: string | null; limit?: number } = {}): Promise<ForYouPage> {
   const size = pageSize(opts.limit);
+  await rateLimit("feed", viewer.id);
+  // Un sessionId con formato inválido se rechaza sin llegar a la BD
+  if (opts.sessionId && !UUID_RE.test(opts.sessionId)) throw new AppError("VALIDATION", "Sesión de feed inválida");
+  if (opts.cursor && !/^\d{1,6}$/.test(opts.cursor)) throw new AppError("VALIDATION", "Cursor inválido");
   let sessionId = opts.sessionId ?? null;
   let from = 0;
 
@@ -97,6 +105,7 @@ export async function forYou(viewer: Viewer, opts: { sessionId?: string | null; 
       .where("expires_at", ">", new Date())
       .executeTakeFirst();
     if (s) {
+      if (opts.cursor && !/^\d{1,6}$/.test(opts.cursor)) throw new AppError("VALIDATION", "Cursor inválido");
       from = opts.cursor ? Number(opts.cursor) : 0;
       if (!Number.isInteger(from) || from < 0) throw new AppError("VALIDATION", "Cursor inválido");
     } else {

@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { safeText } from "../../core/text";
+
+const description = safeText(280, { multiline: true, label: "La descripción" }).nullish();
 
 const audience = {
   visibility: z.enum(["public", "followers", "group", "custom"]).default("public"),
@@ -6,7 +9,7 @@ const audience = {
   audienceGroupId: z.uuid().nullish(),
   /** Obligatorio con visibility = "custom": "include" = solo estas personas; "exclude" = todos excepto. */
   audienceMode: z.enum(["include", "exclude"]).nullish(),
-  audienceUserIds: z.array(z.uuid()).max(200).nullish(),
+  audienceUserIds: z.array(z.uuid()).max(200, "Máximo 200 personas por lista").nullish(),
 };
 
 function checkAudience(d: { visibility?: string; audienceGroupId?: string | null; audienceMode?: string | null; audienceUserIds?: string[] | null }, ctx: z.RefinementCtx) {
@@ -20,8 +23,8 @@ function checkAudience(d: { visibility?: string; audienceGroupId?: string | null
 export const createPostSchema = z
   .object({
     provider: z.enum(["deezer", "itunes"]),
-    providerTrackId: z.string().min(1).max(64),
-    description: z.string().trim().max(280, "Máximo 280 caracteres").nullish(),
+    providerTrackId: z.string().regex(/^[0-9]{1,20}$/, "Canción no válida"),
+    description,
     ...audience,
   })
   .superRefine(checkAudience);
@@ -29,7 +32,7 @@ export const createPostSchema = z
 /** Al editar solo se puede cambiar el texto y la visibilidad (decisión 3). */
 export const editPostSchema = z
   .object({
-    description: z.string().trim().max(280, "Máximo 280 caracteres").nullish(),
+    description,
     ...audience,
     // Sin valor por defecto: si no se envía, la visibilidad no cambia
     visibility: z.enum(["public", "followers", "group", "custom"]).optional(),

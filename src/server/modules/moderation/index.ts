@@ -10,6 +10,8 @@ import { z } from "zod";
 import { db, withTx, type Tx } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
 import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
+import { securityLog } from "../../core/log";
+import { rateLimit } from "../../core/rate-limit";
 import { validate } from "../../core/validate";
 import { requireStaff, requireViewer, type Role, type Viewer } from "../../core/viewer";
 import { revokeUserSessions } from "../auth";
@@ -34,6 +36,7 @@ const reportSchema = z
 export async function report(viewer: Viewer, input: z.input<typeof reportSchema>): Promise<void> {
   const v = requireViewer(viewer);
   const d = validate(reportSchema, input);
+  await rateLimit("report", v.id);
   if (d.postId) {
     const ref = await getVisiblePostRef(v, d.postId); // solo se reporta lo que se puede ver
     if (ref.authorId === v.id) throw new AppError("VALIDATION", "No puedes reportar tu propia publicación");
@@ -85,7 +88,10 @@ async function assertCanModerate(tx: Tx, actor: Viewer, targetUserId: string): P
   const row = await tx
     .selectNoFrom((eb) => eb.fn<boolean>("can_moderate_user", [eb.val(actor.id), eb.val(targetUserId)]).as("ok"))
     .executeTakeFirst();
-  if (!row?.ok) throw new AppError("FORBIDDEN", "No tienes permiso para moderar a esta persona");
+  if (!row?.ok) {
+    securityLog("warn", "moderation_denied", { actorId: actor.id, targetUserId });
+    throw new AppError("FORBIDDEN", "No tienes permiso para moderar a esta persona");
+  }
 }
 
 async function closeReport(tx: Tx, actor: Viewer, reportId: string | null | undefined, status: "resolved" | "dismissed"): Promise<void> {
@@ -179,7 +185,10 @@ export async function reactivateUser(staff: Viewer, userId: string, opts: Action
 /** Cambiar el rol: solo un Dev (decisión 24). */
 export async function changeRole(staff: Viewer, userId: string, role: Role, opts: ActionOpts = {}): Promise<void> {
   const actor = requireStaff(staff);
-  if (actor.role !== "dev") throw new AppError("FORBIDDEN", "Solo un dev puede cambiar roles");
+  if (actor.role !== "dev") {
+    securityLog("warn", "role_change_denied", { actorId: actor.id, targetUserId: userId });
+    throw new AppError("FORBIDDEN", "Solo un dev puede cambiar roles");
+  }
   const newRole = validate(z.enum(["user", "admin", "dev"]), role);
   await withTx(async (tx) => {
     await assertCanModerate(tx, actor, userId);

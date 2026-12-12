@@ -7,6 +7,8 @@
 import { sql } from "kysely";
 import { z } from "zod";
 import { db } from "../../core/db";
+import { rateLimit } from "../../core/rate-limit";
+import { cleanText } from "../../core/text";
 import { validate } from "../../core/validate";
 import type { Viewer } from "../../core/viewer";
 import { hydratePosts, type PostView } from "../posts";
@@ -15,7 +17,11 @@ import { getUserCards, type UserCard } from "../users";
 export type SearchType = "songs" | "artists" | "users" | "hashtags" | "posts";
 const ALL: SearchType[] = ["songs", "artists", "users", "hashtags", "posts"];
 
-const querySchema = z.string().trim().min(2, "Escribe al menos 2 caracteres").max(100);
+const querySchema = z
+  .string()
+  .max(400)
+  .transform((s) => cleanText(s))
+  .pipe(z.string().min(2, "Escribe al menos 2 caracteres").max(100, "La búsqueda admite como máximo 100 caracteres"));
 
 export interface SearchResults {
   songs: { id: string; title: string; coverUrl: string | null; artists: string[]; postCount: number }[];
@@ -30,6 +36,7 @@ const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 export async function search(viewer: Viewer, rawQuery: string, opts: { types?: SearchType[]; limit?: number } = {}): Promise<SearchResults> {
   const q = validate(querySchema, rawQuery);
+  await rateLimit("search", viewer.id);
   const types = new Set(opts.types?.length ? opts.types : ALL);
   const limit = Math.min(Math.max(opts.limit ?? 8, 1), 30);
   const contains = `%${likeEscape(q)}%`;

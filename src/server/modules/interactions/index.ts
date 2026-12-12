@@ -3,12 +3,14 @@
  * Dueño de: likes, saves. Los contadores los mantiene la BD (post_stats).
  */
 import { db } from "../../core/db";
+import { rateLimit } from "../../core/rate-limit";
 import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
 import type { Viewer } from "../../core/viewer";
 import { getVisiblePostRef, hydratePosts, type PostView } from "../posts";
 import { getUserCards, type UserCard } from "../users";
 
 export async function like(viewer: Viewer, postId: string): Promise<void> {
+  await rateLimit("interaction", viewer.id);
   await getVisiblePostRef(viewer, postId);
   await db().insertInto("likes").values({ user_id: viewer.id, post_id: postId }).onConflict((oc) => oc.doNothing()).execute();
 }
@@ -19,6 +21,7 @@ export async function unlike(viewer: Viewer, postId: string): Promise<void> {
 }
 
 export async function save(viewer: Viewer, postId: string): Promise<void> {
+  await rateLimit("interaction", viewer.id);
   await getVisiblePostRef(viewer, postId);
   await db().insertInto("saves").values({ user_id: viewer.id, post_id: postId }).onConflict((oc) => oc.doNothing()).execute();
 }

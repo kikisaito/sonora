@@ -2,6 +2,7 @@ import { sql, type SelectQueryBuilder } from "kysely";
 import { db, withTx, type Database, type Tx } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
 import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
+import { rateLimit } from "../../core/rate-limit";
 import { validate } from "../../core/validate";
 import type { Viewer } from "../../core/viewer";
 import { resolveTrack, songIdsFor } from "../catalog";
@@ -55,6 +56,7 @@ async function writeAudience(tx: Tx, postId: string, userIds: string[] | null | 
  */
 export async function createPost(viewer: Viewer, input: CreatePostInput, image?: Buffer | null): Promise<PostView> {
   const d = validate(createPostSchema, input);
+  await rateLimit("post.create", viewer.id);
   const { songId, trackId } = await resolveTrack(d.provider, d.providerTrackId);
   const upload = image ? await uploadImage("post", viewer.id, image) : null;
 
@@ -101,6 +103,7 @@ async function ownPost(q: Tx, viewer: Viewer, postId: string, opts: { deleted?: 
 /** Edita el texto y/o la visibilidad (lo único editable). */
 export async function editPost(viewer: Viewer, postId: string, input: EditPostInput): Promise<PostView> {
   const d = validate(editPostSchema, input);
+  await rateLimit("post.edit", viewer.id);
   try {
     await withTx(async (tx) => {
       const p = await ownPost(tx, viewer, postId);
@@ -128,6 +131,7 @@ export async function editPost(viewer: Viewer, postId: string, input: EditPostIn
 
 /** Envía el post a la papelera (30 días para restaurarlo). */
 export async function deletePost(viewer: Viewer, postId: string): Promise<void> {
+  await rateLimit("post.edit", viewer.id);
   await withTx(async (tx) => {
     await ownPost(tx, viewer, postId);
     await tx.updateTable("posts").set({ deleted_at: new Date() }).where("id", "=", postId).execute();
@@ -135,6 +139,7 @@ export async function deletePost(viewer: Viewer, postId: string): Promise<void> 
 }
 
 export async function restorePost(viewer: Viewer, postId: string): Promise<void> {
+  await rateLimit("post.edit", viewer.id);
   await withTx(async (tx) => {
     const p = await ownPost(tx, viewer, postId, { deleted: true });
     if (p.deleted_at!.getTime() < Date.now() - TRASH_DAYS * 86_400_000) throw new AppError("NOT_FOUND", "La publicación ya no se puede restaurar");
@@ -247,7 +252,7 @@ export const listByHashtag = (viewer: Viewer, tag: string, cursor?: string | nul
           .selectFrom("post_hashtags as ph")
           .innerJoin("hashtags as h", "h.id", "ph.hashtag_id")
           .select("ph.post_id")
-          .where("h.tag", "=", sql<string>`${tag.replace(/^#/, "").toLowerCase()}::citext`),
+          .where("h.tag", "=", sql<string>`${String(tag).replace(/^#/, "").toLowerCase().slice(0, 50)}::citext`),
       ),
     cursor,
     limit,

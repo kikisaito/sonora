@@ -1,11 +1,13 @@
 import { sql } from "kysely";
 import { db, withTx } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
+import { rateLimit } from "../../core/rate-limit";
 import { validate } from "../../core/validate";
+import { UUID_RE } from "../../core/pagination";
 import type { Viewer } from "../../core/viewer";
 import { revokeUserSessions } from "../auth";
 import { getSong, type SongInfo } from "../catalog";
-import { discardUpload, publicUrl, uploadImage } from "../media";
+import { discardUpload, publicUrl, publicUrls, uploadImage } from "../media";
 import { onboardingSchema, profileUpdateSchema, TERMS_VERSION, usernameSchema, type OnboardingInput, type ProfileUpdateInput } from "./schemas";
 
 const RECOVERY_DAYS = 30;
@@ -47,15 +49,20 @@ export async function getUserCards(ids: string[]): Promise<Map<string, UserCard>
     .where("status", "=", "active")
     .where("username", "is not", null)
     .execute();
+  const avatars = await publicUrls(rows.map((r) => r.avatar_path));
   return new Map(
-    rows.map((r) => [
+    rows.map((r, i) => [
       r.id,
-      { id: r.id, username: r.username!, displayName: r.display_name, avatarUrl: publicUrl(r.avatar_path), isPrivate: r.is_private },
+      { id: r.id, username: r.username!, displayName: r.display_name, avatarUrl: avatars[i]!, isPrivate: r.is_private },
     ]),
   );
 }
 
-async function loadProfile(viewer: Viewer, where: { id?: string; username?: string }): Promise<Profile> {
+async function loadProfile(viewer: Viewer, where: { id: string } | { username: string }): Promise<Profile> {
+  // Exactamente un criterio y con formato válido: un id vacío NO debe quitar el filtro
+  // (hallazgo del estrés: getProfileById("") devolvía el perfil de otra persona)
+  if ("id" in where && !UUID_RE.test(String(where.id))) throw new AppError("NOT_FOUND", "Perfil no encontrado");
+  if ("username" in where && !/^[a-z0-9_.]{3,30}$/i.test(String(where.username))) throw new AppError("NOT_FOUND", "Perfil no encontrado");
   let q = db()
     .selectFrom("users as u")
     .innerJoin("user_stats as s", "s.user_id", "u.id")
@@ -64,8 +71,7 @@ async function loadProfile(viewer: Viewer, where: { id?: string; username?: stri
     .select((eb) => eb.fn<boolean>("can_view_profile", [eb.val(viewer.id), eb.ref("u.id")]).as("can_view"))
     .where("u.status", "=", "active")
     .where("u.username", "is not", null);
-  if (where.id) q = q.where("u.id", "=", where.id);
-  if (where.username) q = q.where("u.username", "=", where.username.toLowerCase());
+  q = "id" in where ? q.where("u.id", "=", where.id) : q.where("u.username", "=", where.username.toLowerCase());
   const u = await q.executeTakeFirst();
   if (!u) throw new AppError("NOT_FOUND", "Perfil no encontrado");
 
@@ -100,13 +106,13 @@ async function loadProfile(viewer: Viewer, where: { id?: string; username?: stri
     id: u.id,
     username: u.username!,
     displayName: u.display_name,
-    avatarUrl: publicUrl(u.avatar_path),
+    avatarUrl: await publicUrl(u.avatar_path),
     isPrivate: u.is_private,
     bio: u.bio,
     isMe,
     canViewFull: full,
     location: full ? u.location : null,
-    bannerUrl: full ? publicUrl(u.banner_path) : null,
+    bannerUrl: full ? await publicUrl(u.banner_path) : null,
     accentColor: u.accent_color,
     favoriteGenres: genres,
     anthem: full && u.anthem_song_id ? await getSong(u.anthem_song_id).catch(() => null) : null,
@@ -137,7 +143,7 @@ export async function getMyAccount(viewer: Pick<Viewer, "id">) {
     email: u.email,
     username: u.username,
     displayName: u.display_name,
-    avatarUrl: publicUrl(u.avatar_path),
+    avatarUrl: await publicUrl(u.avatar_path),
     isPrivate: u.is_private,
     role: u.role,
     onboarded: u.onboarding_completed_at !== null,
@@ -171,6 +177,7 @@ export async function isUsernameAvailable(username: string, forUserId?: string):
 
 export async function changeUsername(viewer: Viewer, username: string): Promise<void> {
   const name = validate(usernameSchema, username);
+  await rateLimit("profile", viewer.id);
   try {
     await db().updateTable("users").set({ username: name }).where("id", "=", viewer.id).execute();
   } catch (e) {
@@ -196,6 +203,7 @@ async function replaceFavoriteGenres(tx: Parameters<Parameters<typeof withTx>[0]
 /** Último paso del registro: @usuario, al menos 3 géneros y aceptar las políticas. */
 export async function completeOnboarding(viewer: Pick<Viewer, "id">, input: OnboardingInput): Promise<void> {
   const data = validate(onboardingSchema, input);
+  await rateLimit("profile", viewer.id);
   await assertGenresExist(data.genreIds);
   if (!(await isUsernameAvailable(data.username, viewer.id))) {
     throw new AppError("CONFLICT", "Ese nombre de usuario no está disponible");
@@ -226,6 +234,7 @@ export async function acceptTerms(viewer: Pick<Viewer, "id">): Promise<void> {
 
 export async function updateProfile(viewer: Viewer, input: ProfileUpdateInput): Promise<void> {
   const d = validate(profileUpdateSchema, input);
+  await rateLimit("profile", viewer.id);
   if (d.favoriteGenreIds) await assertGenresExist(d.favoriteGenreIds);
   try {
     await withTx(async (tx) => {
@@ -246,12 +255,14 @@ export async function updateProfile(viewer: Viewer, input: ProfileUpdateInput): 
 
 /** Perfil público ↔ privado. La BD acepta solicitudes pendientes y recalcula los posts descubribles. */
 export async function setPrivacy(viewer: Viewer, isPrivate: boolean): Promise<void> {
+  await rateLimit("profile", viewer.id);
   await db().updateTable("users").set({ is_private: isPrivate }).where("id", "=", viewer.id).execute();
 }
 
 // ───────────────────────── Fotos ─────────────────────────
 
 async function setImage(viewer: Viewer, column: "avatar_path" | "banner_path", kind: "avatar" | "banner", file: Buffer): Promise<string> {
+  await rateLimit("upload", viewer.id);
   const { path } = await uploadImage(kind, viewer.id, file);
   try {
     // La foto anterior pasa a la cola de borrado por trigger
@@ -260,7 +271,7 @@ async function setImage(viewer: Viewer, column: "avatar_path" | "banner_path", k
     await discardUpload(path);
     throw fromDbError(e);
   }
-  return publicUrl(path)!;
+  return (await publicUrl(path))!;
 }
 
 export const setAvatar = (viewer: Viewer, file: Buffer) => setImage(viewer, "avatar_path", "avatar", file);

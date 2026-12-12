@@ -3,6 +3,7 @@
  * función normal: el worker la programa con pg-boss y las pruebas la llaman
  * directamente.
  */
+import { purgeRateLimits } from "../server/core/rate-limit";
 import { purgeExpiredAuthData, purgeStaleUnverifiedUsers } from "../server/modules/auth";
 import { checkAvailability } from "../server/modules/catalog";
 import { purgeFeedData } from "../server/modules/feed";
@@ -46,7 +47,8 @@ export const JOBS: JobDefinition[] = [
       const reservations = await purgeExpiredUsernameReservations();
       await purgeExpiredAuthData();
       await purgeFeedData();
-      return { accounts, posts, unverified, reservations };
+      const rateLimits = await purgeRateLimits();
+      return { accounts, posts, unverified, reservations, rateLimits };
     },
   },
   {

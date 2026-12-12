@@ -1,6 +1,6 @@
 import { db } from "../../core/db";
 import type { Viewer } from "../../core/viewer";
-import { publicUrl } from "../media";
+import { publicUrls } from "../media";
 import { getUserCards, type UserCard } from "../users";
 
 export type Visibility = "public" | "followers" | "group" | "custom";
@@ -83,6 +83,8 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
     db().selectFrom("saves").select("post_id").where("user_id", "=", viewer.id).where("post_id", "in", ids).execute(),
   ]);
 
+  const images = new Map(posts.map((p, i) => [p.id, i]));
+  const imageUrls = await publicUrls(posts.map((p) => p.image_path));
   const likedSet = new Set(liked.map((l) => l.post_id));
   const savedSet = new Set(saved.map((s) => s.post_id));
   const byId = new Map(posts.map((p) => [p.id, p]));
@@ -104,7 +106,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
           artists: artists.filter((a) => a.song_id === p.song_id).map((a) => ({ id: a.id, name: a.name })),
           genres: genres.filter((g) => g.song_id === p.song_id).map((g) => ({ id: g.id, name: g.name, slug: g.slug })),
         },
-        imageUrl: publicUrl(p.image_path) ?? p.cover_url,
+        imageUrl: imageUrls[images.get(p.id)!] ?? p.cover_url,
         description: p.description,
         mentions: mentions
           .filter((m) => m.post_id === p.id && m.username)

@@ -4,6 +4,7 @@
  */
 import { sql } from "kysely";
 import { db } from "../../core/db";
+import { rateLimit } from "../../core/rate-limit";
 import type { Viewer } from "../../core/viewer";
 import { getPlayable as catalogPlayable, type Playable } from "../catalog";
 import { getVisiblePostRef } from "../posts";
@@ -23,6 +24,7 @@ export async function getPlayable(viewer: Viewer, postId: string): Promise<Playa
  */
 export async function recordPlay(viewer: Viewer, postId: string, listenedMs: number): Promise<boolean> {
   if (!Number.isFinite(listenedMs) || listenedMs < MIN_LISTEN_MS) return false;
+  await rateLimit("play", viewer.id);
   await getVisiblePostRef(viewer, postId);
   const now = new Date();
   const res = await db()

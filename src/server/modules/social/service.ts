@@ -1,7 +1,8 @@
-import { z } from "zod";
 import { db } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
 import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
+import { rateLimit } from "../../core/rate-limit";
+import { safeText } from "../../core/text";
 import { validate } from "../../core/validate";
 import type { Viewer } from "../../core/viewer";
 import { getUserCards, type UserCard } from "../users";
@@ -13,6 +14,7 @@ export type FollowState = "none" | "pending" | "accepted";
 /** Sigue a un usuario. La BD decide: aceptado si es público, pendiente si es privado. */
 export async function follow(viewer: Viewer, targetId: string): Promise<FollowState> {
   if (targetId === viewer.id) throw new AppError("VALIDATION", "No puedes seguirte a ti mismo");
+  await rateLimit("follow", viewer.id);
   try {
     const row = await db()
       .insertInto("follows")
@@ -35,6 +37,7 @@ export async function follow(viewer: Viewer, targetId: string): Promise<FollowSt
 
 /** Deja de seguir (o cancela la solicitud pendiente). La BD saca al usuario de los grupos. */
 export async function unfollow(viewer: Viewer, targetId: string): Promise<void> {
+  await rateLimit("follow", viewer.id);
   await db().deleteFrom("follows").where("follower_id", "=", viewer.id).where("followee_id", "=", targetId).execute();
 }
 
@@ -143,7 +146,7 @@ export const listFollowing = (viewer: Viewer, userId: string, cursor?: string | 
 
 // ───────────────────────── Grupos de audiencia ─────────────────────────
 
-const groupName = z.string().trim().min(1, "El nombre no puede estar vacío").max(40, "Máximo 40 caracteres");
+const groupName = safeText(40, { min: 1, label: "El nombre del grupo" });
 
 export interface AudienceGroup {
   id: string;
@@ -167,6 +170,7 @@ export async function listMyGroups(viewer: Viewer): Promise<AudienceGroup[]> {
 }
 
 async function ownGroup(viewer: Viewer, groupId: string) {
+  await rateLimit("group", viewer.id);
   const g = await db().selectFrom("audience_groups").selectAll().where("id", "=", groupId).where("owner_id", "=", viewer.id).executeTakeFirst();
   if (!g) throw new AppError("NOT_FOUND", "Grupo no encontrado");
   return g;
@@ -174,6 +178,7 @@ async function ownGroup(viewer: Viewer, groupId: string) {
 
 export async function createGroup(viewer: Viewer, name: string): Promise<AudienceGroup> {
   const n = validate(groupName, name);
+  await rateLimit("group", viewer.id);
   try {
     const g = await db().insertInto("audience_groups").values({ owner_id: viewer.id, name: n }).returning(["id", "name"]).executeTakeFirstOrThrow();
     return { id: g.id, name: g.name, isCloseFriends: false, memberCount: 0 };
