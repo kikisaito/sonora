@@ -1,4 +1,4 @@
-import { fetchJson, type MusicProvider, type ProviderTrack } from "./types";
+import { fetchJson, sanitizeTrack, type MusicProvider, type ProviderTrack } from "./types";
 
 const API = "https://api.deezer.com";
 
@@ -52,7 +52,7 @@ export const deezer: MusicProvider = {
   async search(query, limit) {
     const url = `${API}/search?q=${encodeURIComponent(query)}&limit=${limit}`;
     const body = await fetchJson<{ data?: DzTrack[] } & DzError>(url, "deezer");
-    return (body.data ?? []).filter((t) => t.readable !== false).map((t) => toTrack(t));
+    return (body.data ?? []).filter((t) => t.readable !== false).map((t) => sanitizeTrack(toTrack(t)));
   },
 
   async getTrack(id) {
@@ -66,6 +66,7 @@ export const deezer: MusicProvider = {
       ).catch(() => null);
       genres = album?.genres?.data?.map((g) => g.name) ?? [];
     }
-    return toTrack(t, genres);
+    const track = sanitizeTrack(toTrack(t, genres));
+    return track.previewUrl ? track : null; // sin preview segura = no disponible
   },
 };

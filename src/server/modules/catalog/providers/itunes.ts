@@ -1,5 +1,5 @@
 import { AppError } from "../../../core/errors";
-import { fetchJson, type MusicProvider, type ProviderTrack } from "./types";
+import { fetchJson, sanitizeTrack, type MusicProvider, type ProviderTrack } from "./types";
 
 const API = "https://itunes.apple.com";
 /** Tienda usada para la disponibilidad de previews. */
@@ -65,7 +65,7 @@ export const itunes: MusicProvider = {
     takeSlot();
     const url = `${API}/search?term=${encodeURIComponent(query)}&entity=song&limit=${limit}&country=${COUNTRY}`;
     const body = await fetchJson<{ results?: ItTrack[] }>(url, "itunes");
-    return (body.results ?? []).filter(isSong).map(toTrack);
+    return (body.results ?? []).filter(isSong).map((t) => sanitizeTrack(toTrack(t)));
   },
 
   async getTrack(id) {
@@ -73,6 +73,7 @@ export const itunes: MusicProvider = {
     const url = `${API}/lookup?id=${encodeURIComponent(id)}&entity=song&country=${COUNTRY}`;
     const body = await fetchJson<{ results?: ItTrack[] }>(url, "itunes");
     const t = body.results?.find(isSong);
-    return t?.previewUrl ? toTrack(t) : null;
+    const track = t ? sanitizeTrack(toTrack(t)) : null;
+    return track?.previewUrl ? track : null; // sin preview segura = no disponible
   },
 };

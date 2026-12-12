@@ -1,5 +1,8 @@
+import { sql } from "kysely";
 import { db, withTx, type Db, type Tx } from "../../core/db";
 import { AppError } from "../../core/errors";
+import { rateLimit } from "../../core/rate-limit";
+import type { Viewer } from "../../core/viewer";
 import { genreKey, normalizeName, slugify } from "./normalize";
 import { deezer } from "./providers/deezer";
 import { itunes } from "./providers/itunes";
@@ -48,8 +51,11 @@ function toResult(t: ProviderTrack): TrackSearchResult {
  * Busca canciones en el proveedor (no guarda nada). Si Deezer falla o no
  * encuentra nada, prueba con iTunes. Resultados en caché 5 minutos.
  */
-export async function searchTracks(query: string, limit = 20): Promise<TrackSearchResult[]> {
-  const q = query.trim();
+export async function searchTracks(query: string, limit = 20, viewer?: Viewer): Promise<TrackSearchResult[]> {
+  const q = String(query ?? "").trim();
+  limit = Math.min(Math.max(Math.floor(Number(limit) || 20), 1), 25);
+  // Cada búsqueda llama a un tercero: se limita por usuario (A04, evita usarnos como amplificador)
+  if (viewer) await rateLimit("catalog.search", viewer.id);
   if (q.length < 2 || q.length > 100) throw new AppError("VALIDATION", "La búsqueda debe tener entre 2 y 100 caracteres");
   const key = `${q.toLowerCase()}|${limit}`;
   const hit = searchCache.get(key);
@@ -164,6 +170,8 @@ async function resolveGenre(tx: Tx, provider: ProviderName, name: string): Promi
  * proveedor, sin duplicados (DISENO_BD.md §4.2). Es idempotente.
  */
 export async function resolveTrack(provider: ProviderName, providerTrackId: string): Promise<ResolvedTrack> {
+  if (!(provider in PROVIDERS)) throw new AppError("VALIDATION", "Proveedor desconocido");
+  if (!/^[0-9]{1,20}$/.test(String(providerTrackId))) throw new AppError("NOT_FOUND", "Canción no encontrada");
   const existing = await db()
     .selectFrom("provider_tracks")
     .select(["id", "song_id"])
@@ -176,6 +184,24 @@ export async function resolveTrack(provider: ProviderName, providerTrackId: stri
   if (!t) throw new AppError("NOT_FOUND", "Esta canción ya no está disponible en el proveedor");
 
   return withTx(async (tx) => {
+    // Bloqueos de transacción contra carreras (estrés: 10 publicaciones simultáneas
+    // de la misma canción nueva creaban 10 canciones). Orden fijo para no
+    // provocar interbloqueos: primero la pista, luego los artistas ordenados.
+    const lockKeys = [
+      `track:${t.provider}:${t.providerTrackId}`,
+      ...[...new Set(t.artists.map((a) => `artist:${normalizeName(a.name)}`))].sort(),
+    ];
+    for (const key of lockKeys) await sql`select pg_advisory_xact_lock(hashtext(${key}))`.execute(tx);
+
+    // Con el bloqueo puesto, otra petición pudo haberla creado ya
+    const already = await tx
+      .selectFrom("provider_tracks")
+      .select(["id", "song_id"])
+      .where("provider", "=", t.provider)
+      .where("provider_track_id", "=", t.providerTrackId)
+      .executeTakeFirst();
+    if (already) return { songId: await canonicalSongId(tx, already.song_id), trackId: already.id };
+
     // Canción: por ISRC si lo hay (la misma grabación en otro proveedor)
     let songId: string | undefined;
     if (t.isrc) {
