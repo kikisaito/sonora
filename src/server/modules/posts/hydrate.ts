@@ -1,0 +1,121 @@
+import { db } from "../../core/db";
+import type { Viewer } from "../../core/viewer";
+import { publicUrl } from "../media";
+import { getUserCards, type UserCard } from "../users";
+
+export type Visibility = "public" | "followers" | "group" | "custom";
+
+export interface PostView {
+  id: string;
+  author: UserCard;
+  song: {
+    id: string;
+    title: string;
+    albumTitle: string | null;
+    coverUrl: string | null;
+    artists: { id: string; name: string }[];
+    genres: { id: number; name: string; slug: string }[];
+  };
+  /** Foto del post o, si no hay, la portada de la canción. */
+  imageUrl: string | null;
+  description: string | null;
+  /** Menciones con el @usuario ACTUAL (se enlazan por id, hallazgo 5). */
+  mentions: { start: number; length: number; userId: string; username: string }[];
+  hashtags: string[];
+  stats: { likes: number; plays: number; saves: number | null };
+  viewer: { liked: boolean; saved: boolean; isAuthor: boolean };
+  /** Solo para el autor. */
+  audience: { visibility: Visibility; groupId: string | null; mode: "include" | "exclude" | null } | null;
+  createdAt: Date;
+  editedAt: Date | null;
+}
+
+/**
+ * Convierte ids de posts (ya filtrados por can_view_post) en PostView,
+ * conservando el orden. Hace un número fijo de consultas, sin importar
+ * cuántos posts haya.
+ */
+export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostView[]> {
+  if (!ids.length) return [];
+  const posts = await db()
+    .selectFrom("posts as p")
+    .innerJoin("post_stats as s", "s.post_id", "p.id")
+    .innerJoin("songs as so", "so.id", "p.song_id")
+    .select([
+      "p.id", "p.author_id", "p.song_id", "p.image_path", "p.description", "p.visibility", "p.audience_group_id",
+      "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count",
+      "so.title", "so.album_title", "so.cover_url",
+    ])
+    .where("p.id", "in", ids)
+    .execute();
+  const songIds = [...new Set(posts.map((p) => p.song_id))];
+
+  const [cards, artists, genres, tags, mentions, liked, saved] = await Promise.all([
+    getUserCards(posts.map((p) => p.author_id)),
+    db()
+      .selectFrom("song_artists as sa")
+      .innerJoin("artists as a", "a.id", "sa.artist_id")
+      .select(["sa.song_id", "a.id", "a.name"])
+      .where("sa.song_id", "in", songIds)
+      .orderBy("sa.position")
+      .execute(),
+    db()
+      .selectFrom("song_genres as sg")
+      .innerJoin("genres as g", "g.id", "sg.genre_id")
+      .select(["sg.song_id", "g.id", "g.name", "g.slug"])
+      .where("sg.song_id", "in", songIds)
+      .execute(),
+    db()
+      .selectFrom("post_hashtags as ph")
+      .innerJoin("hashtags as h", "h.id", "ph.hashtag_id")
+      .select(["ph.post_id", "h.tag"])
+      .where("ph.post_id", "in", ids)
+      .execute(),
+    db()
+      .selectFrom("post_mentions as m")
+      .innerJoin("users as u", "u.id", "m.mentioned_user_id")
+      .select(["m.post_id", "m.start_offset", "m.length", "m.mentioned_user_id", "u.username"])
+      .where("m.post_id", "in", ids)
+      .where("u.status", "=", "active")
+      .orderBy("m.start_offset")
+      .execute(),
+    db().selectFrom("likes").select("post_id").where("user_id", "=", viewer.id).where("post_id", "in", ids).execute(),
+    db().selectFrom("saves").select("post_id").where("user_id", "=", viewer.id).where("post_id", "in", ids).execute(),
+  ]);
+
+  const likedSet = new Set(liked.map((l) => l.post_id));
+  const savedSet = new Set(saved.map((s) => s.post_id));
+  const byId = new Map(posts.map((p) => [p.id, p]));
+
+  return ids.flatMap((id) => {
+    const p = byId.get(id);
+    const author = p && cards.get(p.author_id);
+    if (!p || !author) return [];
+    const isAuthor = p.author_id === viewer.id;
+    return [
+      {
+        id: p.id,
+        author,
+        song: {
+          id: p.song_id,
+          title: p.title,
+          albumTitle: p.album_title,
+          coverUrl: p.cover_url,
+          artists: artists.filter((a) => a.song_id === p.song_id).map((a) => ({ id: a.id, name: a.name })),
+          genres: genres.filter((g) => g.song_id === p.song_id).map((g) => ({ id: g.id, name: g.name, slug: g.slug })),
+        },
+        imageUrl: publicUrl(p.image_path) ?? p.cover_url,
+        description: p.description,
+        mentions: mentions
+          .filter((m) => m.post_id === p.id && m.username)
+          .map((m) => ({ start: m.start_offset, length: m.length, userId: m.mentioned_user_id, username: m.username! })),
+        hashtags: tags.filter((t) => t.post_id === p.id).map((t) => t.tag),
+        stats: { likes: p.like_count, plays: p.play_count, saves: isAuthor ? p.save_count : null },
+        viewer: { liked: likedSet.has(p.id), saved: savedSet.has(p.id), isAuthor },
+        audience: isAuthor ? { visibility: p.visibility, groupId: p.audience_group_id, mode: p.audience_mode } : null,
+        createdAt: p.created_at,
+        editedAt: p.edited_at,
+      },
+    ];
+  });
+}

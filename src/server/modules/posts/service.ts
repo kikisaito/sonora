@@ -1,0 +1,254 @@
+import { sql, type SelectQueryBuilder } from "kysely";
+import { db, withTx, type Database, type Tx } from "../../core/db";
+import { AppError, fromDbError } from "../../core/errors";
+import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
+import { validate } from "../../core/validate";
+import type { Viewer } from "../../core/viewer";
+import { resolveTrack, songIdsFor } from "../catalog";
+import { discardUpload, uploadImage } from "../media";
+import { hydratePosts, type PostView } from "./hydrate";
+import { createPostSchema, editPostSchema, type CreatePostInput, type EditPostInput } from "./schemas";
+import { extractHashtags, extractMentions } from "./text";
+
+const TRASH_DAYS = 30;
+
+// ───────────────────────── Escritura ─────────────────────────
+
+/** Reescribe hashtags y menciones a partir del texto (misma transacción). */
+async function writeTextLinks(tx: Tx, postId: string, description: string | null | undefined): Promise<void> {
+  await tx.deleteFrom("post_hashtags").where("post_id", "=", postId).execute();
+  await tx.deleteFrom("post_mentions").where("post_id", "=", postId).execute();
+  const text = description ?? "";
+
+  const tags = extractHashtags(text);
+  if (tags.length) {
+    await tx.insertInto("hashtags").values(tags.map((tag) => ({ tag }))).onConflict((oc) => oc.column("tag").doNothing()).execute();
+    const rows = await tx.selectFrom("hashtags").select("id").where("tag", "in", tags).execute();
+    await tx.insertInto("post_hashtags").values(rows.map((r) => ({ post_id: postId, hashtag_id: r.id }))).execute();
+  }
+
+  const mentions = extractMentions(text);
+  if (mentions.length) {
+    const users = await tx
+      .selectFrom("users")
+      .select(["id", "username"])
+      .where("username", "in", [...new Set(mentions.map((m) => m.username))])
+      .where("status", "=", "active")
+      .execute();
+    const byName = new Map(users.map((u) => [u.username!.toString(), u.id]));
+    const values = mentions.flatMap((m) =>
+      byName.has(m.username) ? [{ post_id: postId, start_offset: m.start, length: m.length, mentioned_user_id: byName.get(m.username)! }] : [],
+    );
+    if (values.length) await tx.insertInto("post_mentions").values(values).execute();
+  }
+}
+
+async function writeAudience(tx: Tx, postId: string, userIds: string[] | null | undefined): Promise<void> {
+  await tx.deleteFrom("post_audience").where("post_id", "=", postId).execute();
+  const ids = [...new Set(userIds ?? [])];
+  if (ids.length) await tx.insertInto("post_audience").values(ids.map((user_id) => ({ post_id: postId, user_id }))).execute();
+}
+
+/**
+ * Publica una canción. La canción se resuelve en el catálogo (sin
+ * duplicados) y la imagen opcional se procesa y sube antes de la transacción.
+ */
+export async function createPost(viewer: Viewer, input: CreatePostInput, image?: Buffer | null): Promise<PostView> {
+  const d = validate(createPostSchema, input);
+  const { songId, trackId } = await resolveTrack(d.provider, d.providerTrackId);
+  const upload = image ? await uploadImage("post", viewer.id, image) : null;
+
+  try {
+    const postId = await withTx(async (tx) => {
+      const post = await tx
+        .insertInto("posts")
+        .values({
+          author_id: viewer.id,
+          song_id: songId,
+          track_id: trackId,
+          image_path: upload?.path ?? null,
+          description: d.description || null,
+          visibility: d.visibility,
+          audience_group_id: d.visibility === "group" ? d.audienceGroupId : null,
+          audience_mode: d.visibility === "custom" ? d.audienceMode : null,
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      if (d.visibility === "custom") await writeAudience(tx, post.id, d.audienceUserIds);
+      await writeTextLinks(tx, post.id, d.description);
+      return post.id;
+    });
+    return (await hydratePosts(viewer, [postId]))[0]!;
+  } catch (e) {
+    if (upload) await discardUpload(upload.path);
+    throw fromDbError(e);
+  }
+}
+
+async function ownPost(q: Tx, viewer: Viewer, postId: string, opts: { deleted?: boolean } = {}) {
+  const p = await q
+    .selectFrom("posts")
+    .selectAll()
+    .where("id", "=", postId)
+    .where("author_id", "=", viewer.id)
+    .where("deleted_at", opts.deleted ? "is not" : "is", null)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!p) throw new AppError("NOT_FOUND", "Publicación no encontrada");
+  return p;
+}
+
+/** Edita el texto y/o la visibilidad (lo único editable). */
+export async function editPost(viewer: Viewer, postId: string, input: EditPostInput): Promise<PostView> {
+  const d = validate(editPostSchema, input);
+  try {
+    await withTx(async (tx) => {
+      const p = await ownPost(tx, viewer, postId);
+      const visibility = d.visibility ?? p.visibility;
+      await tx
+        .updateTable("posts")
+        .set({
+          ...(d.description !== undefined && { description: d.description || null }),
+          visibility,
+          audience_group_id: visibility === "group" ? (d.audienceGroupId ?? p.audience_group_id) : null,
+          audience_mode: visibility === "custom" ? (d.audienceMode ?? p.audience_mode) : null,
+          edited_at: new Date(),
+        })
+        .where("id", "=", postId)
+        .execute();
+      if (visibility !== "custom") await writeAudience(tx, postId, []);
+      else if (d.audienceUserIds !== undefined) await writeAudience(tx, postId, d.audienceUserIds);
+      if (d.description !== undefined) await writeTextLinks(tx, postId, d.description);
+    });
+  } catch (e) {
+    throw fromDbError(e);
+  }
+  return (await hydratePosts(viewer, [postId]))[0]!;
+}
+
+/** Envía el post a la papelera (30 días para restaurarlo). */
+export async function deletePost(viewer: Viewer, postId: string): Promise<void> {
+  await withTx(async (tx) => {
+    await ownPost(tx, viewer, postId);
+    await tx.updateTable("posts").set({ deleted_at: new Date() }).where("id", "=", postId).execute();
+  });
+}
+
+export async function restorePost(viewer: Viewer, postId: string): Promise<void> {
+  await withTx(async (tx) => {
+    const p = await ownPost(tx, viewer, postId, { deleted: true });
+    if (p.deleted_at!.getTime() < Date.now() - TRASH_DAYS * 86_400_000) throw new AppError("NOT_FOUND", "La publicación ya no se puede restaurar");
+    await tx.updateTable("posts").set({ deleted_at: null }).where("id", "=", postId).execute();
+  });
+}
+
+/** Mi papelera. */
+export async function listTrash(viewer: Viewer): Promise<PostView[]> {
+  const rows = await db()
+    .selectFrom("posts")
+    .select("id")
+    .where("author_id", "=", viewer.id)
+    .where("deleted_at", ">", new Date(Date.now() - TRASH_DAYS * 86_400_000))
+    .orderBy("deleted_at", "desc")
+    .execute();
+  return hydratePosts(viewer, rows.map((r) => r.id));
+}
+
+/** Borra definitivamente los posts en la papelera hace más de 30 días (worker). */
+export async function purgeDeletedPosts(): Promise<number> {
+  const res = await db().deleteFrom("posts").where("deleted_at", "<", new Date(Date.now() - TRASH_DAYS * 86_400_000)).executeTakeFirst();
+  return Number(res.numDeletedRows);
+}
+
+/** Ocultar o mostrar por moderación. Lo llama el módulo moderation dentro de su transacción. */
+export async function setPostHidden(tx: Tx, postId: string, hidden: boolean, by: string): Promise<void> {
+  await tx
+    .updateTable("posts")
+    .set(hidden ? { hidden_at: new Date(), hidden_by: by } : { hidden_at: null, hidden_by: null })
+    .where("id", "=", postId)
+    .execute();
+}
+
+/** Borrado por moderación (a la papelera, igual que si lo borrara el autor). */
+export async function moderationDeletePost(tx: Tx, postId: string): Promise<void> {
+  await tx.updateTable("posts").set({ deleted_at: new Date() }).where("id", "=", postId).where("deleted_at", "is", null).execute();
+}
+
+// ───────────────────────── Lectura ─────────────────────────
+
+/** Datos mínimos de un post que el viewer puede ver (para interactions y playback). */
+export async function getVisiblePostRef(viewer: Viewer, postId: string): Promise<{ id: string; songId: string; trackId: string | null; authorId: string }> {
+  const p = await db()
+    .selectFrom("posts")
+    .select(["id", "song_id", "track_id", "author_id"])
+    .where("id", "=", postId)
+    .where("deleted_at", "is", null)
+    .where((eb) => eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("id")]), "=", true)
+    .executeTakeFirst();
+  // No se distingue "no existe" de "no puedes verlo": no revelamos posts privados
+  if (!p) throw new AppError("NOT_FOUND", "Publicación no encontrada");
+  return { id: p.id, songId: p.song_id, trackId: p.track_id, authorId: p.author_id };
+}
+
+export async function getPost(viewer: Viewer, postId: string): Promise<PostView> {
+  await getVisiblePostRef(viewer, postId);
+  const [post] = await hydratePosts(viewer, [postId]);
+  if (!post) throw new AppError("NOT_FOUND", "Publicación no encontrada");
+  return post;
+}
+
+type PostQuery = SelectQueryBuilder<Database & { p: Database["posts"] }, "p", { id: string; createdAt: Date }>;
+
+/** Página de posts visibles por fecha (cursor), a partir de una consulta base. */
+export async function pageOfVisiblePosts(
+  viewer: Viewer,
+  base: (q: PostQuery) => PostQuery,
+  cursor?: string | null,
+  limit?: number,
+): Promise<Page<PostView>> {
+  const size = pageSize(limit);
+  const c = decodeCursor(cursor);
+  let q = db()
+    .selectFrom("posts as p")
+    .select(["p.id", "p.created_at as createdAt"])
+    .where("p.deleted_at", "is", null)
+    .where((eb) => eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("p.id")]), "=", true) as unknown as PostQuery;
+  q = base(q);
+  if (c) {
+    q = q.where((eb) => eb.or([eb("p.created_at", "<", c.createdAt), eb.and([eb("p.created_at", "=", c.createdAt), eb("p.id", "<", c.id)])]));
+  }
+  const rows = await q.orderBy("p.created_at", "desc").orderBy("p.id", "desc").limit(size + 1).execute();
+  const page = toPage(rows, size);
+  return { items: await hydratePosts(viewer, page.items.map((r) => r.id)), nextCursor: page.nextCursor };
+}
+
+export const listByAuthor = (viewer: Viewer, authorId: string, cursor?: string | null, limit?: number) =>
+  pageOfVisiblePosts(viewer, (q) => q.where("p.author_id", "=", authorId), cursor, limit);
+
+export async function listBySong(viewer: Viewer, songId: string, cursor?: string | null, limit?: number) {
+  const ids = await songIdsFor(songId);
+  return pageOfVisiblePosts(viewer, (q) => q.where("p.song_id", "in", ids), cursor, limit);
+}
+
+export const listByArtist = (viewer: Viewer, artistId: string, cursor?: string | null, limit?: number) =>
+  pageOfVisiblePosts(
+    viewer,
+    (q) => q.where("p.song_id", "in", (eb) => eb.selectFrom("song_artists").select("song_id").where("artist_id", "=", artistId)),
+    cursor,
+    limit,
+  );
+
+export const listByHashtag = (viewer: Viewer, tag: string, cursor?: string | null, limit?: number) =>
+  pageOfVisiblePosts(
+    viewer,
+    (q) =>
+      q.where("p.id", "in", (eb) =>
+        eb
+          .selectFrom("post_hashtags as ph")
+          .innerJoin("hashtags as h", "h.id", "ph.hashtag_id")
+          .select("ph.post_id")
+          .where("h.tag", "=", sql<string>`${tag.replace(/^#/, "").toLowerCase()}::citext`),
+      ),
+    cursor,
+    limit,
+  );
