@@ -1,8 +1,42 @@
 import { Kysely, PostgresDialect, type DatabaseConnection, type Dialect, type Driver, type Transaction } from "kysely";
 import pg from "pg";
 import { env } from "./env";
-import { fromDbError } from "./errors";
+import { AppError, fromDbError } from "./errors";
+import { securityLog } from "./log";
 import type { DB } from "../db/types.generated";
+
+/**
+ * Descarte de carga (anti-DoS) por TIEMPO DE ESPERA ESTIMADO, no por tamaño
+ * de cola: espera ≈ en_cola × duración_media / conexiones. Una ráfaga de
+ * consultas rápidas (200 × 5 ms) no se descarta; una avalancha de consultas
+ * lentas sí, antes de dejar colgado al resto. Tope absoluto como red de
+ * seguridad. La duración media es una media móvil (EWMA) de las consultas.
+ */
+const POOL_MAX = 10;
+const MAX_EXPECTED_WAIT_MS = 1_000;
+const MIN_WAITING_TO_SHED = 20;
+const HARD_MAX_WAITING = 500;
+let currentPool: pg.Pool | undefined;
+let avgQueryMs = 5;
+
+function recordQueryTime(ms: number): void {
+  avgQueryMs = avgQueryMs * 0.9 + ms * 0.1;
+}
+
+function shouldShed(): boolean {
+  const waiting = currentPool?.waitingCount ?? 0;
+  if (waiting >= HARD_MAX_WAITING) return true;
+  return waiting >= MIN_WAITING_TO_SHED && (waiting * avgQueryMs) / POOL_MAX > MAX_EXPECTED_WAIT_MS;
+}
+
+export function poolStats(): { total: number; idle: number; waiting: number; avgQueryMs: number } {
+  return {
+    total: currentPool?.totalCount ?? 0,
+    idle: currentPool?.idleCount ?? 0,
+    waiting: currentPool?.waitingCount ?? 0,
+    avgQueryMs: Math.round(avgQueryMs),
+  };
+}
 
 export type Database = DB;
 export type Db = Kysely<DB>;
@@ -19,10 +53,13 @@ function safeConnection(conn: DatabaseConnection): DatabaseConnection {
     get(target, prop) {
       if (prop === "executeQuery") {
         return async (...args: Parameters<DatabaseConnection["executeQuery"]>) => {
+          const started = performance.now();
           try {
             return await target.executeQuery(...args);
           } catch (e) {
             throw fromDbError(e);
+          } finally {
+            recordQueryTime(performance.now() - started);
           }
         };
       }
@@ -42,7 +79,17 @@ function safeDialect(base: Dialect): Dialect {
       return new Proxy(driver, {
         get(target, prop) {
           if (prop === "acquireConnection") {
-            return async () => safeConnection(await target.acquireConnection());
+            return async () => {
+              if (shouldShed()) {
+                securityLog("warn", "load_shed", poolStats());
+                throw new AppError("UNAVAILABLE", "El servicio está muy cargado; inténtalo en unos segundos");
+              }
+              try {
+                return safeConnection(await target.acquireConnection());
+              } catch (e) {
+                throw e instanceof AppError ? e : new AppError("UNAVAILABLE", "El servicio está muy cargado; inténtalo en unos segundos", undefined, { cause: e });
+              }
+            };
           }
           const value = Reflect.get(target, prop, target);
           return typeof value === "function" ? value.bind(target) : value;
@@ -59,13 +106,14 @@ const globalForDb = globalThis as unknown as { sonoraDb?: Db };
 function createDb(): Db {
   const pool = new pg.Pool({
     connectionString: env().DATABASE_URL,
-    max: 10,
+    max: POOL_MAX,
     // Ninguna consulta puede quedarse colgada: protege frente a consultas
     // patológicas y abusos que intenten agotar las conexiones (A04)
-    statement_timeout: 10_000,
-    idle_in_transaction_session_timeout: 30_000,
-    connectionTimeoutMillis: 10_000,
+    statement_timeout: 5_000,
+    idle_in_transaction_session_timeout: 15_000,
+    connectionTimeoutMillis: 3_000, // esperar una conexión más de 3 s = sobrecarga → 503
   });
+  currentPool = pool;
   return new Kysely<DB>({ dialect: safeDialect(new PostgresDialect({ pool })) });
 }
 

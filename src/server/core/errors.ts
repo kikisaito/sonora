@@ -13,6 +13,7 @@ export type ErrorCode =
   | "CONFLICT" //        409: ya existe (por ejemplo, @usuario ocupado)
   | "RATE_LIMITED" //    429: demasiadas peticiones seguidas
   | "UPSTREAM" //        502: falló el proveedor de música u otro servicio externo
+  | "UNAVAILABLE" //     503: sobrecarga momentánea (descarte de carga); reintentar luego
   | "INTERNAL"; //       500
 
 const HTTP_STATUS: Record<ErrorCode, number> = {
@@ -23,6 +24,7 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   CONFLICT: 409,
   RATE_LIMITED: 429,
   UPSTREAM: 502,
+  UNAVAILABLE: 503,
   INTERNAL: 500,
 };
 

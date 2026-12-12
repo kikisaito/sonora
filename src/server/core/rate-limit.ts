@@ -21,19 +21,51 @@ export const LIMITS = {
   "upload": { max: 30, windowSec: 3600 },
   "profile": { max: 60, windowSec: 3600 },
   "feed": { max: 240, windowSec: 60 },
+  /** Calcular el ranking de "Para ti" es lo más caro: muy pocas veces por minuto. */
+  "feed.rank": { max: 6, windowSec: 60 },
 } as const;
 
 export type LimitName = keyof typeof LIMITS;
 
+/**
+ * Contador local (por proceso) que se consulta ANTES de la BD: una vez que
+ * alguien supera su límite, los rechazos siguientes salen de memoria y no
+ * escriben en Postgres (si no, una inundación convertiría la defensa en un
+ * ataque contra la propia BD). La BD sigue siendo la fuente de verdad entre
+ * procesos. Tabla acotada para no crecer sin fin.
+ */
+const LOCAL_MAX_ENTRIES = 50_000;
+const local = new Map<string, { windowStart: number; count: number }>();
+
+function localHit(key: string, max: number, windowSec: number, now: number): boolean {
+  let e = local.get(key);
+  if (!e || now - e.windowStart >= windowSec * 1000) {
+    e = { windowStart: now, count: 0 };
+    if (!local.has(key) && local.size >= LOCAL_MAX_ENTRIES) local.delete(local.keys().next().value!);
+  }
+  e.count++;
+  local.set(key, e);
+  return e.count > max;
+}
+
 /** Cuenta un uso de `action` por `subject` (normalmente el id del usuario) y lanza RATE_LIMITED si se pasa. */
 export async function rateLimit(action: LimitName, subject: string): Promise<void> {
   const { max, windowSec } = LIMITS[action];
-  const { rows } = await sql<{ n: number }>`select hit_rate_limit(${`${action}:${subject}`}, ${windowSec}) as n`.execute(db());
+  const key = `${action}:${subject}`;
+  if (localHit(key, max, windowSec, Date.now())) {
+    throw new AppError("RATE_LIMITED", "Vas muy rápido. Espera un momento e inténtalo de nuevo.");
+  }
+  const { rows } = await sql<{ n: number }>`select hit_rate_limit(${key}, ${windowSec}) as n`.execute(db());
   const n = rows[0]?.n ?? 0;
   if (n > max) {
     if (n === max + 1) securityLog("warn", "rate_limited", { action, subject });
     throw new AppError("RATE_LIMITED", "Vas muy rápido. Espera un momento e inténtalo de nuevo.");
   }
+}
+
+/** Solo para pruebas: olvida los contadores locales. */
+export function resetLocalRateLimits(): void {
+  local.clear();
 }
 
 /** Borra contadores viejos (worker, diario). */
