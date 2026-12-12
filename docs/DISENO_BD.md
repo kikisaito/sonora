@@ -97,6 +97,8 @@ Convenciones: las claves primarias son `uuid` v7 (ordenables por tiempo) salvo e
 
 ### 4.1 Cuentas, identidades y perfil
 
+> **Cambio al implementar (migración `..._users_auth.sql`):** se adoptó la opción 1 de [STACK.md](STACK.md) §3. No existe `pending_signups`: Better Auth crea el usuario al registrarse con `users.email_verified = false`, y la defensa contra el secuestro de cuentas la aplica el módulo `auth` (una cuenta sin verificar nunca se une a un login de Google y se borra si alguien entra con Google con ese email). `user_identities` sigue el modelo `account` de Better Auth (`provider_id`, `account_id`, `password_hash`, tokens) y se añadieron `sessions` y `verifications`. Lo descrito abajo para `pending_signups` queda como referencia histórica.
+
 **`pending_signups`**: registros con email y contraseña que **aún no verificaron** el correo. No son usuarios, así que no pueden reservar un email ni unirse a otra cuenta *(hallazgo 2)*.
 `id uuid PK, email citext, password_hash text, token_hash text UNIQUE, expires_at timestamptz (24 h), created_at`
 - Al verificar: se crea `users` + `user_identities('email')` y se borra la fila.

@@ -1,0 +1,173 @@
+# Sonora — Arquitectura del backend
+
+> Versión 0.1 · 12/12/2026
+> Complementa [REQUISITOS.md](REQUISITOS.md), [DISENO_BD.md](DISENO_BD.md) y [STACK.md](STACK.md).
+
+## 1. Capas
+
+```
+  Navegador
+     │  (páginas, Server Actions, /api/*)
+     ▼
+┌──────────────────────────┐
+│ src/app  (capa de entrada)│  Lee la sesión → construye el Viewer → valida la entrada con Zod
+└────────────┬─────────────┘  → llama al módulo → convierte AppError en respuesta HTTP
+             ▼
+┌──────────────────────────┐
+│ src/server/modules/*     │  Lógica de negocio. Un módulo por área (ver §2)
+└────────────┬─────────────┘
+             ▼
+┌──────────────────────────┐
+│ src/server/core          │  env, db (Kysely), errores, Viewer, paginación
+└────────────┬─────────────┘
+             ▼
+        PostgreSQL           Reglas de acceso (can_view_*), triggers e integridad
+
+  src/worker  ── usa los mismos módulos ──►  tareas programadas con pg-boss
+```
+
+**Reglas de la arquitectura:**
+1. **La capa de entrada no tiene lógica.** Solo traduce HTTP ↔ módulo.
+2. **Cada módulo expone su API pública en `index.ts`.** Los demás módulos importan solo de ahí, nunca sus archivos internos.
+3. **Cada tabla tiene un módulo dueño** que es el único que escribe en ella. Otros módulos pueden leerla, pero los cambios pasan por el módulo dueño.
+4. **La privacidad se decide en la BD.** Toda consulta que devuelve posts o perfiles filtra con `can_view_post` / `can_view_profile` o con `is_discoverable`. Ningún módulo reimplementa esas reglas en TypeScript.
+5. **El `Viewer` se pasa explícitamente** a cada función. Ningún módulo lee cookies ni cabeceras.
+6. **Los errores son `AppError`.** Los mensajes de los triggers llegan al usuario tal cual (ya están en español).
+
+## 2. Módulos
+
+| # | Módulo | Requisitos | Tablas de las que es dueño | Depende de |
+|---|--------|-----------|----------------------------|------------|
+| 0 | `core` ✅ | — | — | — |
+| 1 | `auth` | M1 | `users` (alta), `user_identities`, `sessions`, `verifications` | core, mail |
+| 2 | `users` | M2 | `users` (perfil), `user_favorite_genres`, `username_reservations` | core, media, catalog |
+| 3 | `social` | M3 | `follows`, `audience_groups`, `audience_group_members` | core, users |
+| 4 | `catalog` | M4 (parte) | `genres`, `genre_aliases`, `artists`, `artist_aliases`, `songs`, `provider_tracks`, `song_artists`, `song_genres` | core |
+| 5 | `media` | M2, M4 | `storage_deletions` (la procesa) | core |
+| 6 | `posts` | M4 | `posts`, `post_audience`, `hashtags`, `post_hashtags`, `post_mentions` | core, catalog, media, social |
+| 7 | `interactions` | M7 | `likes`, `saves` | core, posts |
+| 8 | `playback` | M6 | `plays` | core, catalog, posts |
+| 9 | `feed` | M5, M10 | `feed_sessions`, `feed_session_items`, `post_impressions` | core, posts, reco |
+| 10 | `reco` | M10, M11 | `user_genre_affinity`, `user_artist_affinity`, `user_similarity`, `pymk_suggestions`, `pymk_dismissed`, `reco_queue` | core |
+| 11 | `search` | M5 | — (solo lee) | core |
+| 12 | `moderation` | M8, M9 | `reports`, `moderation_log`, `users` (suspensión y roles), `posts` (ocultar) | core, users, posts |
+| 13 | `mail` | M1 | — | core |
+| — | `worker` | — | — (orquesta tareas) | reco, media, catalog, auth, moderation |
+
+### 0. `core` ✅ (hecho)
+La base que usan todos: configuración validada (`env`), cliente de BD con tipos generados (`db`, `withTx`), errores (`AppError`, `fromDbError`), identidad de quien pide (`Viewer`, `requireViewer`, `requireStaff`) y paginación por cursor.
+
+### 1. `auth`: cuentas y sesiones
+- Configura **Better Auth** sobre nuestras tablas (`users`, `user_identities`, `sessions`, `verifications`).
+- Registro con email y contraseña con **correo de verificación**, login con **Google**, cierre de sesión y recuperación de contraseña.
+- **Defensa contra el secuestro de cuentas:** una cuenta sin verificar nunca se une a un login de Google, y se borra si alguien entra con Google usando ese email.
+- Expone `getViewer(headers)`, que convierte la sesión en un `Viewer` para la capa de entrada.
+- Tras verificar (o tras el primer login con Google) envía el **correo de bienvenida** con los términos y la privacidad, una sola vez (`welcome_email_sent_at`).
+- Al suspender o desactivar una cuenta, invalida sus sesiones.
+
+### 2. `users`: perfil y onboarding
+- **Onboarding:** elegir @usuario, al menos 3 géneros y aceptar los términos. Marca `onboarding_completed_at`.
+- **Editar perfil:** nombre, bio, ubicación, foto, portada, color de acento y canción que te define.
+- **@usuario:** comprobar si está disponible y cambiarlo. El límite de 30 días y las reservas los hace cumplir la BD.
+- **Privacidad:** cambiar entre perfil público y privado. La BD acepta solicitudes y recalcula `is_discoverable`.
+- **Borrar cuenta** (desactivar) y **recuperarla** dentro de los 30 días.
+- Leer un perfil respetando `can_view_profile` (ficha básica o perfil completo).
+
+### 3. `social`: seguidores y grupos
+- Seguir y dejar de seguir; la BD decide si el follow queda aceptado o pendiente.
+- Solicitudes: listar las pendientes, aceptar, rechazar y eliminar seguidores.
+- Listas de seguidores y seguidos (solo si `can_view_profile`).
+- **Grupos de audiencia:** crear, renombrar y borrar grupos; añadir y quitar miembros (la BD exige que sean seguidores). "Amigos cercanos" no se puede borrar.
+
+### 4. `catalog`: música
+- Interfaz **`MusicProvider`** con dos implementaciones: `deezer` (principal) e `itunes` (respaldo). Métodos: `search(q)`, `getTrack(id)`, `getPreview(id)`.
+- **Resolución canónica:** convierte un resultado del proveedor en `songs` + `provider_tracks`, emparejando por ISRC, y crea o empareja `artists` y `genres` mediante sus alias.
+- **Previews:** devuelve una URL válida; si caducó, pide una nueva. Si la versión está `unavailable`, usa otra versión de la misma canción.
+- Páginas de canción y de artista (datos del catálogo; los posts los pone `posts`).
+- Unir canciones o artistas duplicados (lo usa `moderation`).
+- Límite de peticiones a los proveedores (iTunes ≈ 20 por minuto) y caché de búsquedas.
+
+### 5. `media`: imágenes
+- Recibe la imagen ya comprimida en el navegador, la **valida y la redimensiona** con sharp (avatar cuadrado, portada horizontal, imagen de post), la convierte a WebP y la sube a S3.
+- Devuelve la **ruta** (no la URL) que se guarda en la BD, y genera las URLs públicas o firmadas.
+- Procesa la cola `storage_deletions` para borrar los archivos huérfanos.
+
+### 6. `posts`: publicaciones
+- **Publicar:** canción (vía `catalog`), imagen opcional (vía `media`), descripción, visibilidad, grupo o lista personalizada.
+- Extrae **#hashtags** y **@menciones** del texto. Las menciones se guardan por ID y posición.
+- **Editar:** solo el texto y la visibilidad (la BD impide el resto).
+- **Borrar** (papelera de 30 días) y **restaurar**.
+- Leer un post y "hidratarlo": canción, artistas, stats, menciones con el @usuario actual y si yo le di like o lo guardé. Siempre filtrado con `can_view_post`.
+- Listados por autor (perfil) y por canción o artista.
+
+### 7. `interactions`: me gusta y guardados
+- Dar y quitar me gusta; guardar y quitar de guardados (solo si `can_view_post`).
+- **"Quién dio me gusta"** de un post.
+- **Mis me gusta / mis guardados:** los borrados desaparecen; los que ya no puedo ver se devuelven como "no disponible" (decisión 18).
+
+### 8. `playback`: reproducción
+- `getPlayable(viewer, postId)`: comprueba `can_view_post` y devuelve la URL de preview vía `catalog`.
+- `recordPlay(viewer, postId, listenedMs)`: registra la reproducción si supera el umbral (5 s), una por día UTC. La BD suma el contador.
+
+### 9. `feed`: los tres feeds
+- **Explorar:** posts `is_discoverable` por fecha, con filtro por género. Cursor (fecha, id).
+- **Siguiendo:** posts de mis seguidos que puedo ver, por fecha.
+- **Para ti:** crea una **sesión de feed** con el ranking que calcula `reco` (hasta 500 posts) y la pagina por posición. Registra impresiones y vuelve a comprobar `can_view_post` en cada página.
+
+### 10. `reco`: recomendaciones
+- **Cálculo (lo ejecuta el worker cada 5 min):** procesa `reco_queue` y recalcula las afinidades por género y artista, los usuarios parecidos y las sugerencias de personas.
+- **Ranking de "Para ti":** puntúa los candidatos visibles con afinidad, likes de usuarios parecidos, autores que sigo, popularidad y antigüedad. Si hay poco contenido, completa con lo popular.
+- **Personas que quizá conozcas:** lectura de `pymk_suggestions` y descartar sugerencias.
+- Es el único módulo que conoce los algoritmos. Si un día se usa Neo4j, solo cambia aquí.
+
+### 11. `search`: búsqueda
+- Una búsqueda que devuelve canciones, artistas, usuarios y hashtags (trigram, sin tildes), y posts por texto completo en español.
+- Los resultados de posts y perfiles pasan por las reglas de acceso.
+
+### 12. `moderation`: reportes y staff
+- **Reportar** un post o un usuario (spam, contenido ofensivo, suplantación).
+- **Panel del staff:** reportes pendientes, ocultar y mostrar posts, borrar posts, suspender y reactivar usuarios, cambiar roles (solo Dev) y unir duplicados del catálogo.
+- Cada acción comprueba `can_moderate_user` y escribe en `moderation_log` **en la misma transacción**.
+
+### 13. `mail`: correos
+- Plantillas con React Email: verificación, bienvenida (con enlaces a los términos y la privacidad) y recuperación de contraseña.
+- Envío por SMTP (Mailpit en local, Resend en producción).
+
+### `worker`: tareas en segundo plano
+Proceso aparte (`npm run worker`) con pg-boss. Programa:
+
+| Tarea | Frecuencia | Módulo |
+|-------|-----------|--------|
+| Recalcular recomendaciones | Cada 5 min | `reco` |
+| Purga de cuentas y posts borrados hace más de 30 días, reservas, sesiones e impresiones vencidas | Diaria | `users`, `posts`, `feed`, `auth` |
+| Borrar archivos huérfanos | Cada hora | `media` |
+| Particiones de `plays` | Mensual | `playback` |
+| Comprobar la disponibilidad de canciones | Diaria | `catalog` |
+
+## 3. Estructura de un módulo
+
+```
+src/server/modules/posts/
+├─ index.ts          # API pública: lo único que importan los demás
+├─ service.ts        # casos de uso (publicar, editar, borrar…)
+├─ queries.ts        # consultas Kysely del módulo
+├─ schemas.ts        # validación Zod de la entrada
+└─ types.ts          # tipos que expone el módulo
+tests/modules/posts.test.ts   # pruebas contra la BD de pruebas
+```
+
+## 4. Orden de construcción
+
+| Paso | Módulos | Resultado visible |
+|------|---------|-------------------|
+| 1 | `catalog` | Buscar canciones en Deezer/iTunes y guardarlas sin duplicados |
+| 2 | `mail` + `auth` | Registro, verificación, Google y sesiones |
+| 3 | `users` + `media` | Onboarding y perfil editable con fotos |
+| 4 | `social` | Seguir, solicitudes y grupos |
+| 5 | `posts` + `interactions` | Publicar, editar, borrar, likes y guardados |
+| 6 | `playback` + `feed` (Explorar y Siguiendo) | Feeds y reproducción |
+| 7 | `reco` + worker + `feed` (Para ti) | Recomendaciones y personas que quizá conozcas |
+| 8 | `search` | Buscador |
+| 9 | `moderation` | Reportes y panel del staff |
+
+`catalog` va primero porque no depende de nadie y permite probar contra los proveedores reales desde el inicio, incluido el spike de sus términos de uso.
