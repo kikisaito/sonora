@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "worker": "tsx --env-file=.env src/worker/index.ts",
-    "pretest": "npm run db:test:migrate"
+    "pretest": "npm run db:test:migrate",
+    "test:stress": "npm run db:test:migrate && vitest run --mode stress"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",
