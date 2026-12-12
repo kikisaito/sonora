@@ -34,7 +34,8 @@ export async function apiUser(opts: { role?: "user" | "admin" | "dev"; mfa?: boo
   return { id: u.id, username, cookie };
 }
 
-type Handler = (req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>;
+// Cualquier handler de ruta (cada uno tipa sus propios params)
+type Handler = (req: Request, ctx?: never) => Promise<Response>;
 
 /** Llama a un handler de ruta como lo haría el navegador. */
 export async function call(
@@ -48,6 +49,7 @@ export async function call(
     params?: Record<string, string>;
     origin?: string | null;
   } = {},
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- respuestas JSON de forma libre en las pruebas
 ): Promise<{ status: number; body: any; headers: Headers }> {
   const method = opts.method ?? "GET";
   const headers = new Headers();
@@ -61,7 +63,7 @@ export async function call(
   }
   const res = await handler(new Request(`${APP}${opts.path ?? "/api/x"}`, { method, headers, body }), {
     params: Promise.resolve(opts.params ?? {}),
-  });
+  } as never);
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null, headers: res.headers };
 }
