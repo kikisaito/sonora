@@ -62,6 +62,8 @@ Red social para descubrir música (feed tipo Pinterest con previews de canciones
 6. **Datos de proveedores**: pásalos por `sanitizeTrack`/`safeProviderUrl` antes de guardarlos.
 7. **Tablas nuevas con acciones de usuario**: añade el trigger `assert_active_actor` para que una cuenta suspendida no pueda escribir.
 8. Cualquier evento de seguridad relevante se registra con `securityLog()`, sin datos personales ni secretos.
+9. **Anti-DoS**: una operación cara nueva (más de ~50 ms de BD) necesita su propio límite pequeño en `LIMITS` y, si se puede, reutilizar resultados recientes (ver `freshOrRecentSession` en `feed`). Nada que se ejecute en `src/proxy.ts` puede tocar la BD.
+10. **Llamadas a terceros** solo con `fetchJson` (tiempo límite, tamaño máximo y cortacircuitos).
 
 ## Mapa de módulos (`src/server/modules/`)
 
@@ -94,6 +96,8 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **PowerShell estropea UTF-8** al redirigir archivos a `psql`: usa Bash para `< db/tests/rules_smoke.sql`.
 - **`mockFetch` solo afecta a `fetch`:** el cliente S3 usa su propio HTTP, así que las pruebas de imágenes van contra RustFS real aunque fetch esté simulado.
 - **Lematizador de español:** "atardeceres" y "atardecer" no comparten raíz; no escribas pruebas que dependan de eso.
+- **Descarte de carga por espera, no por cola**: un tope fijo de peticiones en cola bloquea ráfagas legítimas; se usa la espera estimada (`core/db.ts`).
+- **Next.js guarda el cuerpo antes del proxy**: el límite de tamaño del proxy no frena un cuerpo lento (slowloris); eso lo hace nginx.
 - **PL/pgSQL y `NEW`**: un `CASE` que menciona `NEW.columna` falla en las tablas sin esa columna aunque esa rama no se ejecute; usa `IF/ELSIF` por tabla.
 - **`next build` se ejecuta en modo producción**: no evalúes `env()` ni `auth()` al importar un módulo de `src/app`; hazlo dentro del handler (ver `api/auth/[...all]/route.ts`).
 - **La BD de pruebas vive en memoria (tmpfs)**: si Docker se reinicia se vacía; `npm test` la vuelve a migrar.

@@ -8,7 +8,7 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 |-------|--------|
 | Base de datos (11 migraciones, reglas de privacidad, triggers) | ✅ Hecha y probada |
 | Backend: 13 módulos + worker | ✅ Hecho y probado (91 pruebas funcionales) |
-| Seguridad (OWASP Top 10) y estrés | ✅ Hardening aplicado: 38 pruebas de seguridad + 19 de estrés, todas en verde ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
+| Seguridad (OWASP Top 10), anti-DoS y estrés | ✅ Hardening aplicado: 38 pruebas de seguridad + 16 anti-DoS + 19 de estrés, todas en verde ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
 | API HTTP para el frontend (Route Handlers / Server Actions) | ⏳ Solo existe `/api/auth/*` |
 | Frontend (pantallas) | ⏳ Pendiente (la página de inicio es la de ejemplo de Next.js) |
 | Alojamiento | ⏳ Se decide después (todo usa protocolos estándar: Postgres, S3, SMTP) |
@@ -38,7 +38,7 @@ cp .env.example .env
 npm install
 npm run infra:up          # Postgres, Postgres de pruebas, RustFS (S3) y Mailpit
 npm run db:migrate        # aplica db/migrations a la BD de desarrollo
-npm test                  # migra la BD de pruebas y ejecuta 129 pruebas (funcionales + seguridad)
+npm test                  # migra la BD de pruebas y ejecuta 145 pruebas (funcionales + seguridad + anti-DoS)
 npm run test:stress       # concurrencia y carga con 10 000 posts (~1 min)
 npm run dev               # app en http://localhost:3000
 npm run worker            # tareas en segundo plano (en otra terminal)
@@ -83,6 +83,8 @@ Opcional en local. Crea un cliente OAuth en Google Cloud Console con la URL de r
 db/migrations/            Esquema (fuente de verdad), en SQL puro
 db/tests/                 Prueba de humo de las reglas SQL
 src/app/                  Next.js (por ahora solo /api/auth/[...all])
+src/proxy.ts              Primera barrera anti-DoS (límite por IP y tamaño del cuerpo)
+deploy/                   Configuración de ejemplo del proxy inverso (nginx)
 src/server/core/          env, db, errores, Viewer, paginación, validación
 src/server/modules/       Un módulo por área; API pública en su index.ts
 src/worker/               Tareas programadas (jobs.ts) y arranque de pg-boss
@@ -109,5 +111,6 @@ Los módulos lanzan `AppError` con un `code` (`NOT_FOUND`, `FORBIDDEN`, `VALIDAT
 
 - La app **se niega a arrancar** en producción con secretos de ejemplo, URLs sin https o la BD sin SSL (`checkProductionEnv`).
 - El bucket de imágenes es **privado**: las imágenes se sirven con URLs firmadas de 2 h.
-- Detrás de un proxy, este debe fijar `x-forwarded-for` (los límites de login van por IP).
+- **Anti-DoS**: la app limita por IP y por usuario, descarta carga y corta proveedores caídos, pero **necesita** una CDN/WAF y el proxy inverso de [deploy/nginx.conf.example](deploy/nginx.conf.example) para los ataques volumétricos y las conexiones lentas.
+- El proxy debe **sobrescribir** `x-forwarded-for` con la IP real (variable `CLIENT_IP_HEADER`).
 - Detalle completo y riesgos pendientes en [docs/SEGURIDAD.md](docs/SEGURIDAD.md).

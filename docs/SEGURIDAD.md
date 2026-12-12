@@ -1,6 +1,6 @@
 # Sonora — Seguridad
 
-> Versión 1.0 · 12/12/2026
+> Versión 1.1 · 12/12/2026 · Añade la protección anti-DoS (§7)
 > Pruebas de estrés y de seguridad por módulo, hardening según **OWASP Top 10 (2021)** y ASVS 4.0, y resultado tras repetir las pruebas.
 
 ## 1. Resumen
@@ -10,7 +10,8 @@
 | Pruebas de seguridad (`tests/security`, 38) | 22 ✅ · **16 ❌** (15 hallazgos reales + 1 error de la propia prueba) | **38 ✅** |
 | Pruebas de estrés (`npm run test:stress`, 19) | 17 ✅ · **2 ❌** | **19 ✅** |
 | Pruebas funcionales (91) | 91 ✅ | **91 ✅** |
-| Total | 130 / 148 | **148 / 148** |
+| Anti-DoS (`tests/security/dos.test.ts`, 16) — v1.1 | **0 ✅ · 16 ❌** | **16 ✅** |
+| Total | 130 / 164 | **164 / 164** |
 | `npm audit` (dependencias de producción) | 0 vulnerabilidades | 0 vulnerabilidades |
 
 Además, el estrés destapó **un fallo que no estaba previsto en ninguna prueba**: `getProfileById("")` (un id vacío) quitaba el filtro de la consulta y **devolvía el perfil de otra persona**. Está corregido y cubierto por las pruebas.
@@ -128,15 +129,67 @@ El hardening añade una consulta por acción (límite de frecuencia) y la firma 
 | No se comprueban contraseñas filtradas | Requiere un servicio externo | Plugin `haveIBeenPwned` (k-anonimato) |
 | Una URL firmada sigue valiendo hasta 2 h aunque el autor restrinja el post | Es el precio de poder cachear | Bajar el TTL o firmar al vuelo si hace falta revocación inmediata |
 | El usuario de la BD es dueño del esquema | Cómodo en local | En producción: un rol solo con DML para la app y otro para migraciones |
+| Slowloris y ataques volumétricos | No se pueden frenar desde Next.js | Requisitos de despliegue de §7: CDN/WAF y nginx |
+| Los límites por IP son por instancia | Están en memoria para que rechazar sea barato | Con varias instancias, el límite global lo pone nginx/CDN |
 | Los logs solo salen por consola | No hay alojamiento elegido | Enviarlos a un recolector con alertas para `rate_limited` y `unhandled_error` |
 | El limitador de iTunes es por proceso | Suficiente con una instancia | Pasarlo a Postgres si hay varias instancias |
 | Recalcular recomendaciones cuesta unos 100 ms por usuario | Bien para menos de 10 000 usuarios | Lotes más grandes o cálculo incremental si crece |
 
-## 6. Cómo repetir las pruebas
+## 7. Denegación de servicio (DoS / DDoS)
+
+Se añadió en la v1.1. La protección tiene **dos niveles**, y el código solo puede cubrir uno de ellos:
+
+| Ataque | Ejemplo | Quién lo frena |
+|--------|---------|----------------|
+| **Volumétrico (L3/L4)** | Gigabits de tráfico basura, SYN flood | **Solo la infraestructura**: una CDN/WAF con protección DDoS (Cloudflare u otra) delante del servidor. Ningún código lo para: la red se satura antes de llegar a la app |
+| **Conexiones lentas** | *Slowloris*: cabeceras o cuerpos enviados gota a gota | **El proxy inverso** (`deploy/nginx.conf.example`). Verificado en vivo: Next.js guarda el cuerpo antes de ejecutar el proxy y el servidor de Node espera hasta 300 s |
+| **Aplicación (L7)** | Miles de peticiones HTTP válidas, consultas caras, abuso de una cuenta | **El código** (lo que sigue) |
+
+### Capas en el código
+
+| Capa | Dónde | Qué hace | Coste de rechazar |
+|------|-------|----------|-------------------|
+| 1. Límite por IP | `src/proxy.ts` + `core/ip-guard.ts` | Cubo de fichas por IP: API 120 de ráfaga y 10/s; login 10 y 1 cada 5 s; registro 5. IPv6 agrupada por /64. Tabla acotada (100 000 IPs, LRU) | Microsegundos, sin BD |
+| 2. Límite global del proceso | `core/ip-guard.ts` | 5 000 de ráfaga y 1 500/s en total: con muchas IPs a la vez responde **503** en vez de colapsar | Microsegundos |
+| 3. Tamaño del cuerpo | `src/proxy.ts` + `proxyClientMaxBodySize` | 413 si el cuerpo pasa de 1 MB (11 MB en subidas) | Sin leer el cuerpo |
+| 4. Límites por usuario | `core/rate-limit.ts` | Por acción (§3). **Una vez superado, el rechazo sale de memoria**: una inundación no escribe en Postgres | Memoria |
+| 5. Descarte de carga | `core/db.ts` | Si la **espera estimada** por una conexión (cola × duración media ÷ conexiones) pasa de 1 s, responde **503** al instante. Consultas de 5 s como máximo; 3 s como máximo esperando conexión | Sin consulta |
+| 6. Operaciones caras | `modules/feed` | El ranking de "Para ti" (~300 ms) se reutiliza durante 1 minuto, las aperturas simultáneas comparten un cálculo y hay como máximo 6 por minuto. Antes, una sola cuenta podía pedir 240 por minuto | — |
+| 7. Cortacircuitos | `catalog/providers/types.ts` | Tras 5 fallos seguidos de Deezer o iTunes no se les llama durante 30 s: se falla al instante en vez de esperar el tiempo límite. Respuestas de más de 2 MB se descartan | Sin red |
+
+### Hallazgos de la línea base anti-DoS (antes: 0 de 16)
+
+- No había **ningún límite por IP** ni límite global.
+- **200 consultas lentas a la vez dejaban 6 s en cola a todo el mundo**, sin descartar ninguna.
+- Los límites por usuario **escribían en Postgres en cada rechazo**: bajo una inundación, la defensa atacaba a la propia BD.
+- Una cuenta podía recalcular "Para ti" 240 veces por minuto (unos 80 s de CPU de BD por minuto).
+- Con Deezer caído, cada búsqueda esperaba el tiempo límite de los dos proveedores.
+
+**Error de diseño detectado al probar:** el primer descarte de carga usaba un tope fijo de 40 peticiones en cola, y bloqueaba ráfagas **legítimas** (50 "me gusta" simultáneos). Se cambió por el criterio de espera estimada: 200 consultas de 5 ms no se descartan; 35 de 300 ms sí.
+
+### Verificación en vivo (servidor de producción en local)
+
+| Prueba | Resultado |
+|--------|-----------|
+| 400 peticiones a la API desde una IP | 173 cortadas con 429 |
+| Otra IP durante el ataque | 200 en **3 ms** |
+| Cuerpo real de 3 MB a una ruta normal | **413 en 6 ms** |
+| 30 intentos de login seguidos | 20 cortados por el proxy con 429 |
+| Cuerpo anunciado de 50 MB que nunca llega | Conexión ocupada hasta que el cliente se rinde → **lo corta nginx** (`client_body_timeout 10s`) |
+
+### Requisitos de despliegue (obligatorios)
+
+1. **CDN/WAF con protección DDoS** delante (Cloudflare u otra). Si se usa Cloudflare: `CLIENT_IP_HEADER=cf-connecting-ip` y aceptar tráfico solo desde sus IPs.
+2. **Proxy inverso** con la configuración de `deploy/nginx.conf.example`: tiempos de cabecera y cuerpo de 10 s, 11 MB máximo, 30 conexiones y 20 peticiones por segundo por IP.
+3. El proxy **sobrescribe** `X-Forwarded-For` con la IP real. Si solo la añadiera, un atacante podría falsear su IP y saltarse el límite.
+4. Postgres **no expuesto a internet**; solo la app y el worker se conectan.
+5. Si hay varias instancias de la app, los límites por IP son por instancia: el límite efectivo se multiplica. El límite de nginx/CDN sigue siendo el global.
+
+## 8. Cómo repetir las pruebas
 
 ```bash
 npm run infra:up
-npm test               # funcionales + seguridad (129)
+npm test               # funcionales + seguridad + anti-DoS (145)
 npm run test:stress    # concurrencia + carga (19; ~1 min)
 npm audit --omit=dev
 docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < db/tests/rules_smoke.sql
