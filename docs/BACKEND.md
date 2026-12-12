@@ -74,7 +74,11 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Tras verificar (o tras el primer login con Google) envía el **correo de bienvenida** con los términos y la privacidad, una sola vez (`welcome_email_sent_at`).
 - Al suspender o desactivar una cuenta, invalida sus sesiones.
 
-### 2. `users`: perfil y onboarding
+### 2. `users` ✅: perfil y onboarding
+**API:** `getUserCards`, `getProfileByUsername`, `getProfileById`, `getMyAccount`, `isUsernameAvailable`, `changeUsername`, `completeOnboarding`, `acceptTerms`, `updateProfile`, `setPrivacy`, `setAvatar`, `setBanner`, `removeAvatar`, `removeBanner`, `deactivateAccount`, `reactivateAccount`, `purgeDeactivatedAccounts`, `purgeExpiredUsernameReservations`.
+
+**Detalles:** `TERMS_VERSION` (`schemas.ts`) es la versión vigente de las políticas; si cambia, `getMyAccount().mustAcceptTerms` pide aceptarlas de nuevo. Un perfil que no se puede ver completo devuelve solo foto, nombre, @usuario, bio y contadores (sin ubicación, portada, géneros ni canción). Las reglas del @usuario (30 días, reservas) las aplica la BD.
+
 - **Onboarding:** elegir @usuario, al menos 3 géneros y aceptar los términos. Marca `onboarding_completed_at`.
 - **Editar perfil:** nombre, bio, ubicación, foto, portada, color de acento y canción que te define.
 - **@usuario:** comprobar si está disponible y cambiarlo. El límite de 30 días y las reservas los hace cumplir la BD.
@@ -106,7 +110,11 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Unir canciones o artistas duplicados (lo usa `moderation`).
 - Límite de peticiones a los proveedores (iTunes ≈ 20 por minuto) y caché de búsquedas.
 
-### 5. `media`: imágenes
+### 5. `media` ✅: imágenes
+**API:** `processImage`, `uploadImage`, `publicUrl`, `processStorageDeletions`, `discardUpload`.
+
+**Detalles:** avatar 400×400, portada 1600×600 (recorte) y post hasta 1600 px sin agrandar; todo en WebP, sin metadatos EXIF. El bucket se crea solo y permite lectura pública: las rutas llevan un UUID imposible de adivinar, pero una imagen de un post privado es accesible para quien tenga su URL (decisión consciente para servirlas desde una CDN). `S3_PUBLIC_URL` define la base de las URLs.
+
 - Recibe la imagen ya comprimida en el navegador, la **valida y la redimensiona** con sharp (avatar cuadrado, portada horizontal, imagen de post), la convierte a WebP y la sube a S3.
 - Devuelve la **ruta** (no la URL) que se guarda en la BD, y genera las URLs públicas o firmadas.
 - Procesa la cola `storage_deletions` para borrar los archivos huérfanos.
