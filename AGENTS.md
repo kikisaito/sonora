@@ -29,7 +29,8 @@ Red social para descubrir música (feed tipo Pinterest con previews de canciones
 | `npm run db:migrate` / `npm run db:test:migrate` | Aplica migraciones a la BD de desarrollo / de pruebas |
 | `npm run db:new <nombre>` | Crea una migración SQL (dbmate) |
 | `npm run db:types` | Regenera `src/server/db/types.generated.ts` tras cambiar el esquema |
-| `npm test` | Migra la BD de pruebas y ejecuta Vitest |
+| `npm test` | Migra la BD de pruebas y ejecuta Vitest (funcionales + seguridad) |
+| `npm run test:stress` | Concurrencia y carga (10 000 posts); ~1 min |
 | `npm run typecheck` | Comprueba tipos |
 | `npm run worker` | Proceso de tareas en segundo plano (pg-boss) |
 
@@ -50,6 +51,17 @@ Red social para descubrir música (feed tipo Pinterest con previews de canciones
 6. **Paginación por cursor** (`src/server/core/pagination.ts`), nunca con `OFFSET`.
 7. **Sin `server-only`:** los módulos también se ejecutan en el worker (Node puro).
 8. **Proveedores de música** solo a través de `MusicProvider` (módulo `catalog`). Nunca guardes audio.
+
+## Reglas de seguridad (obligatorias, ver docs/SEGURIDAD.md)
+
+1. **Texto de usuario** siempre con `safeText()` (`core/text.ts`) en el esquema Zod: limpia controles, bidi y caracteres invisibles.
+2. **Toda acción nueva de un usuario** llama a `rateLimit("<acción>", viewer.id)` (`core/rate-limit.ts`); añade la acción a `LIMITS` si no existe.
+3. **Nunca devuelvas errores crudos**: la capa HTTP usa `toHttpError(err)`. El cliente de BD ya convierte cualquier error de Postgres en `AppError`.
+4. **Ids que llegan del cliente**: valida el formato (`UUID_RE`) antes de usarlos en un `where` opcional. Un id vacío nunca debe "quitar un filtro".
+5. **Imágenes**: guarda rutas y sírvelas con `await publicUrl(path)` (URL firmada). El bucket es privado.
+6. **Datos de proveedores**: pásalos por `sanitizeTrack`/`safeProviderUrl` antes de guardarlos.
+7. **Tablas nuevas con acciones de usuario**: añade el trigger `assert_active_actor` para que una cuenta suspendida no pueda escribir.
+8. Cualquier evento de seguridad relevante se registra con `securityLog()`, sin datos personales ni secretos.
 
 ## Mapa de módulos (`src/server/modules/`)
 
@@ -82,6 +94,10 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **PowerShell estropea UTF-8** al redirigir archivos a `psql`: usa Bash para `< db/tests/rules_smoke.sql`.
 - **`mockFetch` solo afecta a `fetch`:** el cliente S3 usa su propio HTTP, así que las pruebas de imágenes van contra RustFS real aunque fetch esté simulado.
 - **Lematizador de español:** "atardeceres" y "atardecer" no comparten raíz; no escribas pruebas que dependan de eso.
+- **PL/pgSQL y `NEW`**: un `CASE` que menciona `NEW.columna` falla en las tablas sin esa columna aunque esa rama no se ejecute; usa `IF/ELSIF` por tabla.
+- **`next build` se ejecuta en modo producción**: no evalúes `env()` ni `auth()` al importar un módulo de `src/app`; hazlo dentro del handler (ver `api/auth/[...all]/route.ts`).
+- **La BD de pruebas vive en memoria (tmpfs)**: si Docker se reinicia se vacía; `npm test` la vuelve a migrar.
+- **Datos de prueba de proveedores**: usa dominios reales (`*.dzcdn.net`, `*.mzstatic.com`); otros se descartan a propósito.
 - **Better Auth 1.7** ya impide unir Google a una cuenta sin verificar (`requireLocalEmailVerified`); la limpieza de esa cuenta se hace en `mapProfileToUser` de Google (`auth/auth.ts`).
 
 ## Pruebas

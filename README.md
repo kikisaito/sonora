@@ -6,8 +6,9 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 
 | Parte | Estado |
 |-------|--------|
-| Base de datos (10 migraciones, reglas de privacidad, triggers) | ✅ Hecha y probada |
-| Backend: 13 módulos + worker | ✅ Hecho y probado (91 pruebas) |
+| Base de datos (11 migraciones, reglas de privacidad, triggers) | ✅ Hecha y probada |
+| Backend: 13 módulos + worker | ✅ Hecho y probado (91 pruebas funcionales) |
+| Seguridad (OWASP Top 10) y estrés | ✅ Hardening aplicado: 38 pruebas de seguridad + 19 de estrés, todas en verde ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
 | API HTTP para el frontend (Route Handlers / Server Actions) | ⏳ Solo existe `/api/auth/*` |
 | Frontend (pantallas) | ⏳ Pendiente (la página de inicio es la de ejemplo de Next.js) |
 | Alojamiento | ⏳ Se decide después (todo usa protocolos estándar: Postgres, S3, SMTP) |
@@ -20,6 +21,7 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 | [docs/DISENO_BD.md](docs/DISENO_BD.md) | Diseño de la base de datos (v0.2, tras la prueba de estrés) |
 | [docs/STACK.md](docs/STACK.md) | Stack tecnológico y alternativas descartadas |
 | [docs/BACKEND.md](docs/BACKEND.md) | Arquitectura del backend, API de cada módulo y algoritmos |
+| [docs/SEGURIDAD.md](docs/SEGURIDAD.md) | Pruebas de estrés y seguridad, hardening OWASP y riesgos que quedan |
 | [AGENTS.md](AGENTS.md) | Reglas del proyecto para colaboradores y agentes de IA |
 | [docs/prototipo/](docs/prototipo/index.html) | Prototipo inicial en un solo HTML |
 
@@ -36,7 +38,8 @@ cp .env.example .env
 npm install
 npm run infra:up          # Postgres, Postgres de pruebas, RustFS (S3) y Mailpit
 npm run db:migrate        # aplica db/migrations a la BD de desarrollo
-npm test                  # migra la BD de pruebas y ejecuta las 91 pruebas
+npm test                  # migra la BD de pruebas y ejecuta 129 pruebas (funcionales + seguridad)
+npm run test:stress       # concurrencia y carga con 10 000 posts (~1 min)
 npm run dev               # app en http://localhost:3000
 npm run worker            # tareas en segundo plano (en otra terminal)
 ```
@@ -100,4 +103,11 @@ const viewer = requireViewer(await getViewer(request.headers));
 const page = await forYou(viewer, { sessionId, cursor });
 ```
 
-Los módulos lanzan `AppError` con un `code` (`NOT_FOUND`, `FORBIDDEN`, `VALIDATION`…) y su `status` HTTP; los mensajes ya están en español para mostrarlos al usuario.
+Los módulos lanzan `AppError` con un `code` (`NOT_FOUND`, `FORBIDDEN`, `VALIDATION`, `RATE_LIMITED`…) y su `status` HTTP; los mensajes ya están en español para mostrarlos al usuario. En la capa HTTP usa siempre `toHttpError(err)`: nunca devuelve detalles internos.
+
+## Seguridad en producción
+
+- La app **se niega a arrancar** en producción con secretos de ejemplo, URLs sin https o la BD sin SSL (`checkProductionEnv`).
+- El bucket de imágenes es **privado**: las imágenes se sirven con URLs firmadas de 2 h.
+- Detrás de un proxy, este debe fijar `x-forwarded-for` (los límites de login van por IP).
+- Detalle completo y riesgos pendientes en [docs/SEGURIDAD.md](docs/SEGURIDAD.md).

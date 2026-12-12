@@ -55,6 +55,8 @@
 | — | `worker` ✅ | — | — (orquesta tareas) | reco, media, catalog, auth, moderation |
 
 ### 0. `core` ✅ (hecho)
+**Hardening (ver SEGURIDAD.md):** `db.ts` convierte todo error de Postgres en `AppError` y fija tiempos máximos; `errors.ts` añade `RATE_LIMITED` y `toHttpError`; `text.ts` (`cleanText`, `safeText`); `rate-limit.ts` (`rateLimit`, `LIMITS`); `log.ts` (`securityLog`); `env.ts` (`checkProductionEnv`); `pagination.ts` valida cursores (`UUID_RE`).
+
 La base que usan todos: configuración validada (`env`), cliente de BD con tipos generados (`db`, `withTx`), errores (`AppError`, `fromDbError`), identidad de quien pide (`Viewer`, `requireViewer`, `requireStaff`) y paginación por cursor.
 
 ### 1. `auth` ✅: cuentas y sesiones
