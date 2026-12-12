@@ -51,6 +51,39 @@ Red social para descubrir música (feed tipo Pinterest con previews de canciones
 7. **Sin `server-only`:** los módulos también se ejecutan en el worker (Node puro).
 8. **Proveedores de música** solo a través de `MusicProvider` (módulo `catalog`). Nunca guardes audio.
 
+## Mapa de módulos (`src/server/modules/`)
+
+| Módulo | Para qué | Dueño de |
+|--------|----------|----------|
+| `auth` | Better Auth, `getViewer(headers)`, sesiones, bienvenida | users (alta), user_identities, sessions, verifications |
+| `users` | Onboarding, perfil, @usuario, privacidad, fotos, borrar/recuperar cuenta | users (perfil), user_favorite_genres, username_reservations |
+| `social` | Seguir, solicitudes, listas, grupos de audiencia | follows, audience_groups, audience_group_members |
+| `catalog` | Deezer/iTunes, canciones y artistas canónicos, previews | genres, *_aliases, artists, songs, provider_tracks, song_* |
+| `media` | Imágenes (sharp + S3), cola de borrado | storage_deletions |
+| `posts` | Publicar, editar, papelera, `hydratePosts`, listados | posts, post_audience, hashtags, post_hashtags, post_mentions |
+| `interactions` | Me gusta, guardados | likes, saves |
+| `playback` | Preview de un post, reproducciones | plays |
+| `feed` | Explorar, Siguiendo, Para ti (sesiones) | feed_sessions, feed_session_items, post_impressions |
+| `reco` | Afinidades, similitud, ranking, sugerencias | user_*_affinity, user_similarity, pymk_*, reco_queue |
+| `search` | Búsqueda global | — |
+| `moderation` | Reportes, acciones del staff, auditoría | reports, moderation_log |
+| `mail` | Correos por SMTP | — |
+
+El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas programadas están en `src/worker/jobs.ts`.
+
+## Lecciones aprendidas (evita repetir estos errores)
+
+- **Palabras reservadas en SQL:** no nombres una CTE `similar` (es parte de `SIMILAR TO`). Usa nombres como `sim`.
+- **Operadores de pg_trgm (`%`)**: Kysely no los tipa; escribe esas condiciones con `sql<boolean>`.
+- **Errores silenciosos en la cola de reco:** `processRecoQueue` registra con `console.error` y reencola; si una prueba de reco devuelve vacío, llama a `recomputeUser` directamente para ver el error.
+- **`moderation_log.id` es `bigint`:** Kysely lo tipa como `string`.
+- **pg-boss 12 es solo ESM** y exporta `{ PgBoss }` (no default). El worker no debe usar `await` de nivel superior.
+- **Scripts sueltos con tsx:** el proyecto es CommonJS; usa extensión `.mts` si necesitas `await` de nivel superior.
+- **PowerShell estropea UTF-8** al redirigir archivos a `psql`: usa Bash para `< db/tests/rules_smoke.sql`.
+- **`mockFetch` solo afecta a `fetch`:** el cliente S3 usa su propio HTTP, así que las pruebas de imágenes van contra RustFS real aunque fetch esté simulado.
+- **Lematizador de español:** "atardeceres" y "atardecer" no comparten raíz; no escribas pruebas que dependan de eso.
+- **Better Auth 1.7** ya impide unir Google a una cuenta sin verificar (`requireLocalEmailVerified`); la limpieza de esa cuenta se hace en `mapProfileToUser` de Google (`auth/auth.ts`).
+
 ## Pruebas
 
 - Viven en `tests/`, usan la BD de pruebas (`TEST_DATABASE_URL`) y se ejecutan en serie.
@@ -58,6 +91,8 @@ Red social para descubrir música (feed tipo Pinterest con previews de canciones
   `tests/helpers/factories.ts` para los datos.
 - Las llamadas a Deezer/iTunes se simulan con `vi.stubGlobal("fetch", ...)`; nunca dependas de la red.
 - `db/tests/rules_smoke.sql` prueba las reglas SQL directamente (ver README).
+- Ayudas: `tests/helpers/posts.ts` (`mockDeezerCatalog`, `publish`), `mailpit.ts` (leer correos), `images.ts` (imágenes de prueba).
+- Antes de hacer commit: `npm run typecheck`, `npx eslint src tests` y `npm test` deben pasar.
 
 ## Commits
 

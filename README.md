@@ -1,6 +1,16 @@
 # Sonora
 
-Red social para descubrir música: un feed tipo Pinterest donde cada publicación es una canción (con su preview), una foto y un dato.
+Red social para descubrir música: un feed tipo Pinterest donde cada publicación es una canción (con su preview de 30 s), una foto y un dato.
+
+## Estado
+
+| Parte | Estado |
+|-------|--------|
+| Base de datos (10 migraciones, reglas de privacidad, triggers) | ✅ Hecha y probada |
+| Backend: 13 módulos + worker | ✅ Hecho y probado (91 pruebas) |
+| API HTTP para el frontend (Route Handlers / Server Actions) | ⏳ Solo existe `/api/auth/*` |
+| Frontend (pantallas) | ⏳ Pendiente (la página de inicio es la de ejemplo de Next.js) |
+| Alojamiento | ⏳ Se decide después (todo usa protocolos estándar: Postgres, S3, SMTP) |
 
 ## Documentación
 
@@ -9,8 +19,13 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 | [docs/REQUISITOS.md](docs/REQUISITOS.md) | Alcance del MVP, roles, historias de usuario y reglas de negocio |
 | [docs/DISENO_BD.md](docs/DISENO_BD.md) | Diseño de la base de datos (v0.2, tras la prueba de estrés) |
 | [docs/STACK.md](docs/STACK.md) | Stack tecnológico y alternativas descartadas |
-| [docs/BACKEND.md](docs/BACKEND.md) | Arquitectura del backend y sus módulos |
+| [docs/BACKEND.md](docs/BACKEND.md) | Arquitectura del backend, API de cada módulo y algoritmos |
+| [AGENTS.md](AGENTS.md) | Reglas del proyecto para colaboradores y agentes de IA |
 | [docs/prototipo/](docs/prototipo/index.html) | Prototipo inicial en un solo HTML |
+
+## Stack
+
+Next.js 16 + TypeScript · PostgreSQL 17 (migraciones SQL con dbmate, consultas con Kysely) · Better Auth (email verificado y Google) · pg-boss (tareas) · S3 (imágenes, con sharp) · SMTP (Nodemailer) · Deezer e iTunes (previews) · Vitest.
 
 ## Puesta en marcha (local)
 
@@ -19,12 +34,26 @@ Requisitos: Node 24 y Docker Desktop.
 ```bash
 cp .env.example .env
 npm install
-npm run infra:up          # Postgres (5442), Postgres de pruebas (5443), RustFS (9000/9001), Mailpit (8025)
-npm run db:migrate        # aplica las migraciones de db/migrations
-npm run db:test:migrate   # migra también la BD de pruebas
-npm test                  # pruebas con Vitest
+npm run infra:up          # Postgres, Postgres de pruebas, RustFS (S3) y Mailpit
+npm run db:migrate        # aplica db/migrations a la BD de desarrollo
+npm test                  # migra la BD de pruebas y ejecuta las 91 pruebas
 npm run dev               # app en http://localhost:3000
+npm run worker            # tareas en segundo plano (en otra terminal)
 ```
+
+### Servicios locales
+
+| Servicio | Dirección | Notas |
+|----------|-----------|-------|
+| App | http://localhost:3000 | |
+| Postgres (desarrollo) | `localhost:5442` | usuario y contraseña `sonora` |
+| Postgres (pruebas) | `localhost:5443` | se vacía al reiniciar el contenedor |
+| RustFS (S3) | http://localhost:9000 · consola http://localhost:9001 | `sonora` / `sonora-dev-secret` |
+| Mailpit | http://localhost:8025 | aquí llegan los correos de verificación y bienvenida |
+
+Los puertos de Postgres no son los estándar (5432) para no chocar con un Postgres instalado en el equipo.
+
+### Comandos
 
 | Comando | Qué hace |
 |---------|----------|
@@ -32,4 +61,43 @@ npm run dev               # app en http://localhost:3000
 | `npm run db:rollback` | Deshace la última migración |
 | `npm run db:types` | Regenera los tipos de Kysely desde la BD |
 | `npm run typecheck` | Comprueba los tipos de TypeScript |
-| `npm run worker` | Arranca el proceso de tareas en segundo plano |
+| `npm run lint` | ESLint |
+| `npm run worker -- --once <tarea>` | Ejecuta una tarea una vez: `reco-recompute`, `daily-purge`, `storage-cleanup`, `plays-partitions`, `catalog-availability` |
+
+Prueba directa de las reglas SQL:
+
+```bash
+docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < db/tests/rules_smoke.sql
+```
+
+### Login con Google
+
+Opcional en local. Crea un cliente OAuth en Google Cloud Console con la URL de retorno `http://localhost:3000/api/auth/callback/google` y rellena `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env`. Sin ellos, el login con Google simplemente no se activa.
+
+## Estructura
+
+```
+db/migrations/            Esquema (fuente de verdad), en SQL puro
+db/tests/                 Prueba de humo de las reglas SQL
+src/app/                  Next.js (por ahora solo /api/auth/[...all])
+src/server/core/          env, db, errores, Viewer, paginación, validación
+src/server/modules/       Un módulo por área; API pública en su index.ts
+src/worker/               Tareas programadas (jobs.ts) y arranque de pg-boss
+tests/                    Pruebas con Vitest contra la BD de pruebas
+docs/                     Requisitos, diseño, stack y arquitectura
+```
+
+## Cómo usa el frontend el backend
+
+Toda petición sigue el mismo patrón: obtener el `Viewer` de la sesión y llamar al módulo.
+
+```ts
+import { getViewer } from "@/server/modules/auth";
+import { requireViewer } from "@/server/core/viewer";
+import { forYou } from "@/server/modules/feed";
+
+const viewer = requireViewer(await getViewer(request.headers));
+const page = await forYou(viewer, { sessionId, cursor });
+```
+
+Los módulos lanzan `AppError` con un `code` (`NOT_FOUND`, `FORBIDDEN`, `VALIDATION`…) y su `status` HTTP; los mensajes ya están en español para mostrarlos al usuario.
