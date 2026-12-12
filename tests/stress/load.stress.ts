@@ -15,7 +15,7 @@ import { listSuggestions, processRecoQueue, rankForYou } from "@/server/modules/
 import { search } from "@/server/modules/search";
 import { getProfileById } from "@/server/modules/users";
 import type { Viewer } from "@/server/core/viewer";
-import { resetDb } from "../helpers/db";
+import { ownerQuery, resetDb } from "../helpers/db";
 import { timed } from "../helpers/expect";
 
 const report: { consulta: string; ms: number; limite: number }[] = [];
@@ -80,7 +80,7 @@ beforeAll(async () => {
       cross join generate_series(1, 20) k
       join (select id, row_number() over (order by created_at desc) as rn from posts) p on p.rn = ((u.rn * 17 + k * 37) % 10000) + 1
     on conflict do nothing`.execute(db());
-  await sql`analyze`.execute(db());
+  await ownerQuery("analyze"); // ANALYZE es de dueño: la app no puede
   const v = await db().selectFrom("users").select(["id", "role"]).where("username", "=", "user7").executeTakeFirstOrThrow();
   viewer = { id: v.id, role: v.role, onboarded: true };
   console.log(`[carga] datos sembrados en ${Math.round(performance.now() - t)} ms`);
