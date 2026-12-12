@@ -22,6 +22,13 @@ export function db(): Db {
   return globalForDb.sonoraDb;
 }
 
+/** Cierra el pool (pruebas y apagado del worker). */
+export async function closeDb(): Promise<void> {
+  const current = globalForDb.sonoraDb;
+  globalForDb.sonoraDb = undefined;
+  await current?.destroy();
+}
+
 /** Ejecuta `fn` dentro de una transacción. */
 export function withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db().transaction().execute(fn);

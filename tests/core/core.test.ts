@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { sql } from "kysely";
 import { db } from "@/server/core/db";
 import { AppError, fromDbError } from "@/server/core/errors";
@@ -30,10 +30,6 @@ describe("viewer", () => {
 });
 
 describe("db + errores", () => {
-  afterAll(async () => {
-    await db().destroy();
-  });
-
   it("se conecta a la BD de pruebas con el esquema migrado", async () => {
     const { rows } = await sql<{ n: number }>`select count(*)::int as n from genres`.execute(db());
     expect(rows[0]?.n).toBeGreaterThanOrEqual(0);

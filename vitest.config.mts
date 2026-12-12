@@ -13,6 +13,7 @@ export default defineConfig(({ mode }) => {
       env: { ...fileEnv, NODE_ENV: "test", DATABASE_URL: fileEnv.TEST_DATABASE_URL ?? "" },
       // Las pruebas comparten la BD de pruebas: se ejecutan una detrás de otra
       fileParallelism: false,
+      setupFiles: ["tests/setup.ts"],
     },
   };
 });
