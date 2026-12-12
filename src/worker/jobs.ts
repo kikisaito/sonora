@@ -1,0 +1,76 @@
+/**
+ * Tareas en segundo plano (docs/BACKEND.md §2, worker). Cada tarea es una
+ * función normal: el worker la programa con pg-boss y las pruebas la llaman
+ * directamente.
+ */
+import { purgeExpiredAuthData, purgeStaleUnverifiedUsers } from "../server/modules/auth";
+import { checkAvailability } from "../server/modules/catalog";
+import { purgeFeedData } from "../server/modules/feed";
+import { processStorageDeletions } from "../server/modules/media";
+import { maintainPlayPartitions } from "../server/modules/playback";
+import { purgeDeletedPosts } from "../server/modules/posts";
+import { processRecoQueue } from "../server/modules/reco";
+import { purgeDeactivatedAccounts, purgeExpiredUsernameReservations } from "../server/modules/users";
+
+export interface JobDefinition {
+  name: string;
+  /** Expresión cron en UTC. */
+  cron: string;
+  description: string;
+  run: () => Promise<Record<string, number>>;
+}
+
+export const JOBS: JobDefinition[] = [
+  {
+    name: "reco-recompute",
+    cron: "*/5 * * * *",
+    description: "Recalcula afinidades, usuarios parecidos y sugerencias de los usuarios con actividad nueva",
+    run: async () => {
+      let processed = 0;
+      for (let i = 0; i < 10; i++) {
+        const n = await processRecoQueue(100);
+        processed += n;
+        if (n < 100) break;
+      }
+      return { processed };
+    },
+  },
+  {
+    name: "daily-purge",
+    cron: "0 4 * * *",
+    description: "Purga cuentas y posts borrados hace 30 días, registros sin verificar, reservas, sesiones e impresiones",
+    run: async () => {
+      const accounts = await purgeDeactivatedAccounts();
+      const posts = await purgeDeletedPosts();
+      const unverified = await purgeStaleUnverifiedUsers(24);
+      const reservations = await purgeExpiredUsernameReservations();
+      await purgeExpiredAuthData();
+      await purgeFeedData();
+      return { accounts, posts, unverified, reservations };
+    },
+  },
+  {
+    name: "storage-cleanup",
+    cron: "15 * * * *",
+    description: "Borra del almacenamiento las imágenes huérfanas",
+    run: async () => ({ deleted: await processStorageDeletions(500) }),
+  },
+  {
+    name: "plays-partitions",
+    cron: "0 3 1 * *",
+    description: "Crea las particiones de reproducciones de los próximos meses y borra las de más de 90 días",
+    run: async () => maintainPlayPartitions(),
+  },
+  {
+    name: "catalog-availability",
+    cron: "30 4 * * *",
+    description: "Comprueba que las previews de las canciones sigan disponibles",
+    run: async () => checkAvailability(200),
+  },
+];
+
+export function findJob(name: string): JobDefinition {
+  const job = JOBS.find((j) => j.name === name);
+  if (!job) throw new Error(`Tarea desconocida: ${name}`);
+  return job;
+}

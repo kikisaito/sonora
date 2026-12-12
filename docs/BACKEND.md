@@ -148,12 +148,22 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - `getPlayable(viewer, postId)`: comprueba `can_view_post` y devuelve la URL de preview vía `catalog`.
 - `recordPlay(viewer, postId, listenedMs)`: registra la reproducción si supera el umbral (5 s), una por día UTC. La BD suma el contador.
 
-### 9. `feed`: los tres feeds
+### 9. `feed` ✅: los tres feeds
+**API:** `explore({genre, cursor})`, `following({cursor})`, `forYou({sessionId, cursor})`, `purgeFeedData`. En "Para ti" el cliente debe reenviar `sessionId` y el cursor (la posición) para seguir la misma sesión; sin `sessionId` o con una sesión caducada (30 min) se calcula un ranking nuevo.
+
 - **Explorar:** posts `is_discoverable` por fecha, con filtro por género. Cursor (fecha, id).
 - **Siguiendo:** posts de mis seguidos que puedo ver, por fecha.
 - **Para ti:** crea una **sesión de feed** con el ranking que calcula `reco` (hasta 500 posts) y la pagina por posición. Registra impresiones y vuelve a comprobar `can_view_post` en cada página.
 
-### 10. `reco`: recomendaciones
+### 10. `reco` ✅: recomendaciones
+**API:** `recomputeUser`, `processRecoQueue`, `rankForYou`, `listSuggestions`, `dismissSuggestion`.
+
+**Algoritmo (todo en SQL, `compute.ts` y `rank.ts`):**
+- **Señales** con decaimiento e^(−días/30): género favorito 3, guardado 2.5, me gusta 2, reproducción 1. Cada interacción reparte su peso entre los géneros de la canción.
+- **Usuarios parecidos:** similitud coseno sobre las canciones con las que interactuó cada uno (top 50).
+- **Para ti:** `(1 + 2·género + 2·artista + 3·parecidos + 1.5·sigo + 0.3·popularidad) × (0.3 + 0.7·e^(−horas/72))`, sobre posts visibles de 30 días que no me gustaron ni vi en 7 días; máximo 3 por autor; si salen menos de 50, relleno con lo popular de 90 días.
+- **Personas que quizá conozcas:** `3·personas en común + 5·similitud + 0.5·géneros compartidos` (los géneros solo de perfiles públicos); top 30; excluye seguidos, pendientes y descartados.
+
 - **Cálculo (lo ejecuta el worker cada 5 min):** procesa `reco_queue` y recalcula las afinidades por género y artista, los usuarios parecidos y las sugerencias de personas.
 - **Ranking de "Para ti":** puntúa los candidatos visibles con afinidad, likes de usuarios parecidos, autores que sigo, popularidad y antigüedad. Si hay poco contenido, completa con lo popular.
 - **Personas que quizá conozcas:** lectura de `pymk_suggestions` y descartar sugerencias.
@@ -174,8 +184,8 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Plantillas: verificación, bienvenida (con enlaces a los términos y la privacidad) y recuperación de contraseña.
 - Envío por SMTP (Mailpit en local, Resend en producción).
 
-### `worker`: tareas en segundo plano
-Proceso aparte (`npm run worker`) con pg-boss. Programa:
+### `worker` ✅: tareas en segundo plano
+Proceso aparte (`npm run worker`) con pg-boss (esquema `pgboss` en la misma Postgres). Las tareas están en `src/worker/jobs.ts` como funciones normales; `npm run worker -- --once <tarea>` ejecuta una sola vez. Nombres: `reco-recompute`, `daily-purge`, `storage-cleanup`, `plays-partitions`, `catalog-availability`. Programa:
 
 | Tarea | Frecuencia | Módulo |
 |-------|-----------|--------|
