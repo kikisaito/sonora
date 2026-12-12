@@ -14,8 +14,33 @@ function createAuth() {
     appName: "Sonora",
     baseURL: e.APP_URL,
     secret: e.BETTER_AUTH_SECRET,
-    database: new pg.Pool({ connectionString: e.DATABASE_URL, max: 5 }),
-    advanced: { database: { generateId: false } }, // los ids los genera la BD (uuid_v7)
+    database: new pg.Pool({ connectionString: e.DATABASE_URL, max: 5, statement_timeout: 10_000 }),
+    // Solo se aceptan peticiones que vengan de la propia app (CSRF)
+    trustedOrigins: [e.APP_URL],
+    // A07: límites de intentos por IP. Se guardan en Postgres para que valgan
+    // con varios procesos. Detrás de un proxy, este debe fijar x-forwarded-for.
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      modelName: "auth_rate_limits",
+      fields: { lastRequest: "last_request" },
+      window: 60,
+      max: 100,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/sign-up/email": { window: 600, max: 5 },
+        "/request-password-reset": { window: 600, max: 3 },
+        "/forget-password": { window: 600, max: 3 },
+        "/reset-password": { window: 600, max: 5 },
+        "/send-verification-email": { window: 600, max: 3 },
+      },
+    },
+    advanced: {
+      database: { generateId: false }, // los ids los genera la BD (uuid_v7)
+      // Cookies: httpOnly siempre; Secure cuando la app va por https
+      useSecureCookies: e.APP_URL.startsWith("https://"),
+      defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
+    },
 
     // Better Auth sobre nuestras tablas (STACK.md §3)
     user: {
@@ -53,7 +78,7 @@ function createAuth() {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
-      minPasswordLength: 8,
+      minPasswordLength: 12, // OWASP ASVS 2.1.1
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => sendPasswordResetEmail(user.email, user.name, url),

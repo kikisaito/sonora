@@ -1,4 +1,5 @@
 import { db } from "../../core/db";
+import { securityLog } from "../../core/log";
 import { sendWelcomeEmail } from "../mail";
 
 /**
@@ -7,7 +8,9 @@ import { sendWelcomeEmail } from "../mail";
  */
 export async function purgeUnverifiedUser(email: string): Promise<number> {
   const res = await db().deleteFrom("users").where("email", "=", email.toLowerCase()).where("email_verified", "=", false).executeTakeFirst();
-  return Number(res.numDeletedRows);
+  const n = Number(res.numDeletedRows);
+  if (n > 0) securityLog("warn", "unverified_account_purged_on_google_login", { count: n });
+  return n;
 }
 
 /** Registros sin verificar más antiguos que `hours` (lo ejecuta el worker). */
