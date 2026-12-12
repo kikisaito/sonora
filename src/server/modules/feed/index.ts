@@ -1,0 +1,140 @@
+/**
+ * Módulo feed: Explorar, Siguiendo y Para ti.
+ * Dueño de: feed_sessions, feed_session_items, post_impressions.
+ */
+import { sql } from "kysely";
+import { db, withTx } from "../../core/db";
+import { AppError } from "../../core/errors";
+import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
+import type { Viewer } from "../../core/viewer";
+import { hydratePosts, pageOfVisiblePosts, type PostView } from "../posts";
+import { rankForYou } from "../reco";
+
+// ───────────────────────── Explorar ─────────────────────────
+
+/**
+ * Todo lo público y descubrible, por fecha, con filtro opcional de género.
+ * `is_discoverable` ya garantiza que cualquier usuario puede verlo, así que
+ * no hace falta evaluar can_view_post fila por fila (índice posts_discoverable).
+ */
+export async function explore(viewer: Viewer, opts: { genre?: string | null; cursor?: string | null; limit?: number } = {}): Promise<Page<PostView>> {
+  const size = pageSize(opts.limit);
+  const c = decodeCursor(opts.cursor);
+  let q = db()
+    .selectFrom("posts as p")
+    .select(["p.id", "p.created_at as createdAt"])
+    .where("p.is_discoverable", "=", true);
+  if (opts.genre) {
+    q = q.where("p.song_id", "in", (eb) =>
+      eb.selectFrom("song_genres as sg").innerJoin("genres as g", "g.id", "sg.genre_id").select("sg.song_id").where("g.slug", "=", opts.genre!),
+    );
+  }
+  if (c) q = q.where((eb) => eb.or([eb("p.created_at", "<", c.createdAt), eb.and([eb("p.created_at", "=", c.createdAt), eb("p.id", "<", c.id)])]));
+  const rows = await q.orderBy("p.created_at", "desc").orderBy("p.id", "desc").limit(size + 1).execute();
+  const page = toPage(rows, size);
+  return { items: await hydratePosts(viewer, page.items.map((r) => r.id)), nextCursor: page.nextCursor };
+}
+
+// ───────────────────────── Siguiendo ─────────────────────────
+
+/** Posts de la gente que sigo (aceptado) que puedo ver, por fecha. */
+export function following(viewer: Viewer, opts: { cursor?: string | null; limit?: number } = {}): Promise<Page<PostView>> {
+  return pageOfVisiblePosts(
+    viewer,
+    (q) =>
+      q.where("p.author_id", "in", (eb) =>
+        eb.selectFrom("follows").select("followee_id").where("follower_id", "=", viewer.id).where("status", "=", "accepted"),
+      ),
+    opts.cursor,
+    opts.limit,
+  );
+}
+
+// ───────────────────────── Para ti ─────────────────────────
+
+const SESSION_MINUTES = 30;
+
+export interface ForYouPage extends Page<PostView> {
+  /** Id de la sesión de feed: hay que reenviarlo al pedir la página siguiente. */
+  sessionId: string;
+}
+
+async function createSession(viewer: Viewer): Promise<string> {
+  const ranked = await rankForYou(viewer);
+  return withTx(async (tx) => {
+    const s = await tx
+      .insertInto("feed_sessions")
+      .values({ user_id: viewer.id, expires_at: new Date(Date.now() + SESSION_MINUTES * 60_000) })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    if (ranked.length) {
+      await tx
+        .insertInto("feed_session_items")
+        .values(ranked.map((post_id, position) => ({ session_id: s.id, position, post_id })))
+        .execute();
+    }
+    return s.id;
+  });
+}
+
+/**
+ * "Para ti". Sin sessionId (o caducado) calcula un ranking nuevo y lo fija:
+ * así el scroll no repite ni salta posts aunque las puntuaciones cambien
+ * (hallazgo 9). Cada página vuelve a comprobar can_view_post y registra
+ * impresiones para no repetir posts en los próximos días.
+ */
+export async function forYou(viewer: Viewer, opts: { sessionId?: string | null; cursor?: string | null; limit?: number } = {}): Promise<ForYouPage> {
+  const size = pageSize(opts.limit);
+  let sessionId = opts.sessionId ?? null;
+  let from = 0;
+
+  if (sessionId) {
+    const s = await db()
+      .selectFrom("feed_sessions")
+      .select("id")
+      .where("id", "=", sessionId)
+      .where("user_id", "=", viewer.id)
+      .where("expires_at", ">", new Date())
+      .executeTakeFirst();
+    if (s) {
+      from = opts.cursor ? Number(opts.cursor) : 0;
+      if (!Number.isInteger(from) || from < 0) throw new AppError("VALIDATION", "Cursor inválido");
+    } else {
+      sessionId = null; // caducada: se empieza de nuevo
+    }
+  }
+  sessionId ??= await createSession(viewer);
+
+  const rows = await db()
+    .selectFrom("feed_session_items as i")
+    .innerJoin("posts as p", "p.id", "i.post_id")
+    .select(["i.position", "i.post_id"])
+    .where("i.session_id", "=", sessionId)
+    .where("i.position", ">=", from)
+    .where("p.deleted_at", "is", null)
+    .where((eb) => eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("p.id")]), "=", true)
+    .orderBy("i.position")
+    .limit(size + 1)
+    .execute();
+  const pageRows = rows.slice(0, size);
+  const ids = pageRows.map((r) => r.post_id);
+
+  if (ids.length) {
+    await db()
+      .insertInto("post_impressions")
+      .values(ids.map((post_id) => ({ user_id: viewer.id, post_id })))
+      .onConflict((oc) => oc.columns(["user_id", "post_id"]).doUpdateSet({ last_seen_at: sql`now()` }))
+      .execute();
+  }
+  return {
+    sessionId,
+    items: await hydratePosts(viewer, ids),
+    nextCursor: rows.length > size ? String(rows[size]!.position) : null,
+  };
+}
+
+/** Borra sesiones caducadas e impresiones de más de 30 días (worker, diario). */
+export async function purgeFeedData(): Promise<void> {
+  await db().deleteFrom("feed_sessions").where("expires_at", "<", new Date()).execute();
+  await db().deleteFrom("post_impressions").where("last_seen_at", "<", new Date(Date.now() - 30 * 86_400_000)).execute();
+}
