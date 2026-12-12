@@ -94,6 +94,17 @@ export function PostCard({ post: initial, queue }: { post: PostView; queue?: Pos
           </div>
         )}
 
+        {post.source && (
+          <p className="text-xs text-muted-foreground">
+            {post.source.provider === "itunes" ? "Vista previa cortesía de iTunes · " : "Vista previa de Deezer · "}
+            {post.source.url && (
+              <a href={post.source.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+                {post.source.provider === "itunes" ? "Escuchar en Apple Music" : "Escuchar en Deezer"}
+              </a>
+            )}
+          </p>
+        )}
+
         {post.song.genres.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {post.song.genres.slice(0, 3).map((g) => (

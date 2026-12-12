@@ -16,6 +16,8 @@ export interface PostView {
     artists: { id: string; name: string }[];
     genres: { id: number; name: string; slug: string }[];
   };
+  /** De dónde sale la preview: atribución y enlace a la canción completa (términos de los proveedores). */
+  source: { provider: "deezer" | "itunes"; url: string | null } | null;
   /** Foto del post o, si no hay, la portada de la canción. */
   imageUrl: string | null;
   description: string | null;
@@ -41,10 +43,11 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
     .selectFrom("posts as p")
     .innerJoin("post_stats as s", "s.post_id", "p.id")
     .innerJoin("songs as so", "so.id", "p.song_id")
+    .leftJoin("provider_tracks as pt", "pt.id", "p.track_id")
     .select([
       "p.id", "p.author_id", "p.song_id", "p.image_path", "p.description", "p.visibility", "p.audience_group_id",
       "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count",
-      "so.title", "so.album_title", "so.cover_url",
+      "so.title", "so.album_title", "so.cover_url", "pt.provider", "pt.provider_url",
     ])
     .where("p.id", "in", ids)
     .execute();
@@ -106,6 +109,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
           artists: artists.filter((a) => a.song_id === p.song_id).map((a) => ({ id: a.id, name: a.name })),
           genres: genres.filter((g) => g.song_id === p.song_id).map((g) => ({ id: g.id, name: g.name, slug: g.slug })),
         },
+        source: p.provider ? { provider: p.provider, url: p.provider_url } : null,
         imageUrl: imageUrls[images.get(p.id)!] ?? p.cover_url,
         description: p.description,
         mentions: mentions

@@ -1,0 +1,71 @@
+# Sonora — Configuración pendiente (la tienes que hacer tú)
+
+> Pasos que requieren tus cuentas, tus pagos o tus decisiones. Cada uno indica dónde va el resultado.
+
+## 1. Login con Google
+
+1. Entra en <https://console.cloud.google.com> y crea un proyecto llamado "Sonora".
+2. **Google Auth Platform → Branding** (antes "Pantalla de consentimiento"):
+   - Nombre: Sonora. Correo de asistencia: el tuyo.
+   - Público: **Externo**. Mientras esté en modo de prueba, añade tu Gmail en **Usuarios de prueba**.
+   - Dominios autorizados: `kikisait0.me`.
+   - Enlaces: `https://musica.kikisait0.me/privacidad` y `https://musica.kikisait0.me/terminos`.
+3. **Clients → Create client → Web application**:
+   - Orígenes autorizados: `http://localhost:3000` y `https://musica.kikisait0.me`.
+   - URI de redirección: `http://localhost:3000/api/auth/callback/google` y `https://musica.kikisait0.me/api/auth/callback/google`.
+4. Copia el ID y el secreto en `.env`:
+   ```
+   GOOGLE_CLIENT_ID=...
+   GOOGLE_CLIENT_SECRET=...
+   ```
+5. Reinicia `npm run dev`. El botón "Continuar con Google" empezará a funcionar.
+
+## 2. Secretos
+
+- **Local:** `BETTER_AUTH_SECRET` ya está generado en tu `.env` (no se sube a GitHub).
+- **Producción:** genera uno **distinto** y guárdalo solo en el gestor de secretos del alojamiento:
+  ```powershell
+  node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+  ```
+  Si lo cambias, las sesiones abiertas se cierran y **los MFA activados dejan de funcionar**, porque su clave está cifrada con él. Elige el definitivo antes de lanzar.
+
+## 3. Correo (Resend + dominio)
+
+1. Crea una cuenta en <https://resend.com> y añade el dominio `kikisait0.me` (o el subdominio `send.kikisait0.me`).
+2. Resend te dará 3 o 4 registros DNS. Añádelos en **Namecheap → Domain List → kikisait0.me → Advanced DNS**:
+   - `MX` y `TXT` (SPF) en `send`;
+   - `TXT` (DKIM) en `resend._domainkey`;
+   - recomendado: `TXT` en `_dmarc` con `v=DMARC1; p=quarantine; rua=mailto:postmaster@kikisait0.me`.
+3. Cuando Resend los marque como verificados, configura en producción:
+   ```
+   SMTP_HOST=smtp.resend.com
+   SMTP_PORT=465
+   SMTP_USER=resend
+   SMTP_PASSWORD=<tu API key de Resend>
+   MAIL_FROM="Sonora <notificaciones@kikisait0.me>"
+   ```
+4. Crea los buzones o reenvíos para las direcciones que aparecen en las políticas: `soporte@` y `privacidad@kikisait0.me`.
+
+## 4. Dominio
+
+⚠️ `kikisait0.me` **vence el 4 de marzo de 2027** y la renovación automática está **desactivada**. Actívala en **Namecheap → Domain List → kikisait0.me → Auto-Renew**, o renuévalo manualmente antes de esa fecha.
+
+## 5. Proveedores de música
+
+Lee [PROVEEDORES.md](PROVEEDORES.md). Mínimo: registra Sonora como app en <https://developers.deezer.com/myapps>, describe el uso real y pide su confirmación por escrito.
+
+## 6. Textos legales
+
+`/terminos` y `/privacidad` están redactados a partir de lo que hace la app, pero **son un borrador**. Antes de lanzar:
+- que los revise alguien de leyes, según el país donde operes (en México, la LFPDPPP);
+- indicar quién es el responsable legal del tratamiento de datos;
+- si cambias algo importante, sube `TERMS_VERSION` en `src/server/modules/users/schemas.ts`: la app pedirá aceptarlos de nuevo.
+
+## 7. Al elegir alojamiento
+
+Ver [SEGURIDAD.md](SEGURIDAD.md) §7 y §8 y la carpeta `deploy/`:
+- CDN/WAF delante y nginx con `deploy/nginx.conf.example`;
+- usuario de BD `sonora_web` miembro de `sonora_app` para la app, y el dueño solo para migraciones;
+- `CLIENT_IP_HEADER` según el proxy;
+- copias de seguridad diarias (`deploy/backup.sh`);
+- el worker (`npm run worker`) como segundo proceso.
