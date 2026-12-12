@@ -94,7 +94,7 @@ describe("perfil", () => {
     const ana = await createUser({ username: "ana" });
     const first = await setAvatar(ana, await testImage());
     await setAvatar(ana, await testImage());
-    expect(first).toMatch(/avatars\/.+\.webp$/);
+    expect(new URL(first).pathname).toMatch(/avatars\/.+\.webp$/);
     expect(await db().selectFrom("storage_deletions").select("path").execute()).toHaveLength(1);
   });
 });

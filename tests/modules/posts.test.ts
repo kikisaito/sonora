@@ -44,7 +44,7 @@ describe("publicar", () => {
     expect(p.song.artists[0]!.name).toBe("Daft Punk");
     expect(p.song.genres[0]!.slug).toBe("pop");
     expect(p.mentions).toEqual([expect.objectContaining({ start: 5, length: 5, username: "beto" })]);
-    expect(p.imageUrl).toBe("https://cdn/cover.jpg"); // sin foto: portada de la canción
+    expect(p.imageUrl).toBe("https://cdn-images.dzcdn.net/cover.jpg"); // sin foto: portada de la canción
   });
 
   it("la mención sigue a la persona aunque cambie de @usuario (hallazgo 5)", async () => {
@@ -58,7 +58,8 @@ describe("publicar", () => {
   it("con foto propia", async () => {
     const ana = await createUser();
     const withImage = await createPost(ana, { provider: "deezer", providerTrackId: "777" }, await testImage());
-    expect(withImage.imageUrl).toMatch(/posts\/.+\.webp$/);
+    expect(new URL(withImage.imageUrl!).pathname).toMatch(/posts\/.+\.webp$/);
+    expect(withImage.imageUrl).toContain("X-Amz-Signature"); // URL firmada
   });
 
   it("valida visibilidad de grupo y lista personalizada", async () => {

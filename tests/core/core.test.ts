@@ -7,7 +7,7 @@ import { requireViewer } from "@/server/core/viewer";
 
 describe("pagination", () => {
   it("codifica y decodifica el cursor", () => {
-    const c = { createdAt: new Date("2026-12-12T10:00:00.000Z"), id: "abc" };
+    const c = { createdAt: new Date("2026-12-12T10:00:00.000Z"), id: "01a26b4b-98a9-7e09-b43e-c9dac90b8e0e" };
     expect(decodeCursor(encodeCursor(c))).toEqual(c);
   });
 

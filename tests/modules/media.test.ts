@@ -20,7 +20,7 @@ describe("processImage", () => {
   });
 
   it("rechaza lo que no es una imagen", async () => {
-    await expect(processImage(Buffer.from("hola, no soy una imagen"), "post")).rejects.toThrow(/no es una imagen/);
+    await expect(processImage(Buffer.from("hola, no soy una imagen"), "post")).rejects.toThrow(/Formato no admitido|no es una imagen/);
   });
 });
 
@@ -28,7 +28,8 @@ describe("almacenamiento S3 (RustFS)", () => {
   it("sube la imagen, es accesible por URL y se borra desde la cola", async () => {
     const { path } = await uploadImage("post", "00000000-0000-0000-0000-000000000001", await testImage());
     expect(path).toMatch(/^posts\/.+\.webp$/);
-    const url = publicUrl(path)!;
+    const url = (await publicUrl(path))!;
+    expect(url).toContain("X-Amz-Signature"); // URL firmada: el bucket es privado
     expect(await urlExists(url)).toBe(true);
 
     await db().insertInto("storage_deletions").values({ path }).execute();
@@ -37,8 +38,12 @@ describe("almacenamiento S3 (RustFS)", () => {
     expect(await db().selectFrom("storage_deletions").select("path").execute()).toHaveLength(0);
   });
 
-  it("publicUrl deja tal cual las URLs externas", () => {
-    expect(publicUrl("https://lh3.googleusercontent.com/a/x")).toBe("https://lh3.googleusercontent.com/a/x");
-    expect(publicUrl(null)).toBeNull();
+  it("publicUrl solo acepta URLs externas https de dominios conocidos", async () => {
+    expect(await publicUrl("https://lh3.googleusercontent.com/a/x")).toBe("https://lh3.googleusercontent.com/a/x");
+    expect(await publicUrl("http://lh3.googleusercontent.com/a/x")).toBeNull();
+    expect(await publicUrl("https://evil.example.com/x.png")).toBeNull();
+    expect(await publicUrl("javascript:alert(1)")).toBeNull();
+    expect(await publicUrl("../../etc/passwd")).toBeNull();
+    expect(await publicUrl(null)).toBeNull();
   });
 });

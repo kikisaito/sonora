@@ -39,7 +39,7 @@ export function dzTrack(id: number, opts: { isrc?: string; title?: string; artis
     preview: `https://cdnt-preview.dzcdn.net/${id}.mp3?hdnea=exp=${exp()}~acl=x`,
     artist: { id: artistId, name: artistName },
     contributors: [{ id: artistId, name: artistName, role: "Main" }],
-    album: { id: opts.albumId ?? 1, title: "Álbum", cover_xl: "https://cdn/cover.jpg" },
+    album: { id: opts.albumId ?? 1, title: "Álbum", cover_xl: "https://cdn-images.dzcdn.net/cover.jpg" },
   };
 }
 
@@ -54,7 +54,7 @@ export function itTrack(id: number, opts: { title?: string; artist?: [number, st
     artistId,
     artistName,
     collectionName: "Álbum",
-    artworkUrl100: "https://is1/x/100x100bb.jpg",
+    artworkUrl100: "https://is1-ssl.mzstatic.com/x/100x100bb.jpg",
     previewUrl: `https://audio-ssl.itunes.apple.com/${id}.m4a`,
     trackViewUrl: `https://music.apple.com/${id}`,
     trackTimeMillis: 200000,
