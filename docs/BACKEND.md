@@ -123,7 +123,11 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Devuelve la **ruta** (no la URL) que se guarda en la BD, y genera las URLs públicas o firmadas.
 - Procesa la cola `storage_deletions` para borrar los archivos huérfanos.
 
-### 6. `posts`: publicaciones
+### 6. `posts` ✅: publicaciones
+**API:** `createPost`, `editPost`, `deletePost`, `restorePost`, `listTrash`, `purgeDeletedPosts`, `setPostHidden`, `moderationDeletePost`, `getVisiblePostRef`, `getPost`, `pageOfVisiblePosts`, `listByAuthor`, `listBySong`, `listByArtist`, `listByHashtag`, `hydratePosts`, `extractHashtags`, `extractMentions`.
+
+**Detalles:** `hydratePosts` convierte ids (ya filtrados por `can_view_post`) en `PostView` con un número fijo de consultas. Un post que no puedes ver responde **404 igual que uno que no existe**, para no revelar posts privados. El contador de guardados y la audiencia del post solo los ve el autor. Las menciones a usuarios inexistentes quedan como texto. Máximo 10 hashtags y 10 menciones por post.
+
 - **Publicar:** canción (vía `catalog`), imagen opcional (vía `media`), descripción, visibilidad, grupo o lista personalizada.
 - Extrae **#hashtags** y **@menciones** del texto. Las menciones se guardan por ID y posición.
 - **Editar:** solo el texto y la visibilidad (la BD impide el resto).
@@ -131,12 +135,16 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Leer un post y "hidratarlo": canción, artistas, stats, menciones con el @usuario actual y si yo le di like o lo guardé. Siempre filtrado con `can_view_post`.
 - Listados por autor (perfil) y por canción o artista.
 
-### 7. `interactions`: me gusta y guardados
+### 7. `interactions` ✅: me gusta y guardados
+**API:** `like`, `unlike`, `save`, `unsave`, `listLikers`, `listMyLikes`, `listMySaves`.
+
 - Dar y quitar me gusta; guardar y quitar de guardados (solo si `can_view_post`).
 - **"Quién dio me gusta"** de un post.
 - **Mis me gusta / mis guardados:** los borrados desaparecen; los que ya no puedo ver se devuelven como "no disponible" (decisión 18).
 
-### 8. `playback`: reproducción
+### 8. `playback` ✅: reproducción
+**API:** `getPlayable`, `recordPlay`, `maintainPlayPartitions`, `MIN_LISTEN_MS`.
+
 - `getPlayable(viewer, postId)`: comprueba `can_view_post` y devuelve la URL de preview vía `catalog`.
 - `recordPlay(viewer, postId, listenedMs)`: registra la reproducción si supera el umbral (5 s), una por día UTC. La BD suma el contador.
 
