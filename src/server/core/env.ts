@@ -18,8 +18,6 @@ const schema = z.object({
   S3_BUCKET: z.string().min(1),
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(1),
-  /** URL pública base de las imágenes (CDN). Por defecto: S3_ENDPOINT/S3_BUCKET */
-  S3_PUBLIC_URL: z.url().optional(),
 
   SMTP_HOST: z.string().min(1),
   SMTP_PORT: z.coerce.number().int().positive(),
@@ -30,6 +28,27 @@ const schema = z.object({
 
 export type Env = z.infer<typeof schema>;
 
+/** Valores de ejemplo de .env.example que jamás deben llegar a producción. */
+const PLACEHOLDERS = ["cambia-esto", "sonora-dev-secret", "changeme", "secret"];
+
+/**
+ * Reglas extra para producción (OWASP A02/A05). Devuelve la lista de
+ * problemas; vacía = configuración aceptable.
+ */
+export function checkProductionEnv(e: Partial<Record<keyof Env, string | number>>): string[] {
+  if (e.NODE_ENV !== "production") return [];
+  const problems: string[] = [];
+  const secret = String(e.BETTER_AUTH_SECRET ?? "");
+  if (secret.length < 32) problems.push("BETTER_AUTH_SECRET debe tener al menos 32 caracteres aleatorios");
+  if (PLACEHOLDERS.some((p) => secret.toLowerCase().includes(p))) problems.push("BETTER_AUTH_SECRET es un valor de ejemplo");
+  if (!String(e.APP_URL ?? "").startsWith("https://")) problems.push("APP_URL debe usar https://");
+  if (e.S3_ENDPOINT && !String(e.S3_ENDPOINT).startsWith("https://")) problems.push("S3_ENDPOINT debe usar https://");
+  if (PLACEHOLDERS.some((p) => String(e.S3_SECRET_KEY ?? "").includes(p))) problems.push("S3_SECRET_KEY es un valor de ejemplo");
+  if (/sslmode=disable/.test(String(e.DATABASE_URL ?? ""))) problems.push("DATABASE_URL no debe desactivar SSL en producción");
+  if (/^(localhost|127\.)/.test(String(e.SMTP_HOST ?? ""))) problems.push("SMTP_HOST apunta a un servidor local");
+  return problems;
+}
+
 let cached: Env | undefined;
 
 export function env(): Env {
@@ -39,6 +58,8 @@ export function env(): Env {
       const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
       throw new Error(`Configuración inválida. Revisa tu archivo .env:\n${issues}`);
     }
+    const problems = checkProductionEnv(parsed.data);
+    if (problems.length) throw new Error(`Configuración insegura para producción:\n  - ${problems.join("\n  - ")}`);
     cached = parsed.data;
   }
   return cached;
