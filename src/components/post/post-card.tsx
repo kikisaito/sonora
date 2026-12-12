@@ -1,0 +1,156 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { BookmarkIcon, HeartIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, Trash2Icon, FlagIcon, PencilIcon, Loader2Icon } from "lucide-react";
+import { toast } from "sonner";
+import { api, errorMessage } from "@/lib/api";
+import type { PostView } from "@/lib/types";
+import { usePlayer } from "@/stores/player";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { UserAvatar } from "@/components/app/user-avatar";
+import { PostText } from "./post-text";
+import { ReportDialog } from "./report-dialog";
+import { EditPostDialog } from "./edit-post-dialog";
+
+/** Tarjeta de publicación del muro (masonry). */
+export function PostCard({ post: initial, queue }: { post: PostView; queue?: PostView[] }) {
+  const [post, setPost] = useState(initial);
+  const [reporting, setReporting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const qc = useQueryClient();
+  const { current, playing, loading, play } = usePlayer();
+  const isCurrent = current?.id === post.id;
+
+  async function toggle(kind: "like" | "save") {
+    const on = kind === "like" ? post.viewer.liked : post.viewer.saved;
+    // Actualización optimista: se revierte si la API falla
+    setPost((p) => ({
+      ...p,
+      viewer: { ...p.viewer, [kind === "like" ? "liked" : "saved"]: !on },
+      stats: kind === "like" ? { ...p.stats, likes: p.stats.likes + (on ? -1 : 1) } : p.stats,
+    }));
+    try {
+      await api(`/api/posts/${post.id}/${kind}`, { method: on ? "DELETE" : "POST" });
+    } catch (e) {
+      setPost(initial);
+      toast.error(errorMessage(e));
+    }
+  }
+
+  async function remove() {
+    if (!confirm("¿Enviar esta publicación a la papelera? Podrás restaurarla durante 30 días.")) return;
+    try {
+      await api(`/api/posts/${post.id}`, { method: "DELETE" });
+      toast.success("Publicación enviada a la papelera");
+      void qc.invalidateQueries();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  }
+
+  return (
+    <article className="mb-4 break-inside-avoid overflow-hidden rounded-2xl bg-card transition hover:-translate-y-0.5">
+      <div className="group relative">
+        <Link href={`/p/${post.id}`} aria-label={`Ver ${post.song.title}`}>
+          {post.imageUrl ? (
+            <img src={post.imageUrl} alt={`Portada de ${post.song.title}`} className="block w-full object-cover" loading="lazy" />
+          ) : (
+            <div className="grid aspect-square place-items-center bg-gradient-to-br from-primary/80 to-indigo-900 text-5xl">🎶</div>
+          )}
+        </Link>
+        <Button
+          size="icon"
+          aria-label={isCurrent && playing ? "Pausar" : "Reproducir"}
+          onClick={() => void play(post, queue)}
+          className="absolute bottom-3 right-3 size-12 rounded-full shadow-lg opacity-90 transition group-hover:opacity-100"
+        >
+          {isCurrent && loading ? <Loader2Icon className="animate-spin" /> : isCurrent && playing ? <PauseIcon /> : <PlayIcon />}
+        </Button>
+      </div>
+
+      <div className="space-y-3 p-3.5">
+        <div>
+          <Link href={`/song/${post.song.id}`} className="block font-semibold leading-tight hover:underline">
+            {post.song.title}
+          </Link>
+          <div className="text-sm text-muted-foreground">
+            {post.song.artists.map((a, i) => (
+              <span key={a.id}>
+                {i > 0 && ", "}
+                <Link href={`/artist/${a.id}`} className="hover:underline">
+                  {a.name}
+                </Link>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {post.description && (
+          <div className="rounded-r-lg border-l-2 border-primary bg-muted px-2.5 py-2">
+            <PostText post={post} />
+          </div>
+        )}
+
+        {post.song.genres.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {post.song.genres.slice(0, 3).map((g) => (
+              <Link key={g.id} href={`/?tab=explore&genre=${g.slug}`} className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground">
+                {g.name}
+              </Link>
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Link href={`/u/${post.author.username}`} className="flex min-w-0 flex-1 items-center gap-2 hover:text-foreground">
+            <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} size={24} />
+            <span className="truncate">{post.author.displayName}</span>
+          </Link>
+          <button
+            onClick={() => void toggle("like")}
+            aria-pressed={post.viewer.liked}
+            aria-label="Me gusta"
+            className={`flex items-center gap-1 rounded p-1 ${post.viewer.liked ? "text-primary" : "hover:text-foreground"}`}
+          >
+            <HeartIcon className="size-4" fill={post.viewer.liked ? "currentColor" : "none"} />
+            {post.stats.likes}
+          </button>
+          <button
+            onClick={() => void toggle("save")}
+            aria-pressed={post.viewer.saved}
+            aria-label="Guardar"
+            className={`rounded p-1 ${post.viewer.saved ? "text-primary" : "hover:text-foreground"}`}
+          >
+            <BookmarkIcon className="size-4" fill={post.viewer.saved ? "currentColor" : "none"} />
+          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger className="rounded p-1 hover:text-foreground" aria-label="Más opciones">
+              <MoreHorizontalIcon className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {post.viewer.isAuthor ? (
+                <>
+                  <DropdownMenuItem onClick={() => setEditing(true)}>
+                    <PencilIcon /> Editar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void remove()} className="text-destructive">
+                    <Trash2Icon /> Borrar
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                <DropdownMenuItem onClick={() => setReporting(true)}>
+                  <FlagIcon /> Reportar
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+      <ReportDialog open={reporting} onOpenChange={setReporting} target={{ postId: post.id }} />
+      {post.viewer.isAuthor && <EditPostDialog open={editing} onOpenChange={setEditing} post={post} onSaved={setPost} />}
+    </article>
+  );
+}

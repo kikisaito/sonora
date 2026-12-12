@@ -1,0 +1,430 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import QRCode from "qrcode";
+import { toast } from "sonner";
+import { api, errorMessage } from "@/lib/api";
+import { authClient, authErrorMessage } from "@/lib/auth-client";
+import { useGenres, useMe } from "@/lib/hooks";
+import type { AudienceGroup, FollowRequest, Page, Profile, UserCard } from "@/lib/types";
+import { UserAvatar } from "@/components/app/user-avatar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+
+const ACCENTS = ["#ff5c8a", "#7c5cff", "#18c29c", "#ffb020", "#2ea8ff", "#ff6b3d", "#e94cf0", "#a3e635"];
+
+function Card({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-24 space-y-4 rounded-2xl bg-card p-5">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function ProfileSection({ username }: { username: string }) {
+  const profile = useQuery({ queryKey: ["profile", username], queryFn: () => api<Profile>(`/api/users/${username}`) });
+  if (!profile.data) return null;
+  // El formulario se crea con los datos ya cargados (sin copiar estado en un efecto)
+  return <ProfileForm key={profile.data.id} p={profile.data} />;
+}
+
+function ProfileForm({ p }: { p: Profile }) {
+  const qc = useQueryClient();
+  const genres = useGenres();
+  const [form, setForm] = useState({
+    displayName: p.displayName,
+    bio: p.bio ?? "",
+    location: p.location ?? "",
+    accentColor: p.accentColor ?? ACCENTS[0]!,
+    favoriteGenreIds: p.favoriteGenres.map((g) => g.id),
+  });
+
+  async function save() {
+    try {
+      await api("/api/me", { method: "PATCH", body: { ...form, bio: form.bio || null, location: form.location || null } });
+      document.documentElement.style.setProperty("--brand", form.accentColor);
+      await qc.invalidateQueries();
+      toast.success("Perfil guardado");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  }
+
+  async function upload(kind: "avatar" | "banner", file: File | undefined) {
+    if (!file) return;
+    const fd = new FormData();
+    fd.set("image", file);
+    try {
+      await api(`/api/me/${kind}`, { method: "POST", form: fd });
+      await qc.invalidateQueries();
+      toast.success(kind === "avatar" ? "Foto actualizada" : "Portada actualizada");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  }
+
+  return (
+    <Card title="Perfil">
+      <div className="flex flex-wrap items-center gap-4">
+        {<UserAvatar name={p.displayName} url={p.avatarUrl} size={72} />}
+        <label className="cursor-pointer text-sm text-primary hover:underline">
+          Cambiar foto
+          <input type="file" accept="image/*" hidden onChange={(e) => void upload("avatar", e.target.files?.[0])} />
+        </label>
+        <label className="cursor-pointer text-sm text-primary hover:underline">
+          Cambiar portada
+          <input type="file" accept="image/*" hidden onChange={(e) => void upload("banner", e.target.files?.[0])} />
+        </label>
+        {p.bannerUrl && (
+          <button className="text-sm text-muted-foreground hover:underline" onClick={() => void api("/api/me/banner", { method: "DELETE" }).then(() => qc.invalidateQueries())}>
+            Quitar portada
+          </button>
+        )}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="dn">Nombre</Label>
+          <Input id="dn" maxLength={50} value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="loc">Ubicación</Label>
+          <Input id="loc" maxLength={60} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="bio">Biografía</Label>
+        <Textarea id="bio" maxLength={300} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} />
+      </div>
+      <div className="space-y-2">
+        <Label>Géneros favoritos</Label>
+        <div className="flex flex-wrap gap-1.5">
+          {genres.data?.map((g) => {
+            const on = form.favoriteGenreIds.includes(g.id);
+            return (
+              <button
+                key={g.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setForm({ ...form, favoriteGenreIds: on ? form.favoriteGenreIds.filter((x) => x !== g.id) : [...form.favoriteGenreIds, g.id].slice(0, 10) })}
+                className={`rounded-full border px-2.5 py-1 text-xs ${on ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              >
+                {g.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label>Color de acento</Label>
+        <div className="flex items-center gap-2">
+          {ACCENTS.map((c) => (
+            <button key={c} type="button" aria-label={`Color ${c}`} aria-pressed={form.accentColor === c} onClick={() => setForm({ ...form, accentColor: c })} className={`size-8 rounded-full border-2 ${form.accentColor === c ? "border-white" : "border-transparent"}`} style={{ background: c }} />
+          ))}
+          <input type="color" aria-label="Color personalizado" value={form.accentColor} onChange={(e) => setForm({ ...form, accentColor: e.target.value })} className="size-8 bg-transparent" />
+        </div>
+      </div>
+      <Button onClick={() => void save()}>Guardar perfil</Button>
+    </Card>
+  );
+}
+
+function AccountSection() {
+  const qc = useQueryClient();
+  const me = useMe();
+  const [username, setUsername] = useState("");
+  if (!me.data) return null;
+  return (
+    <Card title="Cuenta y privacidad">
+      <div className="space-y-1.5">
+        <Label htmlFor="un">@usuario</Label>
+        <div className="flex gap-2">
+          <Input id="un" placeholder={me.data.username ?? ""} value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} />
+          <Button
+            variant="secondary"
+            disabled={!username}
+            onClick={() =>
+              void api("/api/me/username", { method: "PUT", body: { username } })
+                .then(() => {
+                  toast.success("@usuario cambiado");
+                  setUsername("");
+                  return qc.invalidateQueries();
+                })
+                .catch((e) => toast.error(errorMessage(e)))
+            }
+          >
+            Cambiar
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Puedes cambiarlo una vez cada 30 días; tu @usuario anterior queda reservado para ti 30 días.
+          {me.data.nextUsernameChangeAt && ` Próximo cambio: ${new Date(me.data.nextUsernameChangeAt).toLocaleDateString("es")}.`}
+        </p>
+      </div>
+      <label className="flex items-center justify-between gap-4">
+        <span>
+          <span className="block font-medium">Perfil privado</span>
+          <span className="text-sm text-muted-foreground">Solo las personas que apruebes verán tus publicaciones. Nunca aparecerás en Explorar.</span>
+        </span>
+        <Switch
+          checked={me.data.isPrivate}
+          onCheckedChange={(v) =>
+            void api("/api/me/privacy", { method: "PUT", body: { isPrivate: v } })
+              .then(() => qc.invalidateQueries())
+              .catch((e) => toast.error(errorMessage(e)))
+          }
+        />
+      </label>
+    </Card>
+  );
+}
+
+function RequestsSection() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["requests"], queryFn: () => api<Page<FollowRequest>>("/api/me/requests") });
+  if (!q.data?.items.length) return null;
+  const act = (userId: string, action: "accept" | "reject") =>
+    void api(`/api/me/requests/${userId}`, { method: "POST", body: { action } })
+      .then(() => qc.invalidateQueries({ queryKey: ["requests"] }))
+      .catch((e) => toast.error(errorMessage(e)));
+  return (
+    <Card title={`Solicitudes de seguimiento (${q.data.items.length})`}>
+      <ul className="space-y-2">
+        {q.data.items.map((r) => (
+          <li key={r.id} className="flex items-center gap-3">
+            <UserAvatar name={r.user.displayName} url={r.user.avatarUrl} />
+            <span className="flex-1 truncate">
+              {r.user.displayName} <span className="text-sm text-muted-foreground">@{r.user.username}</span>
+            </span>
+            <Button size="sm" onClick={() => act(r.id, "accept")}>
+              Aceptar
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => act(r.id, "reject")}>
+              Rechazar
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function GroupsSection({ username }: { username: string }) {
+  const qc = useQueryClient();
+  const groups = useQuery({ queryKey: ["groups"], queryFn: () => api<{ groups: AudienceGroup[] }>("/api/me/groups").then((r) => r.groups) });
+  const followers = useQuery({ queryKey: ["people", username, "followers"], queryFn: () => api<Page<UserCard>>(`/api/users/${username}/followers?limit=50`) });
+  const [open, setOpen] = useState<string | null>(null);
+  const members = useQuery({ queryKey: ["members", open], queryFn: () => api<{ members: UserCard[] }>(`/api/me/groups/${open}/members`).then((r) => r.members), enabled: !!open });
+  const [name, setName] = useState("");
+  const refresh = () => qc.invalidateQueries({ queryKey: ["groups"] }).then(() => qc.invalidateQueries({ queryKey: ["members"] }));
+  const fail = (e: unknown) => toast.error(errorMessage(e));
+
+  return (
+    <Card title="Grupos (Amigos cercanos y otros)">
+      <p className="text-sm text-muted-foreground">Comparte publicaciones solo con un grupo. Solo puedes añadir a personas que te siguen; nadie sabe que está en un grupo.</p>
+      <ul className="space-y-2">
+        {groups.data?.map((g) => (
+          <li key={g.id} className="rounded-xl border">
+            <button className="flex w-full items-center justify-between p-3 text-left" onClick={() => setOpen(open === g.id ? null : g.id)} aria-expanded={open === g.id}>
+              <span className="font-medium">{g.name}</span>
+              <span className="text-sm text-muted-foreground">{g.memberCount} personas</span>
+            </button>
+            {open === g.id && (
+              <div className="space-y-3 border-t p-3">
+                <ul className="flex flex-wrap gap-1.5">
+                  {members.data?.map((m) => (
+                    <li key={m.id} className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs">
+                      @{m.username}
+                      <button aria-label={`Quitar a ${m.username}`} onClick={() => void api(`/api/me/groups/${g.id}/members/${m.id}`, { method: "DELETE" }).then(refresh).catch(fail)}>
+                        ✕
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <select
+                  className="h-9 w-full rounded-md border bg-transparent px-2 text-sm"
+                  value=""
+                  aria-label="Añadir un seguidor"
+                  onChange={(e) => e.target.value && void api(`/api/me/groups/${g.id}/members`, { method: "POST", body: { userId: e.target.value } }).then(refresh).catch(fail)}
+                >
+                  <option value="">Añadir un seguidor…</option>
+                  {followers.data?.items
+                    .filter((f) => !members.data?.some((m) => m.id === f.id))
+                    .map((f) => (
+                      <option key={f.id} value={f.id} className="bg-popover">
+                        {f.displayName} (@{f.username})
+                      </option>
+                    ))}
+                </select>
+                {!g.isCloseFriends && (
+                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void api(`/api/me/groups/${g.id}`, { method: "DELETE" }).then(refresh).catch(fail)}>
+                    Borrar grupo
+                  </Button>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void api("/api/me/groups", { method: "POST", body: { name } })
+            .then(() => {
+              setName("");
+              return refresh();
+            })
+            .catch(fail);
+        }}
+      >
+        <Input placeholder="Nombre del grupo nuevo" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+        <Button type="submit" variant="secondary" disabled={!name.trim()}>
+          Crear
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function SecuritySection() {
+  const qc = useQueryClient();
+  const me = useMe();
+  const [password, setPassword] = useState("");
+  const [setup, setSetup] = useState<{ qr: string; secret: string; backupCodes: string[] } | null>(null);
+  const [code, setCode] = useState("");
+  const [pw, setPw] = useState({ current: "", next: "" });
+  if (!me.data) return null;
+
+  async function enable() {
+    const { data, error } = await authClient.twoFactor.enable({ password });
+    if (error || !data) return toast.error(authErrorMessage(error));
+    const uri = (data as { totpURI: string }).totpURI;
+    setSetup({ qr: await QRCode.toDataURL(uri, { margin: 1, width: 220 }), secret: new URL(uri).searchParams.get("secret") ?? "", backupCodes: (data as { backupCodes: string[] }).backupCodes });
+  }
+
+  async function confirm() {
+    const { error } = await authClient.twoFactor.verifyTotp({ code: code.replace(/\s/g, "") });
+    if (error) return toast.error(authErrorMessage(error));
+    toast.success("Verificación en dos pasos activada");
+    setSetup(null);
+    setPassword("");
+    setCode("");
+    await qc.invalidateQueries({ queryKey: ["me"] });
+  }
+
+  async function disable() {
+    const { error } = await authClient.twoFactor.disable({ password });
+    if (error) return toast.error(authErrorMessage(error));
+    toast.success("Verificación en dos pasos desactivada");
+    setPassword("");
+    await qc.invalidateQueries({ queryKey: ["me"] });
+  }
+
+  async function changePassword() {
+    if (pw.next.length < 12) return toast.error("La contraseña nueva debe tener al menos 12 caracteres");
+    const { error } = await authClient.changePassword({ currentPassword: pw.current, newPassword: pw.next, revokeOtherSessions: true });
+    if (error) return toast.error(authErrorMessage(error));
+    toast.success("Contraseña cambiada. Se cerraron tus otras sesiones.");
+    setPw({ current: "", next: "" });
+  }
+
+  return (
+    <Card id="seguridad" title="Seguridad">
+      <div className="space-y-3">
+        <h3 className="font-medium">Verificación en dos pasos {me.data.mfaEnabled ? "✅ activada" : "(desactivada)"}</h3>
+        <p className="text-sm text-muted-foreground">
+          Además de tu contraseña, te pediremos un código de una app autenticadora (Google Authenticator, Authy, 1Password…).
+          {me.data.role !== "user" && " Es obligatoria para el staff."}
+        </p>
+        {!setup ? (
+          <div className="flex flex-wrap gap-2">
+            <Input type="password" placeholder="Tu contraseña" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="max-w-xs" />
+            {me.data.mfaEnabled ? (
+              <Button variant="destructive" disabled={!password} onClick={() => void disable()}>
+                Desactivar
+              </Button>
+            ) : (
+              <Button disabled={!password} onClick={() => void enable()}>
+                Activar
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-4 rounded-xl border p-4">
+            <p className="text-sm">1. Escanea este código con tu app autenticadora:</p>
+            <img src={setup.qr} alt="Código QR para la app autenticadora" className="rounded-lg bg-white p-2" width={220} height={220} />
+            <p className="text-xs text-muted-foreground">
+              ¿No puedes escanearlo? Escribe esta clave: <code className="break-all">{setup.secret}</code>
+            </p>
+            <p className="text-sm">2. Guarda estos códigos de respaldo en un lugar seguro. Cada uno sirve una vez si pierdes el móvil:</p>
+            <ul className="grid grid-cols-2 gap-1 font-mono text-sm">
+              {setup.backupCodes.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+            <p className="text-sm">3. Escribe el código que muestra la app para confirmar:</p>
+            <div className="flex gap-2">
+              <Input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="max-w-[10rem] text-center tracking-widest" aria-label="Código de la app" />
+              <Button onClick={() => void confirm()} disabled={code.replace(/\s/g, "").length !== 6}>
+                Confirmar
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="space-y-2 border-t pt-4">
+        <h3 className="font-medium">Cambiar contraseña</h3>
+        <div className="grid max-w-md gap-2">
+          <Input type="password" placeholder="Contraseña actual" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+          <Input type="password" placeholder="Contraseña nueva (12+ caracteres)" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+          <Button variant="secondary" className="justify-self-start" disabled={!pw.current || !pw.next} onClick={() => void changePassword()}>
+            Cambiar contraseña
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function DangerSection() {
+  const router = useRouter();
+  return (
+    <Card title="Borrar cuenta">
+      <p className="text-sm text-muted-foreground">Tu perfil y tus publicaciones desaparecen al momento. Si cambias de idea, entra antes de 30 días para recuperarla; después se borra para siempre.</p>
+      <Button
+        variant="destructive"
+        onClick={() => {
+          if (!confirm("¿Seguro que quieres borrar tu cuenta? Tendrás 30 días para recuperarla.")) return;
+          void api("/api/me", { method: "DELETE" })
+            .then(() => authClient.signOut())
+            .then(() => router.replace("/login"))
+            .catch((e) => toast.error(errorMessage(e)));
+        }}
+      >
+        Borrar mi cuenta
+      </Button>
+    </Card>
+  );
+}
+
+export default function SettingsPage() {
+  const me = useMe();
+  if (!me.data?.username) return null;
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <h1 className="text-2xl font-bold">Ajustes</h1>
+      <ProfileSection username={me.data.username} />
+      <AccountSection />
+      <RequestsSection />
+      <GroupsSection username={me.data.username} />
+      <SecuritySection />
+      <DangerSection />
+    </div>
+  );
+}
