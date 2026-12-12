@@ -1,0 +1,240 @@
+# Sonora — Requerimientos del MVP
+
+> Versión 0.2 · Preguntas abiertas resueltas · 12/12/2026
+> Nombre del producto provisional.
+
+## 1. Visión
+
+Sonora es una red social web, solo de música, con un feed tipo Pinterest. Cada publicación es una canción (con su preview de audio) acompañada de una foto y una descripción o dato. El objetivo es **descubrir música a través de lo que comparte otra gente**.
+
+## 2. Alcance
+
+**Objetivo del MVP:** una demo funcional y bien hecha. Lo que entra tiene que estar pulido; es preferible tener pocas funciones completas que muchas a medias.
+
+### Entra en el MVP
+| # | Módulo | Detalle |
+|---|--------|---------|
+| M1 | Cuentas | Registro con email y contraseña (con correo de verificación) o con Google. Inicio y cierre de sesión, recuperar contraseña |
+| M2 | Perfil | Editar foto, portada, nombre, usuario, bio, géneros favoritos y color de acento. Perfil público o privado |
+| M3 | Seguidores y grupos | Seguir y dejar de seguir. Solicitudes de seguimiento para perfiles privados (aceptar o rechazar). Grupos de audiencia guardados, como "Amigos cercanos" |
+| M4 | Publicar | Buscar una canción en el proveedor, elegirla y añadir foto, descripción, género y visibilidad |
+| M5 | Feed | Feed masivo tipo masonry con scroll infinito, filtro por género y búsqueda |
+| M6 | Reproductor | Reproductor continuo con la preview del proveedor (play/pausa, siguiente, progreso) |
+| M7 | Interacción | Me gusta en publicaciones |
+| M8 | Admin | Panel básico de moderación: ver reportes, ocultar o borrar publicaciones, suspender usuarios |
+| M9 | Reportes | Reportar una publicación o un usuario |
+| M10 | Para ti | Feed personalizado según géneros favoritos, likes, gustos de usuarios parecidos y a quién sigo |
+| M11 | Personas que quizá conozcas | Sugerencias de usuarios para seguir (seguidos de mis seguidos, seguidores en común, gustos musicales parecidos) |
+
+### Queda para después (post-MVP)
+- Comentarios y mensajes directos
+- Notificaciones en tiempo real
+- Bloquear usuarios
+- Playlists o colecciones ("tableros" al estilo Pinterest)
+- App nativa móvil
+- Integración para escuchar la canción completa en Spotify, Apple Music, etc. (deep links)
+
+## 3. Usuarios y roles
+
+| Rol | Puede |
+|-----|-------|
+| **Usuario** | Todo lo de M1–M7 y M9 sobre su propia cuenta y su propio contenido |
+| **Admin** | Lo mismo que un usuario, más moderación (M8): ocultar o borrar publicaciones de usuarios, suspender o reactivar usuarios (no a otros admins ni a devs), gestionar el catálogo de géneros |
+| **Dev** | Todo lo que puede un Admin, más: moderar a admins y a otros devs, cambiar roles y acceso técnico: ver logs y errores, cargar datos de prueba, activar funciones experimentales |
+
+- Un usuario nuevo siempre se registra con el rol **Usuario**.
+- **No se puede usar la app sin cuenta**: sin sesión solo se ven las páginas de inicio de sesión y registro.
+- Los roles Admin y Dev solo se asignan desde la base de datos o desde el panel de admin, nunca desde la app.
+
+## 4. Historias de usuario
+
+**HU-01 · Publicar una canción**
+*Como usuario quiero subir una canción con una foto y una descripción para compartir música que me gusta.*
+- Busco la canción por nombre o artista; la búsqueda la resuelve el proveedor de música.
+- Elijo un resultado. Se guardan el título, el artista, la portada del álbum y el ID de la pista.
+- Puedo subir una foto propia; si no subo ninguna, se usa la portada del álbum.
+- Escribo una descripción (máximo 280 caracteres), elijo un género y, de forma opcional, etiquetas.
+- Elijo la visibilidad: pública, solo seguidores, un grupo guardado (por ejemplo, "Amigos cercanos") o personalizada (ver §5.2).
+- Antes de publicar puedo escuchar la preview.
+
+**HU-02 · Descubrir música en el feed**
+*Como usuario quiero ver un feed con publicaciones de música de gente que no conozco para descubrir música nueva.*
+- El feed muestra publicaciones visibles para mí, de cualquier usuario, de las más recientes a las más antiguas.
+- Se carga por páginas al hacer scroll (scroll infinito).
+- Puedo filtrar por género y buscar por canción, artista o etiqueta.
+- Al pulsar play escucho la preview, que sigue sonando aunque haga scroll o cambie de página.
+
+**HU-03 · Editar mi perfil**
+*Como usuario quiero personalizar mi perfil para que refleje mi gusto musical.*
+- Puedo cambiar la foto, la portada, el nombre, el usuario (único), la bio, los géneros favoritos y el color de acento.
+
+**HU-04 · Perfil privado**
+*Como usuario quiero hacer mi perfil privado para que solo las personas que yo apruebe vean mi contenido.*
+- Si mi perfil es privado, quien quiera seguirme envía una solicitud que yo acepto o rechazo.
+- Mientras no me sigan con una solicitud aceptada, solo ven mi foto, mi nombre, mi usuario y mi bio.
+
+**HU-05 · Registrarme e iniciar sesión**
+*Como visitante quiero crear una cuenta con mi email o con Google para usar la app.*
+- **Con email y contraseña:** al registrarme recibo un correo de verificación. Hasta que no confirmo, no puedo publicar ni ver el feed.
+- **Con Google:** inicio sesión con un clic y entro directo, sin correo de verificación (Google ya verifica el email).
+- **Correo de bienvenida:** al terminar el registro (con Google en ese momento; con email, después de verificar) recibo **un solo correo** con la bienvenida y los enlaces a los **Términos de uso** y a la **Política de privacidad**.
+- Para registrarme tengo que aceptar los Términos y la Política de privacidad (casilla en el registro). Se guarda la fecha y la versión aceptada.
+- En el primer inicio de sesión elijo mi nombre de usuario antes de entrar al feed.
+
+**HU-06 · Amigos cercanos y grupos**
+*Como usuario quiero guardar grupos de personas para compartir algunas publicaciones solo con ellas.*
+- Todo usuario tiene un grupo **"Amigos cercanos"** creado por defecto, y puede crear más grupos con el nombre que quiera.
+- Solo puedo añadir a un grupo a personas que me siguen.
+- Los miembros de un grupo no saben que están en él ni ven sus otros miembros.
+- Si saco a alguien de un grupo, deja de ver de inmediato las publicaciones compartidas con ese grupo.
+
+**HU-07 · Moderar (Admin y Dev)**
+*Como admin quiero revisar los reportes para mantener la plataforma limpia.*
+- Veo la lista de reportes pendientes, puedo ocultar o borrar la publicación y puedo suspender al usuario.
+
+## 5. Reglas de negocio
+
+### 5.1 Audio
+- **No se suben archivos de audio.** Todas las canciones vienen de un proveedor autorizado, que entrega la preview oficial.
+- La duración y el formato son los que da el proveedor (normalmente unos **30 segundos en MP3**).
+- Guardamos el **ID de la pista del proveedor**, no el audio. Si el enlace de la preview caduca, pedimos uno nuevo al reproducir.
+- Cada publicación muestra la atribución al proveedor que exijan sus términos (por ejemplo, el logo y un enlace a la pista).
+
+### 5.2 Visibilidad y privacidad
+Cada publicación tiene uno de estos niveles de visibilidad:
+
+| Visibilidad | Quién la ve |
+|-------------|-------------|
+| `publica` | Cualquier usuario con sesión iniciada (si el perfil del autor es público) |
+| `seguidores` | Solo los seguidores aceptados |
+| `grupo` | Solo los miembros de un grupo guardado del autor (por ejemplo, "Amigos cercanos") |
+| `personalizada` | Solo una lista de usuarios elegidos (*incluir*) **o** "todos excepto" una lista (*excluir*): cualquiera si el perfil es público, o los seguidores si es privado |
+
+Reglas:
+1. **Perfil privado** → sus publicaciones **nunca** aparecen en el feed general ni en búsquedas de quien no lo sigue. Son, como mucho, para seguidores aceptados, aunque estén marcadas como públicas.
+2. El autor siempre ve la publicación. Los admins y devs ven el contenido no público solo si fue reportado (ver [DISENO_BD.md](DISENO_BD.md) §5).
+3. Si un perfil pasa de público a privado, las publicaciones dejan de verse en el feed de los no seguidores **de inmediato**.
+4. Si alguien deja de seguir al autor (o el autor lo elimina como seguidor), sale también de sus grupos.
+5. Las reglas se aplican **en la base de datos** (Row Level Security), no solo en la interfaz.
+
+### 5.3 Otras reglas
+- El nombre de usuario es único, de 3 a 30 caracteres (`a-z`, `0-9`, `_`, `.`).
+- Las imágenes se comprimen en el navegador antes de subirlas: máximo unos 1600 px y unos 300 KB.
+- Una publicación oculta por moderación solo la ven su autor, los admins y los devs.
+- Un usuario suspendido no puede iniciar sesión y sus publicaciones dejan de verse.
+
+## 6. Proveedor de música (preview)
+
+**Restricción:** tiene que ser gratis, sin tarjeta, y con previews legales.
+
+| Opción | Preview | Costo | Notas | Veredicto |
+|--------|---------|-------|-------|-----------|
+| **Deezer API** | 30 s MP3 | Gratis, sin clave para búsqueda | Sin CORS → hay que llamarla desde el servidor. Las URLs de preview caducan | ✅ **Principal** |
+| **iTunes Search API** | 30 s AAC | Gratis, sin clave | Límite de unas 20 peticiones por minuto. Buen respaldo | ✅ Respaldo |
+| Spotify Web API | Ya no da previews a las apps nuevas | Gratis | Retiró `preview_url` en 2024 | ❌ |
+| YouTube | Video completo | Gratis con cuota | Hay que usar el reproductor embebido; no encaja con un reproductor propio | ❌ para el MVP |
+
+**Diseño:** una capa propia `MusicProvider` con `search(q)` y `getPreview(id)`, para poder cambiar de proveedor sin tocar el resto de la app. La publicación guarda `provider` + `provider_track_id`.
+
+> ⚠️ **Tarea previa (spike, 1 día):** confirmar los términos de uso actuales de Deezer e iTunes (uso permitido, atribución, caché de metadatos) antes de construir el módulo M4.
+
+## 7. Requerimientos no funcionales
+
+| Área | Requerimiento |
+|------|---------------|
+| Plataforma | Web responsive, *mobile-first*. Funciona bien desde 360 px de ancho. Instalable como PWA (opcional) |
+| Escala | Menos de 10 000 usuarios registrados |
+| Rendimiento | El feed muestra la primera página en menos de 2,5 s en 4G. Imágenes en lazy-load y en formato WebP |
+| Presupuesto | **0 €/0 $.** Todo en capas gratuitas |
+| Seguridad | Autenticación gestionada por el proveedor (Supabase Auth), RLS en todas las tablas, ningún secreto en el cliente |
+| Accesibilidad | Contraste AA, navegación con teclado y reproductor con etiquetas ARIA |
+| Idioma | Español (textos preparados para traducir más adelante) |
+
+## 8. Stack propuesto
+
+> **Stack elegido:** ver **[STACK.md](STACK.md)** (Next.js + TypeScript, PostgreSQL con migraciones SQL + Kysely, Tailwind + shadcn/ui).
+>
+> **Decisión:** primero se desarrolla en local. El alojamiento y sus precios se eligen después, así que el costo no es criterio para elegir la tecnología. La tabla de abajo es solo una opción de referencia.
+
+
+| Pieza | Servicio | Límite gratuito relevante |
+|-------|----------|---------------------------|
+| Frontend + API | **Next.js** en **Vercel Hobby** | Solo uso no comercial; suficiente para una demo |
+| Base de datos y auth | **Supabase Free** (Postgres) | 500 MB de BD y 50 000 usuarios activos al mes. **El proyecto se pausa tras 7 días sin uso** |
+| Imágenes | **Supabase Storage** | 1 GB → unas 3 000–5 000 fotos comprimidas |
+| Música | Deezer API (+ iTunes como respaldo) | Gratis |
+| Login con Google | Google OAuth vía Supabase Auth | Gratis. Hay que crear un proyecto en Google Cloud Console |
+| Correos (verificación, bienvenida, recuperar contraseña) | SMTP propio con **Resend Free** o **Brevo Free** conectado a Supabase | El correo integrado de Supabase solo envía unos pocos correos por hora y no sirve para usuarios reales. Resend ≈ 100 al día; Brevo ≈ 300 al día |
+
+### Dominio
+Se usa el dominio que ya existe, **`kikisait0.me`** (Namecheap, DNS de Namecheap):
+
+| Uso | Registro | Estado |
+|-----|----------|--------|
+| App web | `musica.kikisait0.me` → Vercel (CNAME) | ✅ Ya existe y es para este proyecto |
+| Envío de correos | `notificaciones@kikisait0.me`, enviado vía Resend desde el subdominio `send.kikisait0.me` | Por configurar: MX y TXT (SPF) en `send`, TXT (DKIM) en `resend._domainkey` y TXT `_dmarc` |
+
+- Hoy el dominio no tiene registros MX, SPF ni DMARC, así que añadir los de Resend no choca con nada. Los otros subdominios (`see`, `apisee`, `auth`, `reports`, `benchmarking`) son de otros proyectos y no se tocan.
+- ⚠️ **El dominio vence el 04/03/2027 y tiene la renovación automática desactivada.** Hay que renovarlo antes de esa fecha o la app y los correos dejarán de funcionar. Renovar un `.me` cuesta dinero, así que es el único gasto previsto del proyecto.
+
+Riesgos de la capa gratuita:
+- La pausa de Supabase por inactividad se evita con una tarea programada (cron) que haga una consulta cada pocos días.
+- Si el almacenamiento se llena, las imágenes se pueden mover a Cloudinary Free.
+- Si algún día hay monetización, Vercel Hobby deja de ser válido.
+
+## 9. Modelo de datos preliminar
+
+> El diseño detallado y vigente está en **[DISENO_BD.md](DISENO_BD.md)**. El esquema de abajo es el borrador inicial.
+
+**Base de datos:** ✅ **solo PostgreSQL**. Para el MVP, las recomendaciones usan tablas de afinidad; `pgvector` queda para más adelante.
+- Toda la app usa una sola base de datos, que es la fuente de verdad de los datos y de la privacidad.
+- "Personas que quizá conozcas" se resuelve con consultas SQL de 2 saltos sobre `follows`: seguidos de mis seguidos y seguidores en común, más gustos parecidos.
+- "Para ti" combina similitud de gustos (afinidad por género y artista), likes de usuarios parecidos, autores que sigo y cuánto tiempo tiene cada post. Siempre se filtra con `can_view_post`.
+- La lógica de recomendaciones vive en un **servicio de recomendaciones** propio. Si algún día hace falta, se le puede conectar una BD de grafos (por ejemplo, Neo4j) sin tocar el resto de la app.
+
+```
+profiles        (id = auth.users.id, username UNIQUE, display_name, bio, avatar_url,
+                 banner_url, accent_color, favorite_genres[], is_private, role
+                 ['user'|'admin'|'dev'], status ['active'|'suspended'],
+                 terms_version, terms_accepted_at, welcome_email_sent_at, created_at)
+genres          (id, name UNIQUE, slug)
+posts           (id, author_id → profiles, provider ['deezer'|'itunes'], provider_track_id,
+                 track_title, track_artist, album_cover_url, image_url, description,
+                 genre_id → genres, visibility ['publica'|'seguidores'|'grupo'|'personalizada'],
+                 audience_group_id → audience_groups NULL,      -- para 'grupo'
+                 audience_mode ['incluir'|'excluir'] NULL, is_hidden, created_at)
+post_audience   (post_id → posts, user_id → profiles)          -- lista para 'personalizada'
+audience_groups (id, owner_id → profiles, name, is_close_friends, created_at)
+                                                                -- "Amigos cercanos" se crea al registrarse
+audience_group_members (group_id → audience_groups, member_id → profiles, added_at)
+tags            (id, name UNIQUE)
+post_tags       (post_id, tag_id)
+follows         (follower_id, following_id, status ['pendiente'|'aceptado'], created_at)
+likes           (user_id, post_id, created_at)
+reports         (id, reporter_id, post_id NULL, user_id NULL, reason, status
+                 ['pendiente'|'resuelto'|'descartado'], resolved_by, created_at)
+```
+
+La visibilidad se resuelve con una función SQL `can_view_post(viewer, post)` que usan las políticas RLS y la consulta del feed.
+
+## 10. Decisiones tomadas y pendientes
+
+| # | Tema | Decisión |
+|---|------|----------|
+| 1 | Rol Dev | ✅ Puede moderar, igual que un Admin, y además tiene acceso técnico |
+| 2 | Visibilidad personalizada | ✅ Grupos guardados ("Amigos cercanos" por defecto, más los que cree el usuario) y también listas sueltas para incluir o excluir |
+| 3 | Perfil privado | ✅ Sus publicaciones nunca aparecen en el feed general |
+| 4 | Acceso sin cuenta | ✅ No. Hay que registrarse para ver el feed |
+| 5 | Registro | ✅ Google y email + contraseña con correo de verificación |
+| 6 | Bloquear usuarios | ✅ Fuera del MVP |
+| 7 | Correo con Google | ✅ Sin verificación. Llega un correo de bienvenida con los Términos de uso y la Política de privacidad |
+| 8 | Dominio | ✅ `kikisait0.me` (ver §8). La app en `musica.kikisait0.me` |
+| 9 | Subdominio `musica` | ✅ Es para esta app. Ya apunta a Vercel |
+
+## 11. Siguientes pasos
+
+1. Redactar los Términos de uso y la Política de privacidad (páginas públicas `/terminos` y `/privacidad`). Renovar el dominio antes del 04/03/2027.
+2. Spike del proveedor de música (§6).
+3. Diseñar la BD a detalle: tablas, índices, políticas RLS y `can_view_post`.
+4. Crear el proyecto Next.js + Supabase y desplegar una versión vacía.
+5. Construir por módulos: M1 → M2 → M4 → M5/M6 → M3 → M7 → M9 → M8.
