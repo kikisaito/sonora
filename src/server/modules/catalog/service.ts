@@ -64,7 +64,11 @@ export async function searchTracks(query: string, limit = 20, viewer?: Viewer): 
   let lastError: unknown;
   for (const name of SEARCH_ORDER) {
     try {
-      const found = (await PROVIDERS[name].search(q, limit)).filter((t) => t.previewUrl).map(toResult);
+      // Deezer a veces repite la misma pista en los resultados: se quitan duplicados
+      const seen = new Set<string>();
+      const found = (await PROVIDERS[name].search(q, limit))
+        .filter((t) => t.previewUrl && !seen.has(t.providerTrackId) && seen.add(t.providerTrackId))
+        .map(toResult);
       if (found.length) {
         if (searchCache.size >= SEARCH_CACHE_MAX) searchCache.delete(searchCache.keys().next().value!);
         searchCache.set(key, { at: Date.now(), results: found });
