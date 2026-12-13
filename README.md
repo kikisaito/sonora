@@ -9,7 +9,7 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 | Base de datos (14 migraciones, reglas de privacidad, triggers, rol de mínimo privilegio) | ✅ Hecha y probada |
 | Backend: 13 módulos + worker | ✅ Hecho y probado |
 | API HTTP (49 rutas en `src/app/api`) | ✅ Hecha y probada |
-| Frontend: feed (Para ti, Siguiendo, Explorar), publicar, perfiles, búsqueda, ajustes, staff, login con MFA y passkeys | ✅ Hecho y verificado en el navegador |
+| Frontend: feed (Para ti, Siguiendo, Explorar), publicar, perfiles, búsqueda, ajustes, staff, login con MFA y passkeys | ✅ Hecho y verificado en el navegador, con la identidad «Surco Cartográfico» ([docs/identidad](docs/identidad/)) |
 | Páginas legales (`/terminos`, `/privacidad`) | ✅ Borrador: **falta revisión legal** |
 | Seguridad (OWASP Top 10), anti-DoS, inyección SQL, MFA, CSP con nonce, passkeys | ✅ 228 pruebas en verde con un usuario de BD de mínimo privilegio ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
 | CI (GitHub Actions), imagen Docker, copias de seguridad, nginx probado | ✅ Listos ([deploy/](deploy/)) |
@@ -26,6 +26,7 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 | [docs/BACKEND.md](docs/BACKEND.md) | Arquitectura del backend, API de cada módulo y algoritmos |
 | [docs/SEGURIDAD.md](docs/SEGURIDAD.md) | Pruebas de estrés y seguridad, hardening OWASP y riesgos que quedan |
 | [docs/PROVEEDORES.md](docs/PROVEEDORES.md) | Términos de Deezer e iTunes frente al uso de Sonora, y opciones |
+| [docs/identidad/](docs/identidad/) | Identidad visual: filosofía, lámina de referencia (paleta, tipografía, logotipo, tarjeta) |
 | [docs/CONFIGURACION.md](docs/CONFIGURACION.md) | Lo que falta configurar con tus cuentas: Google, secretos, correo, dominio |
 | [AGENTS.md](AGENTS.md) | Reglas del proyecto para colaboradores y agentes de IA |
 | [docs/prototipo/](docs/prototipo/index.html) | Prototipo inicial en un solo HTML |

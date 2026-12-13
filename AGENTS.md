@@ -71,6 +71,7 @@ Red social para descubrir música (feed tipo Pinterest con previews de canciones
 15. **Hooks de Better Auth**: un solo `before` y un solo `after` en `auth/auth.ts`; cada medida (bloqueo por cuenta, contraseñas filtradas) es una función en su archivo que esos hooks llaman.
 16. **Atribución del proveedor**: todo lo que reproduce una preview muestra de dónde viene y enlaza a la canción completa (ver `docs/PROVEEDORES.md`).
 17. **Dos modos de reproducción** (`PLAYER_MODE`, `catalog/embed.ts`): cualquier pantalla nueva que suene debe funcionar en los dos. En `embed` ninguna URL de preview sale del servidor y las URLs de iframe solo se construyen con `embedUrl()`.
+18. **Identidad visual** (`docs/identidad`): usa los tokens (`bg-card`, `text-primary`, `bg-ochre`, `bg-slate`, `text-bone`…) y las clases `.cota` (etiqueta monoespaciada) y `.surcos` (textura de anillos); títulos con `font-serif`. Nada de colores sueltos (hex o paletas de Tailwind) en los componentes. Las fuentes se sirven desde `src/app/fonts` (OFL), nunca desde Google.
 
 ## Mapa de módulos (`src/server/modules/`)
 
