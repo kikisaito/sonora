@@ -21,6 +21,8 @@ const schema = z.object({
   S3_BUCKET: z.string().min(1),
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(1),
+  /** "path" (/bucket/clave: RustFS, MinIO, R2) o "virtual" (bucket.servidor: Railway, AWS). */
+  S3_URL_STYLE: z.enum(["path", "virtual"]).default("path"),
 
   SMTP_HOST: z.string().min(1),
   SMTP_PORT: z.coerce.number().int().positive(),

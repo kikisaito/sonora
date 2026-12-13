@@ -47,7 +47,8 @@ function s3(): S3Client {
     client = new S3Client({
       endpoint: e.S3_ENDPOINT,
       region: e.S3_REGION,
-      forcePathStyle: true, // RustFS/MinIO/R2 con rutas /bucket/clave
+      // RustFS/MinIO/R2 usan rutas /bucket/clave; Railway y AWS, bucket.servidor
+      forcePathStyle: e.S3_URL_STYLE === "path",
       credentials: { accessKeyId: e.S3_ACCESS_KEY, secretAccessKey: e.S3_SECRET_KEY },
     });
   }
