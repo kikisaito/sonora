@@ -1,0 +1,47 @@
+/**
+ * Comprobación EN COMPILACIÓN de que la API cumple el contrato HTTP
+ * (@sonora/contracts). No genera código: solo tipos.
+ *
+ * Jsonify<T> es lo que queda de un tipo del servidor tras JSON.stringify
+ * (las fechas pasan a texto). Si un módulo cambia lo que devuelve y deja de
+ * encajar con el contrato, `npm run typecheck` falla aquí.
+ */
+import type * as C from "@sonora/contracts";
+import type { ArtistInfo, Playable, SongInfo, TrackSearchResult } from "../modules/catalog";
+import type { CollectionItem } from "../modules/interactions";
+import type { LogEntry, ReportItem } from "../modules/moderation";
+import type { PostView } from "../modules/posts";
+import type { Suggestion } from "../modules/reco";
+import type { SearchResults } from "../modules/search";
+import type { AudienceGroup, FollowRequest } from "../modules/social";
+import type { getMyAccount, Profile, UserCard } from "../modules/users";
+
+type Jsonify<T> = T extends Date
+  ? string
+  : T extends (infer U)[]
+    ? Jsonify<U>[]
+    : T extends object
+      ? { [K in keyof T]: Jsonify<T[K]> }
+      : T;
+
+/** Falla si A (lo que sale de la API) no se puede usar como B (el contrato). */
+type Conforms<A, B> = [A] extends [B] ? true : { error: "la API no cumple el contrato"; api: A; contrato: B };
+const ok = <T extends true>() => undefined as unknown as T;
+
+export const contractChecks = [
+  ok<Conforms<Jsonify<PostView>, C.PostView>>(),
+  ok<Conforms<Jsonify<UserCard>, C.UserCard>>(),
+  ok<Conforms<Jsonify<Profile>, C.Profile>>(),
+  ok<Conforms<Jsonify<Awaited<ReturnType<typeof getMyAccount>>>, C.MyAccount>>(),
+  ok<Conforms<Jsonify<Suggestion>, C.Suggestion>>(),
+  ok<Conforms<Jsonify<AudienceGroup>, C.AudienceGroup>>(),
+  ok<Conforms<Jsonify<FollowRequest>, C.FollowRequest>>(),
+  ok<Conforms<Jsonify<SongInfo>, C.SongInfo>>(),
+  ok<Conforms<Jsonify<ArtistInfo>, C.ArtistInfo>>(),
+  ok<Conforms<Jsonify<TrackSearchResult>, C.TrackSearchResult>>(),
+  ok<Conforms<Jsonify<Playable>, C.Playable>>(),
+  ok<Conforms<Jsonify<CollectionItem>, C.CollectionItem>>(),
+  ok<Conforms<Jsonify<SearchResults>, C.SearchResults>>(),
+  ok<Conforms<Jsonify<ReportItem>, C.ReportItem>>(),
+  ok<Conforms<Jsonify<LogEntry>, C.LogEntry>>(),
+] as const;

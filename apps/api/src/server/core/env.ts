@@ -1,0 +1,81 @@
+import { z } from "zod";
+
+/**
+ * Configuración validada al arrancar. Si falta una variable obligatoria,
+ * la app falla de inmediato con un mensaje claro en vez de fallar más tarde.
+ */
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  /** Dirección pública de esta API (Better Auth, enlaces de los correos). */
+  API_URL: z.url(),
+  /** Dirección pública de la web: único origen al que se permite llamar a la API (CORS y CSRF). */
+  WEB_URL: z.url(),
+  DATABASE_URL: z.string().min(1),
+
+  BETTER_AUTH_SECRET: z.string().min(16),
+  GOOGLE_CLIENT_ID: z.string().default(""),
+  GOOGLE_CLIENT_SECRET: z.string().default(""),
+
+  S3_ENDPOINT: z.url(),
+  S3_REGION: z.string().default("us-east-1"),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY: z.string().min(1),
+  S3_SECRET_KEY: z.string().min(1),
+
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: z.coerce.number().int().positive(),
+  SMTP_USER: z.string().default(""),
+  SMTP_PASSWORD: z.string().default(""),
+  MAIL_FROM: z.string().min(1),
+
+  /** Comprobar contraseñas filtradas (Have I Been Pwned). Por defecto: on en producción. */
+  PASSWORD_BREACH_CHECK: z.enum(["on", "off"]).optional(),
+
+  /** "preview": nuestro reproductor; "embed": reproductores oficiales (docs/PROVEEDORES.md). */
+  PLAYER_MODE: z.enum(["preview", "embed"]).default("preview"),
+});
+
+export type Env = z.infer<typeof schema>;
+
+/** Valores de ejemplo de .env.example que jamás deben llegar a producción. */
+const PLACEHOLDERS = ["cambia-esto", "sonora-dev-secret", "changeme", "secret"];
+
+/**
+ * Reglas extra para producción (OWASP A02/A05). Devuelve la lista de
+ * problemas; vacía = configuración aceptable.
+ */
+export function checkProductionEnv(e: Partial<Record<keyof Env, string | number>>): string[] {
+  if (e.NODE_ENV !== "production") return [];
+  const problems: string[] = [];
+  const secret = String(e.BETTER_AUTH_SECRET ?? "");
+  if (secret.length < 32) problems.push("BETTER_AUTH_SECRET debe tener al menos 32 caracteres aleatorios");
+  if (PLACEHOLDERS.some((p) => secret.toLowerCase().includes(p))) problems.push("BETTER_AUTH_SECRET es un valor de ejemplo");
+  if (!String(e.API_URL ?? "").startsWith("https://")) problems.push("API_URL debe usar https://");
+  if (!String(e.WEB_URL ?? "").startsWith("https://")) problems.push("WEB_URL debe usar https://");
+  if (e.S3_ENDPOINT && !String(e.S3_ENDPOINT).startsWith("https://")) problems.push("S3_ENDPOINT debe usar https://");
+  if (PLACEHOLDERS.some((p) => String(e.S3_SECRET_KEY ?? "").includes(p))) problems.push("S3_SECRET_KEY es un valor de ejemplo");
+  if (/sslmode=disable/.test(String(e.DATABASE_URL ?? ""))) problems.push("DATABASE_URL no debe desactivar SSL en producción");
+  if (/^(localhost|127\.)/.test(String(e.SMTP_HOST ?? ""))) problems.push("SMTP_HOST apunta a un servidor local");
+  return problems;
+}
+
+let cached: Env | undefined;
+
+/** Solo para pruebas: vuelve a leer process.env en la siguiente llamada. */
+export function resetEnvCache(): void {
+  cached = undefined;
+}
+
+export function env(): Env {
+  if (!cached) {
+    const parsed = schema.safeParse(process.env);
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
+      throw new Error(`Configuración inválida. Revisa tu archivo .env:\n${issues}`);
+    }
+    const problems = checkProductionEnv(parsed.data);
+    if (problems.length) throw new Error(`Configuración insegura para producción:\n  - ${problems.join("\n  - ")}`);
+    cached = parsed.data;
+  }
+  return cached;
+}

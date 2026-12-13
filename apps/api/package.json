@@ -1,0 +1,53 @@
+{
+  "name": "@sonora/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API de Sonora: módulos de negocio, base de datos, worker y rutas HTTP. Sin pantallas.",
+  "scripts": {
+    "dev": "next dev --port 4000",
+    "build": "next build",
+    "start": "next start --port 4000",
+    "lint": "eslint src tests scripts --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "dbmate --no-dump-schema --wait up",
+    "db:rollback": "dbmate --no-dump-schema down",
+    "db:new": "dbmate new",
+    "db:types": "kysely-codegen --dialect postgres --out-file src/server/db/types.generated.ts",
+    "db:test:migrate": "dbmate --no-dump-schema --wait --env TEST_DATABASE_URL up",
+    "pretest": "npm run db:test:migrate",
+    "test": "vitest run",
+    "test:stress": "npm run db:test:migrate && vitest run --mode stress",
+    "worker": "tsx --env-file=.env src/worker/index.ts",
+    "seed:demo": "tsx --env-file=.env scripts/seed-demo.mts"
+  },
+  "dependencies": {
+    "@sonora/contracts": "*",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1189.0",
+    "@better-auth/passkey": "^1.7.30",
+    "better-auth": "^1.7.30",
+    "kysely": "^0.29.9",
+    "next": "16.5.1",
+    "nodemailer": "^10.6.6",
+    "pg": "^8.23.1",
+    "pg-boss": "^12.41.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "dbmate": "^2.39.0",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.1",
+    "kysely-codegen": "^0.20.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

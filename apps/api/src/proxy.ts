@@ -1,0 +1,76 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { clientIp, ipGuard } from "./server/core/ip-guard";
+
+/**
+ * Proxy de la API: se ejecuta antes de cada petición (docs/ARQUITECTURA.md).
+ * - Solo existe /api/*: cualquier otra ruta es 404 (la API no sirve pantallas).
+ * - CORS: solo la web de Sonora (WEB_URL) puede leer las respuestas y enviar
+ *   la cookie de sesión. Las preflight OPTIONS se contestan aquí.
+ * - Primera barrera anti-DoS, solo en memoria (docs/SEGURIDAD.md §7): tamaño
+ *   máximo del cuerpo antes de leerlo (413) y límite por IP y global (429/503).
+ */
+
+/** Rutas que aceptan subidas de imágenes (hasta 10 MB); el resto, 1 MB. */
+const UPLOAD_PATHS = ["/api/media", "/api/posts"];
+const MAX_BODY = 1 * 1024 * 1024;
+const MAX_UPLOAD_BODY = 11 * 1024 * 1024;
+
+function webOrigin(): string | null {
+  try {
+    return new URL(process.env.WEB_URL ?? "").origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Cabeceras CORS para un origen permitido (nunca "*": la API usa cookies). */
+function corsHeaders(origin: string): Record<string, string> {
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-credentials": "true",
+    "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "access-control-allow-headers": "content-type",
+    "access-control-max-age": "600",
+    vary: "Origin",
+  };
+}
+
+function reject(status: number, message: string, cors: Record<string, string>, retryAfterSec?: number): NextResponse {
+  const error = status === 413 ? "PAYLOAD_TOO_LARGE" : status === 503 ? "UNAVAILABLE" : status === 404 ? "NOT_FOUND" : "RATE_LIMITED";
+  return NextResponse.json(
+    { error, message },
+    { status, headers: { ...cors, ...(retryAfterSec ? { "retry-after": String(retryAfterSec) } : {}) } },
+  );
+}
+
+export function proxy(request: NextRequest): NextResponse {
+  const path = request.nextUrl.pathname;
+  const origin = request.headers.get("origin");
+  const allowed = webOrigin();
+  const cors = origin && origin === allowed ? corsHeaders(origin) : {};
+
+  if (!path.startsWith("/api/")) return reject(404, "No encontrado", {});
+
+  // Preflight: responder sin tocar la ruta. Un origen ajeno no recibe cabeceras CORS
+  // y el navegador bloquea la petición real.
+  if (request.method === "OPTIONS") return new NextResponse(null, { status: 204, headers: cors });
+
+  const length = Number(request.headers.get("content-length") ?? 0);
+  const max = UPLOAD_PATHS.some((p) => path.startsWith(p)) ? MAX_UPLOAD_BODY : MAX_BODY;
+  if (length > max) return reject(413, "La petición es demasiado grande", cors);
+
+  const decision = ipGuard.check(clientIp(request.headers), path);
+  if (!decision.ok) {
+    return decision.status === 503
+      ? reject(503, "El servicio está muy cargado; inténtalo en unos segundos", cors, decision.retryAfterSec)
+      : reject(429, "Demasiadas peticiones; espera un momento", cors, decision.retryAfterSec);
+  }
+
+  const response = NextResponse.next();
+  for (const [k, v] of Object.entries(cors)) response.headers.set(k, v);
+  return response;
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image).*)"],
+};

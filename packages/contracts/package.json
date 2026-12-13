@@ -1,0 +1,16 @@
+{
+  "name": "@sonora/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Contrato HTTP entre la API y la web de Sonora: solo tipos, sin código ni dependencias.",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

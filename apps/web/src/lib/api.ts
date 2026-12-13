@@ -1,0 +1,54 @@
+"use client";
+
+/** Error de la API con el código y el mensaje (en español) que devuelve el servidor. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+interface Options {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: unknown;
+  form?: FormData;
+  signal?: AbortSignal;
+}
+
+/** Dirección de la API (otro origen: CORS con credenciales). Se fija al compilar la web. */
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
+
+/** Dirección absoluta de una pantalla de la web, para los retornos de la API (correos, Google). */
+export function webUrl(path: string): string {
+  return new URL(path, window.location.origin).href;
+}
+
+/**
+ * Llama a la API de Sonora. Es otro origen: el navegador envía la cookie de
+ * sesión (credentials: "include") y el Origin; la API solo acepta el de la web.
+ */
+export async function api<T = unknown>(path: string, opts: Options = {}): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: opts.method ?? "GET",
+    credentials: "include",
+    signal: opts.signal,
+    headers: opts.body !== undefined ? { "content-type": "application/json" } : undefined,
+    body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.error ?? "INTERNAL", data?.message ?? "Algo salió mal. Inténtalo de nuevo.");
+  }
+  return data as T;
+}
+
+/** Mensaje para mostrar al usuario a partir de cualquier error. */
+export function errorMessage(e: unknown): string {
+  if (e instanceof ApiError) return e.message;
+  if (e instanceof Error && e.name === "AbortError") return "";
+  return "No se pudo conectar. Revisa tu conexión.";
+}

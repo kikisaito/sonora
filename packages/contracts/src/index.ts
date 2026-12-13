@@ -1,0 +1,229 @@
+/**
+ * @sonora/contracts — contrato HTTP entre la API y la web.
+ *
+ * Reglas (docs/ARQUITECTURA.md):
+ * - Solo TIPOS. Nada de código, nada de dependencias: la web no puede
+ *   arrastrar nada del servidor a través de este paquete.
+ * - Describe lo que VIAJA en el JSON: las fechas son texto ISO 8601.
+ * - La API comprueba en compilación que lo que devuelve encaja con estos
+ *   tipos (apps/api/src/server/http/contract.ts). Si cambias un tipo aquí,
+ *   el typecheck de la API te dirá qué módulo no lo cumple.
+ */
+
+/** Fecha en ISO 8601, p. ej. "2026-12-13T15:51:19.000Z". */
+export type IsoDate = string;
+
+// ───────────────────────── Comunes ─────────────────────────
+
+/** Página de resultados con cursor (nunca OFFSET). */
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+/** Cuerpo de cualquier error de la API. */
+export interface ApiErrorBody {
+  /** NOT_FOUND, FORBIDDEN, VALIDATION, RATE_LIMITED, UNAVAILABLE, INTERNAL… */
+  error: string;
+  /** Mensaje en español, listo para mostrar. */
+  message: string;
+  /** Solo en errores internos: para buscar el detalle en los logs. */
+  errorId?: string;
+}
+
+export type Role = "user" | "admin" | "dev";
+export type Visibility = "public" | "followers" | "group" | "custom";
+export type ProviderName = "deezer" | "itunes";
+export type PlayerMode = "preview" | "embed";
+
+export interface Genre {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+// ───────────────────────── Personas ─────────────────────────
+
+export interface UserCard {
+  id: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isPrivate: boolean;
+}
+
+export interface Profile extends UserCard {
+  bio: string | null;
+  isMe: boolean;
+  /** false = solo ficha básica (perfil privado que no sigo). */
+  canViewFull: boolean;
+  location: string | null;
+  bannerUrl: string | null;
+  accentColor: string | null;
+  favoriteGenres: Genre[];
+  anthem: SongInfo | null;
+  stats: { followers: number; following: number; posts: number };
+  /** Relación con quien mira (null si es su propio perfil). */
+  relation: { following: "none" | "pending" | "accepted"; followsYou: boolean } | null;
+}
+
+/** GET /api/me */
+export interface MyAccount {
+  id: string;
+  email: string;
+  username: string | null;
+  displayName: string;
+  avatarUrl: string | null;
+  isPrivate: boolean;
+  role: Role;
+  onboarded: boolean;
+  mustAcceptTerms: boolean;
+  mfaEnabled: boolean;
+  accentColor: string | null;
+  /** Staff sin MFA: hay que pedirle que lo active antes de moderar. */
+  mustEnableMfa: boolean;
+  nextUsernameChangeAt: IsoDate | null;
+}
+
+export interface Suggestion {
+  user: UserCard;
+  mutualCount: number;
+  sharedGenres: { id: number; name: string }[];
+}
+
+export interface AudienceGroup {
+  id: string;
+  name: string;
+  isCloseFriends: boolean;
+  memberCount: number;
+}
+
+export interface FollowRequest {
+  id: string;
+  user: UserCard;
+  createdAt: IsoDate;
+}
+
+// ───────────────────────── Música ─────────────────────────
+
+export interface SongInfo {
+  id: string;
+  title: string;
+  albumTitle: string | null;
+  coverUrl: string | null;
+  durationMs: number | null;
+  publicPostCount: number;
+  artists: { id: string; name: string; isMain: boolean }[];
+  genres: Genre[];
+}
+
+export interface ArtistInfo {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  publicPostCount: number;
+}
+
+/** Resultado de buscar una canción para publicar. */
+export interface TrackSearchResult {
+  provider: ProviderName;
+  providerTrackId: string;
+  title: string;
+  artistNames: string[];
+  albumTitle: string | null;
+  coverUrl: string | null;
+  durationMs: number | null;
+  /** null en modo "embed": las previews solo suenan en el reproductor oficial. */
+  previewUrl: string | null;
+  /** Reproductor oficial del proveedor (siempre que se pueda construir). */
+  embedUrl: string | null;
+}
+
+/** GET /api/posts/:id/play */
+export interface Playable {
+  url: string;
+  provider: ProviderName;
+  providerUrl: string | null;
+  trackId: string;
+}
+
+// ───────────────────────── Publicaciones ─────────────────────────
+
+export interface PostView {
+  id: string;
+  author: UserCard;
+  song: {
+    id: string;
+    title: string;
+    albumTitle: string | null;
+    coverUrl: string | null;
+    artists: { id: string; name: string }[];
+    genres: Genre[];
+  };
+  /** De dónde sale la preview: atribución y enlace a la canción completa. */
+  source: { provider: ProviderName; url: string | null; embedUrl: string | null } | null;
+  /** Foto del post o, si no hay, la portada de la canción. */
+  imageUrl: string | null;
+  description: string | null;
+  /** Menciones con el @usuario actual. */
+  mentions: { start: number; length: number; userId: string; username: string }[];
+  hashtags: string[];
+  stats: { likes: number; plays: number; saves: number | null };
+  viewer: { liked: boolean; saved: boolean; isAuthor: boolean };
+  /** Solo para el autor. */
+  audience: { visibility: Visibility; groupId: string | null; mode: "include" | "exclude" | null } | null;
+  createdAt: IsoDate;
+  editedAt: IsoDate | null;
+}
+
+/** Página de un feed; "Para ti" devuelve además sessionId (ranking fijo al hacer scroll). */
+export interface FeedPage extends Page<PostView> {
+  sessionId?: string;
+}
+
+export type CollectionItem = { postId: string; createdAt: IsoDate } & ({ available: true; post: PostView } | { available: false });
+
+export interface SearchResults {
+  songs: { id: string; title: string; coverUrl: string | null; artists: string[]; postCount: number }[];
+  artists: { id: string; name: string; imageUrl: string | null; postCount: number }[];
+  users: UserCard[];
+  hashtags: { tag: string; postCount: number }[];
+  posts: PostView[];
+}
+
+// ───────────────────────── Moderación ─────────────────────────
+
+export type ReportReason = "spam" | "offensive" | "impersonation";
+
+export type ModerationAction =
+  | "hide_post" | "unhide_post" | "delete_post" | "suspend_user" | "reactivate_user"
+  | "resolve_report" | "dismiss_report" | "change_role" | "merge_songs" | "merge_artists";
+
+export interface ReportItem {
+  id: string;
+  createdAt: IsoDate;
+  reason: ReportReason;
+  status: "pending" | "resolved" | "dismissed";
+  reporter: UserCard | null;
+  /** El post reportado (el staff lo puede ver porque está reportado). */
+  post: PostView | null;
+  user: UserCard | null;
+}
+
+export interface LogEntry {
+  id: number;
+  createdAt: IsoDate;
+  actorUsername: string;
+  action: ModerationAction;
+  targetUsername: string | null;
+  targetPostId: string | null;
+  reportId: string | null;
+  note: string | null;
+}
+
+// ───────────────────────── Configuración pública ─────────────────────────
+
+/** GET /api/config */
+export interface PublicConfig {
+  playerMode: PlayerMode;
+}

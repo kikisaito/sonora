@@ -1,5 +1,6 @@
-# CI: en cada push y pull request comprueba tipos, lint, dependencias,
-# migraciones, las pruebas (con Postgres, S3 y correo reales) y el build.
+# CI del monorepo: contrato, API (con Postgres, S3 y correo reales) y web.
+# Comprueba tipos, lint (incluidas las reglas de frontera web/API),
+# dependencias, migraciones, pruebas, reglas SQL y los dos builds.
 name: CI
 
 on:
@@ -38,7 +39,9 @@ jobs:
         image: axllent/mailpit:latest
         ports: ["1025:1025", "8025:8025"]
     env:
-      APP_URL: http://localhost:3000
+      API_URL: http://localhost:4000
+      WEB_URL: http://localhost:3000
+      NEXT_PUBLIC_API_URL: http://localhost:4000
       DATABASE_URL: postgres://sonora:sonora@localhost:5443/sonora_test?sslmode=disable
       TEST_DATABASE_URL: postgres://sonora:sonora@localhost:5443/sonora_test?sslmode=disable
       BETTER_AUTH_SECRET: ci-secret-only-for-tests-0123456789abcdef
@@ -60,17 +63,17 @@ jobs:
       - run: npm ci
       - name: Dependencias sin vulnerabilidades conocidas
         run: npm audit --omit=dev --audit-level=high
-      - name: Tipos
+      - name: Tipos (contrato, API y web; la API verifica que cumple el contrato)
         run: npm run typecheck
-      - name: Lint
-        run: npx eslint src tests scripts --max-warnings=0
-      - name: Variables para Vitest (.env)
-        run: env | grep -E '^(APP_URL|DATABASE_URL|TEST_DATABASE_URL|BETTER_AUTH_SECRET|S3_|SMTP_|MAIL_FROM|CLIENT_IP_HEADER)=' > .env
-      - name: Migraciones en la BD de pruebas
-        run: npm run db:test:migrate
-      - name: Pruebas (funcionales, seguridad, anti-DoS, SQLi, MFA, API)
-        run: npm test
+      - name: Lint (incluye la frontera web/API)
+        run: npm run lint
+      - name: Variables de la API para Vitest (.env)
+        run: env | grep -E '^(API_URL|WEB_URL|DATABASE_URL|TEST_DATABASE_URL|BETTER_AUTH_SECRET|S3_|SMTP_|MAIL_FROM|CLIENT_IP_HEADER)=' > apps/api/.env
+      - name: Pruebas de la API (funcionales, seguridad, anti-DoS, SQLi, MFA, CORS, HTTP)
+        run: npm test -w @sonora/api
       - name: Reglas SQL
-        run: PGPASSWORD=sonora psql -h localhost -p 5443 -U sonora -d sonora_test -v ON_ERROR_STOP=1 -q -f db/tests/rules_smoke.sql
-      - name: Build de producción
+        run: PGPASSWORD=sonora psql -h localhost -p 5443 -U sonora -d sonora_test -v ON_ERROR_STOP=1 -q -f apps/api/db/tests/rules_smoke.sql
+      - name: Pruebas de la web (CSP)
+        run: npm test -w @sonora/web
+      - name: Builds de producción
         run: npm run build
