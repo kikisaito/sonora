@@ -1,9 +1,13 @@
 import { betterAuth } from "better-auth";
 import { twoFactor } from "better-auth/plugins";
+import { passkey } from "@better-auth/passkey";
 import pg from "pg";
 import { env } from "../../core/env";
 import { sendPasswordResetEmail, sendVerificationEmail } from "../mail";
 import { purgeUnverifiedUser, sendWelcomeIfNeeded } from "./accounts";
+import { createAuthMiddleware } from "better-auth/api";
+import { rejectBreachedPassword } from "./breach";
+import { lockoutAfter, lockoutBefore } from "./lockout";
 
 const ts = { createdAt: "created_at", updatedAt: "updated_at" } as const;
 
@@ -39,7 +43,22 @@ function createAuth() {
         "/two-factor/verify-backup-code": { window: 60, max: 5 },
         "/two-factor/enable": { window: 600, max: 5 },
         "/two-factor/disable": { window: 600, max: 5 },
+        "/passkey/generate-authenticate-options": { window: 60, max: 10 },
+        "/passkey/verify-authentication": { window: 60, max: 10 },
+        "/passkey/generate-register-options": { window: 600, max: 10 },
+        "/passkey/verify-registration": { window: 600, max: 10 },
       },
+    },
+    // A07: bloqueo por cuenta (además del límite por IP de arriba) y
+    // rechazo de contraseñas filtradas
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        await lockoutBefore(ctx.path, ctx.body);
+        await rejectBreachedPassword(ctx.path, ctx.body);
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        await lockoutAfter(ctx.path, ctx.body, ctx.context.returned);
+      }),
     },
     advanced: {
       database: { generateId: false }, // los ids los genera la BD (uuid_v7)
@@ -134,6 +153,26 @@ function createAuth() {
               backupCodes: "backup_codes",
               failedVerificationCount: "failed_verification_count",
               lockedUntil: "locked_until",
+            },
+          },
+        },
+      }),
+      // Passkeys (WebAuthn): sin contraseña, resistentes al phishing. Registrar
+      // una exige sesión reciente; el dominio (rpID) sale de APP_URL.
+      passkey({
+        rpName: "Sonora",
+        rpID: new URL(e.APP_URL).hostname,
+        origin: new URL(e.APP_URL).origin,
+        schema: {
+          passkey: {
+            modelName: "passkeys",
+            fields: {
+              userId: "user_id",
+              publicKey: "public_key",
+              credentialID: "credential_id",
+              deviceType: "device_type",
+              backedUp: "backed_up",
+              createdAt: "created_at",
             },
           },
         },

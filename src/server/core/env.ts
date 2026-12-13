@@ -24,6 +24,9 @@ const schema = z.object({
   SMTP_USER: z.string().default(""),
   SMTP_PASSWORD: z.string().default(""),
   MAIL_FROM: z.string().min(1),
+
+  /** Comprobar contraseñas filtradas (Have I Been Pwned). Por defecto: on en producción. */
+  PASSWORD_BREACH_CHECK: z.enum(["on", "off"]).optional(),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -50,6 +53,11 @@ export function checkProductionEnv(e: Partial<Record<keyof Env, string | number>
 }
 
 let cached: Env | undefined;
+
+/** Solo para pruebas: vuelve a leer process.env en la siguiente llamada. */
+export function resetEnvCache(): void {
+  cached = undefined;
+}
 
 export function env(): Env {
   if (!cached) {

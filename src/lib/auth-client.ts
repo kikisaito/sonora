@@ -2,6 +2,7 @@
 
 import { createAuthClient } from "better-auth/react";
 import { twoFactorClient } from "better-auth/client/plugins";
+import { passkeyClient } from "@better-auth/passkey/client";
 
 /** Cliente de Better Auth (login, registro, MFA, contraseña). */
 export const authClient = createAuthClient({
@@ -9,6 +10,8 @@ export const authClient = createAuthClient({
     // Con MFA activo, la contraseña sola no da sesión: la página de login
     // recibe twoFactorRedirect y lleva a /mfa
     twoFactorClient(),
+    // Entrar y gestionar passkeys (WebAuthn)
+    passkeyClient(),
   ],
 });
 
@@ -27,10 +30,15 @@ const MESSAGES: Record<string, string> = {
   TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Demasiados intentos: vuelve a iniciar sesión",
   ACCOUNT_TEMPORARILY_LOCKED: "Cuenta bloqueada 15 minutos por demasiados intentos",
   INVALID_BACKUP_CODE: "Código de respaldo incorrecto o ya usado",
+  PASSWORD_COMPROMISED: "Esa contraseña aparece en filtraciones de datos conocidas. Elige otra distinta.",
+  SESSION_NOT_FRESH: "Por seguridad, vuelve a iniciar sesión y repite la acción",
 };
 
 export function authErrorMessage(error: { code?: string; status?: number; message?: string } | null | undefined): string {
   if (!error) return "";
-  if (error.status === 429) return "Demasiados intentos. Espera un momento.";
+  if (error.status === 429) {
+    // El bloqueo por cuenta trae su propio mensaje (en español)
+    return error.message?.startsWith("Demasiados intentos fallidos") ? error.message : "Demasiados intentos. Espera un momento.";
+  }
   return (error.code && MESSAGES[error.code]) || "No se pudo completar. Inténtalo de nuevo.";
 }
