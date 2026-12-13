@@ -15,7 +15,7 @@
 | Inyección SQL y mínimo privilegio (`sql-injection.test.ts`, 7) — v1.2 | 4 ✅ · **3 ❌** | **7 ✅** |
 | MFA (`mfa.test.ts`, 12) — v1.2 | no existía | **12 ✅** |
 | CSP, bloqueo por cuenta, contraseñas filtradas, passkeys (18) — v1.3 | no existían | **18 ✅** |
-| Total | — | **211 / 211** (192 en `npm test` + 19 de estrés) |
+| Total | — | **228 / 228** (209 en `npm test` + 19 de estrés; incluye las 17 de los reproductores oficiales) |
 
 Desde la v1.2, **toda la batería se ejecuta con un usuario de base de datos de mínimo privilegio**, el mismo modelo que en producción.
 | `npm audit` (dependencias de producción) | 0 vulnerabilidades | 0 vulnerabilidades |
@@ -264,7 +264,7 @@ Endpoints (Better Auth): `/api/auth/two-factor/enable`, `/verify-totp`, `/verify
 
 ```bash
 npm run infra:up
-npm test               # funcionales + seguridad + API (192), con usuario de mínimo privilegio
+npm test               # funcionales + seguridad + API (209), con usuario de mínimo privilegio
 npm run test:stress    # concurrencia + carga (19; ~1 min)
 npm audit --omit=dev
 docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < db/tests/rules_smoke.sql

@@ -54,6 +54,8 @@
 
 Lee [PROVEEDORES.md](PROVEEDORES.md). Mínimo: registra Sonora como app en <https://developers.deezer.com/myapps>, describe el uso real y pide su confirmación por escrito.
 
+Mientras no haya respuesta, puedes lanzar con los **reproductores oficiales**: pon `PLAYER_MODE=embed` en el entorno de producción y reinicia.
+
 ## 6. Textos legales
 
 `/terminos` y `/privacidad` están redactados a partir de lo que hace la app, pero **son un borrador**. Antes de lanzar:

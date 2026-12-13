@@ -37,3 +37,27 @@ Esto **no** resuelve los conflictos de fondo de la tabla.
 | **D. Música con licencia propia** | Catálogos que permiten este uso (por ejemplo, artistas independientes que suben sus propias previews con licencia). Cambia el producto | Alto | Bajo |
 
 **Recomendación técnica:** hacer **A** cuanto antes (cuesta poco y aclara la contradicción del widget) y tener preparada **B** como plan de respaldo, porque es la vía que los dos proveedores admiten explícitamente.
+
+## Opción B implementada: `PLAYER_MODE=embed`
+
+**Estado:** lista y probada; **desactivada por defecto** (`PLAYER_MODE=preview`). Para activarla basta con poner `PLAYER_MODE=embed` en el entorno y reiniciar.
+
+| | `preview` (por defecto) | `embed` |
+|---|---|---|
+| Dónde suena | Nuestro `<audio>` y la barra del reproductor (cola, siguiente) | El **widget oficial de Deezer** o el **embed de Apple Music** dentro de cada post |
+| URLs de previews | Salen del servidor (`/api/posts/:id/play`, búsqueda al publicar) | **No salen nunca**: `/play` responde 403 y la búsqueda las devuelve vacías |
+| Muro | Botón de play en cada tarjeta | Botón que abre el reproductor oficial; el iframe se crea **solo al pulsar** (un muro con decenas de iframes sería lento y avisaría al proveedor de cada visita) |
+| Página del post | Tarjeta con play | Reproductor oficial abierto (sin reproducción automática) |
+| Publicar | Escuchar la preview de cada resultado | Al elegir la canción aparece su reproductor oficial |
+| Reproducciones | Cuentan tras 5 s escuchados | **Aproximación:** cuentan si el reproductor queda abierto 5 s (no podemos saber si está sonando dentro del iframe) |
+| CSP | `frame-src 'none'` | `frame-src` solo `https://widget.deezer.com` y `https://embed.music.apple.com` |
+
+**Seguridad del iframe:**
+- La URL se construye en el servidor solo con piezas validadas (ids numéricos y país de dos letras) sobre un host fijo; nunca se copia una URL recibida.
+- El cliente vuelve a comprobar el origen.
+- `sandbox`: el iframe ejecuta sus scripts y puede abrir el proveedor en otra pestaña, pero no puede navegar nuestra página.
+- `tests/modules/embed.test.ts` cubre 10 URLs manipuladas.
+
+**Lo que el modo embed NO resuelve:** seguimos guardando en nuestra BD títulos, artistas, portadas y géneros, porque el muro, la búsqueda, los géneros y "Para ti" dependen de esos datos. Los términos de Deezer (III.4) prohíben formar una base de datos separada con su contenido. Si Deezer no aprueba el uso (opción A), habría que reducir lo guardado al id de la pista y pedir el resto al proveedor al mostrarlo. Es un cambio grande que afecta a búsqueda, géneros y recomendaciones.
+
+**Verificado en el navegador:** el widget de Deezer carga y suena dentro de nuestro iframe (con `sandbox` y la CSP estricta), en el muro, en la página del post y al publicar. El embed de Apple Music solo está cubierto por las pruebas: la demo no tiene canciones de iTunes.

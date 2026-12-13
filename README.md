@@ -11,9 +11,9 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 | API HTTP (49 rutas en `src/app/api`) | ✅ Hecha y probada |
 | Frontend: feed (Para ti, Siguiendo, Explorar), publicar, perfiles, búsqueda, ajustes, staff, login con MFA y passkeys | ✅ Hecho y verificado en el navegador |
 | Páginas legales (`/terminos`, `/privacidad`) | ✅ Borrador: **falta revisión legal** |
-| Seguridad (OWASP Top 10), anti-DoS, inyección SQL, MFA, CSP con nonce, passkeys | ✅ 211 pruebas en verde con un usuario de BD de mínimo privilegio ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
+| Seguridad (OWASP Top 10), anti-DoS, inyección SQL, MFA, CSP con nonce, passkeys | ✅ 228 pruebas en verde con un usuario de BD de mínimo privilegio ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
 | CI (GitHub Actions), imagen Docker, copias de seguridad, nginx probado | ✅ Listos ([deploy/](deploy/)) |
-| Proveedores de música | ⚠️ El uso actual **choca con sus términos**: ver [docs/PROVEEDORES.md](docs/PROVEEDORES.md) |
+| Proveedores de música | ⚠️ El uso actual **choca con sus términos**: ver [docs/PROVEEDORES.md](docs/PROVEEDORES.md). Plan B listo: reproductores oficiales con `PLAYER_MODE=embed` |
 | Configuración que te toca a ti (Google, Resend, dominio, alojamiento) | ⏳ Guía paso a paso en [docs/CONFIGURACION.md](docs/CONFIGURACION.md) |
 
 ## Documentación

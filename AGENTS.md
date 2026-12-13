@@ -70,6 +70,7 @@ Red social para descubrir música (feed tipo Pinterest con previews de canciones
 14. **CSP con nonce** (`src/server/http/csp.ts`): nada de `<script>` en línea propio sin nonce ni `'unsafe-inline'` en `script-src`. Un origen nuevo de imágenes o audio se añade ahí.
 15. **Hooks de Better Auth**: un solo `before` y un solo `after` en `auth/auth.ts`; cada medida (bloqueo por cuenta, contraseñas filtradas) es una función en su archivo que esos hooks llaman.
 16. **Atribución del proveedor**: todo lo que reproduce una preview muestra de dónde viene y enlaza a la canción completa (ver `docs/PROVEEDORES.md`).
+17. **Dos modos de reproducción** (`PLAYER_MODE`, `catalog/embed.ts`): cualquier pantalla nueva que suene debe funcionar en los dos. En `embed` ninguna URL de preview sale del servidor y las URLs de iframe solo se construyen con `embedUrl()`.
 
 ## Mapa de módulos (`src/server/modules/`)
 
