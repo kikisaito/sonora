@@ -15,7 +15,8 @@ function transport(): Transporter {
       host: e.SMTP_HOST,
       port: e.SMTP_PORT,
       secure: e.SMTP_PORT === 465,
-      auth: e.SMTP_USER ? { user: e.SMTP_USER, pass: e.SMTP_PASSWORD } : undefined,
+      // Sin contraseña no se intenta autenticar (Mailpit no la necesita; nodemailer fallaría)
+      auth: e.SMTP_USER && e.SMTP_PASSWORD ? { user: e.SMTP_USER, pass: e.SMTP_PASSWORD } : undefined,
     });
   }
   return transporter;

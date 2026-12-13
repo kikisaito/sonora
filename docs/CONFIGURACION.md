@@ -20,6 +20,14 @@
    ```
 5. Reinicia `npm run dev:api`. El botón "Continuar con Google" empezará a funcionar.
 
+**En el entorno desplegado** (la web reenvía `/api/*` a la API, así que Google vuelve al dominio de la web):
+- Origen autorizado: `https://sonora-musica-amber.vercel.app`.
+- URI de redirección: `https://sonora-musica-amber.vercel.app/api/auth/callback/google`.
+- Dominio autorizado en Branding: `vercel.app` no se puede verificar; mientras la app esté en **modo de prueba** basta con añadir cada Gmail que vaya a probar en **Usuarios de prueba**.
+- En Railway → proyecto → **Shared Variables**, añade `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, y en los servicios `sonora-api` y `sonora-worker` las referencias `${{shared.GOOGLE_CLIENT_ID}}` y `${{shared.GOOGLE_CLIENT_SECRET}}`.
+
+Los botones de Google solo aparecen cuando la API tiene las dos variables (`/api/config` devuelve `googleSignIn: true`).
+
 ## 2. Secretos
 
 - **Local:** `BETTER_AUTH_SECRET` ya está generado en tu `.env` (no se sube a GitHub).
@@ -72,7 +80,11 @@ Mientras no haya respuesta, puedes lanzar con los **reproductores oficiales**: p
 | Correo de pruebas (Mailpit) | https://sonora-mail-production.up.railway.app — usuario y contraseña en la variable `MP_UI_AUTH` del servicio `sonora-mail` |
 | Contraseña de las 10 cuentas demo (`<usuario-con-guiones>@demo.sonora.test`) | Variable `DEMO_PASSWORD` del servicio `sonora-worker` |
 
-Para que deje de sembrar datos demo, borra `SEED_ALLOW_REMOTE` del worker. El repositorio es **público** (Railway no tenía acceso al privado).
+**Sin datos demo:** el worker tiene `SEED_ALLOW_REMOTE=no` y `PURGE_DEMO=si`, así que en cada despliegue borra las cuentas `@demo.sonora.test` y todo lo suyo (`scripts/purge-demo.mts`). Las canciones y artistas del catálogo se quedan: son datos reales del proveedor. La búsqueda muestra también el catálogo de Deezer, así que encuentra canciones aunque nadie las haya publicado.
+
+**Correo:** hoy va a Mailpit. Para Gmail: crea una contraseña de aplicación en tu cuenta de Google, guárdala en Shared Variables como `SMTP_PASSWORD` y cambia `SMTP_HOST=smtp.gmail.com` y `SMTP_PORT=465` (`SMTP_USER` y `MAIL_FROM` ya apuntan a tu Gmail).
+
+El repositorio es **público** (Railway no tenía acceso al privado).
 
 ## 8. Al elegir alojamiento
 

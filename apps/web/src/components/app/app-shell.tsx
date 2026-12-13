@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <AuthGate />
       </Suspense>
       <header className="glass-strong sticky top-0 z-30 rounded-none border-x-0 border-t-0">
-        <div className="mx-auto flex h-[60px] max-w-6xl items-center gap-3 px-4 sm:gap-5">
+        <div className="mx-auto flex h-[60px] max-w-6xl items-center gap-2 px-3 sm:gap-5 sm:px-4">
           <Link href="/" aria-label="Sonora, inicio" className="shrink-0">
             <span className="hidden sm:block">
               <Logo />
@@ -84,7 +84,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={l.href}
                   href={l.href}
                   aria-current={active ? "page" : undefined}
-                  className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${active ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
+                  className={`rounded-full px-2.5 py-1.5 text-sm font-semibold sm:px-3.5 transition-colors ${active ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
                 >
                   {l.label}
                 </Link>
@@ -102,7 +102,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Canciones, artistas, personas, #hashtags…" className="h-10 rounded-full border-transparent bg-white/[0.07] pl-9 placeholder:text-white/45 focus-visible:border-white/30" aria-label="Buscar" />
           </form>
-          <Button asChild className="ml-auto h-10 rounded-full px-4 font-semibold">
+          <Link href="/search" aria-label="Buscar" className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] md:hidden">
+            <SearchIcon className="size-4" />
+          </Link>
+          <Button asChild className="h-9 shrink-0 rounded-full px-3 font-semibold sm:h-10 sm:px-4 md:ml-auto">
             <Link href="/publish">
               <PlusIcon /> <span className="hidden sm:inline">Publicar</span>
             </Link>

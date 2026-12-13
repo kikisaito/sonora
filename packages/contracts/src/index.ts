@@ -269,4 +269,6 @@ export interface LogEntry {
 /** GET /api/config */
 export interface PublicConfig {
   playerMode: PlayerMode;
+  /** Hay credenciales de Google configuradas: la web muestra «Continuar con Google». */
+  googleSignIn: boolean;
 }

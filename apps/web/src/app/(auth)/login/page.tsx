@@ -6,6 +6,7 @@ import { Suspense, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, webUrl } from "@/lib/api";
 import { authClient, authErrorMessage } from "@/lib/auth-client";
+import { useGoogleSignIn } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +22,7 @@ function LoginForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [deactivated, setDeactivated] = useState(false);
+  const google = useGoogleSignIn();
 
   async function afterLogin() {
     try {
@@ -105,14 +107,16 @@ function LoginForm() {
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <Separator className="flex-1" /> o <Separator className="flex-1" />
       </div>
-      <Button
-        type="button"
-        variant="secondary"
-        className="w-full"
-        onClick={() => void authClient.signIn.social({ provider: "google", callbackURL: webUrl(next), errorCallbackURL: webUrl("/login") }).then(({ error }) => error && setError("El acceso con Google no está disponible ahora"))}
-      >
-        Continuar con Google
-      </Button>
+      {google && (
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          onClick={() => void authClient.signIn.social({ provider: "google", callbackURL: webUrl(next), newUserCallbackURL: webUrl("/onboarding"), errorCallbackURL: webUrl("/login") }).then(({ error }) => error && setError("El acceso con Google no está disponible ahora"))}
+        >
+          Continuar con Google
+        </Button>
+      )}
       <Button type="button" variant="ghost" className="w-full" onClick={() => void signInWithPasskey()}>
         Entrar con passkey
       </Button>

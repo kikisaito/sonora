@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ImageIcon, Loader2Icon, PauseIcon, PlayIcon, SearchIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -17,9 +17,18 @@ import { Textarea } from "@/components/ui/textarea";
 
 /** Publicar: buscar la canción en el proveedor, añadir foto, texto y visibilidad. */
 export default function PublishPage() {
+  return (
+    <Suspense>
+      <PublishForm />
+    </Suspense>
+  );
+}
+
+function PublishForm() {
   const router = useRouter();
   const qc = useQueryClient();
-  const [q, setQ] = useState("");
+  // Desde la búsqueda se llega con ?q=<canción artista> para elegirla directamente
+  const [q, setQ] = useState(useSearchParams().get("q") ?? "");
   const [results, setResults] = useState<TrackSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [track, setTrack] = useState<TrackSearchResult | null>(null);

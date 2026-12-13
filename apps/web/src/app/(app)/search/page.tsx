@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { PauseIcon, PlayIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
-import type { SearchResults } from "@/lib/types";
+import type { SearchResults, TrackSearchResult } from "@/lib/types";
 import { PostCard } from "@/components/post/post-card";
 import { UserAvatar } from "@/components/app/user-avatar";
 
@@ -19,10 +20,105 @@ function Section({ title, children, show }: { title: string; children: React.Rea
   );
 }
 
+/** Campo de búsqueda propio: en el móvil la cabecera no tiene buscador. */
+function SearchBox({ initial }: { initial: string }) {
+  const router = useRouter();
+  const [value, setValue] = useState(initial);
+  return (
+    <form
+      role="search"
+      className="relative mb-8"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value.trim().length >= 2) router.replace(`/search?q=${encodeURIComponent(value.trim())}`);
+      }}
+    >
+      <SearchIcon className="absolute left-5 top-1/2 size-5 -translate-y-1/2 text-white/55" />
+      <input
+        autoFocus={!initial}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Canciones, artistas, personas o #hashtags"
+        aria-label="Buscar"
+        className="glass h-14 w-full rounded-full pl-14 pr-5 text-lg outline-none placeholder:text-white/45 focus-visible:ring-2 focus-visible:ring-white/50"
+      />
+    </form>
+  );
+}
+
+/**
+ * Canciones del catálogo del proveedor (Deezer/iTunes): se encuentran aunque
+ * nadie las haya publicado todavía. Se pueden escuchar y compartir.
+ */
+function CatalogResults({ q }: { q: string }) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState<string | null>(null);
+  const r = useQuery({
+    queryKey: ["catalog-search", q],
+    queryFn: () => api<{ results: TrackSearchResult[] }>(`/api/catalog/search?q=${encodeURIComponent(q)}`).then((x) => x.results),
+    enabled: q.length >= 2,
+    staleTime: 5 * 60_000,
+  });
+  if (!r.data?.length) return null;
+
+  function toggle(t: TrackSearchResult) {
+    const a = audio.current;
+    if (!a || !t.previewUrl) return;
+    if (playing === t.providerTrackId) {
+      a.pause();
+      setPlaying(null);
+      return;
+    }
+    a.src = t.previewUrl;
+    void a.play();
+    setPlaying(t.providerTrackId);
+  }
+
+  return (
+    <section className="mb-8">
+      <audio ref={audio} onEnded={() => setPlaying(null)} />
+      <h2 className="mb-1 font-display text-3xl">En el catálogo</h2>
+      <p className="mb-4 text-sm text-white/55">Canciones de Deezer. Escúchalas y compártelas con un dato tuyo.</p>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {r.data.slice(0, 12).map((t) => (
+          <li key={`${t.provider}:${t.providerTrackId}`} className="flex items-center gap-3 rounded-2xl bg-white/[0.05] p-2 ring-1 ring-white/10">
+            {t.coverUrl ? <img src={t.coverUrl} alt="" className="size-14 rounded-xl object-cover" /> : <div className="aurora size-14 rounded-xl" />}
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold">{t.title}</div>
+              <div className="truncate text-sm text-white/60">{t.artistNames.join(", ")}</div>
+            </div>
+            {t.previewUrl && (
+              <button type="button" onClick={() => toggle(t)} aria-label={playing === t.providerTrackId ? "Pausar" : "Escuchar"} className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-black">
+                {playing === t.providerTrackId ? <PauseIcon className="size-4 fill-current" /> : <PlayIcon className="ml-0.5 size-4 fill-current" />}
+              </button>
+            )}
+            <Link
+              href={`/publish?q=${encodeURIComponent(`${t.title} ${t.artistNames[0] ?? ""}`.trim())}`}
+              aria-label={`Compartir ${t.title}`}
+              className="grid size-10 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/15"
+            >
+              <PlusIcon className="size-4" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Results() {
   const q = useSearchParams().get("q") ?? "";
+  return (
+    <div>
+      <SearchBox key={q} initial={q} />
+      <Found q={q} />
+    </div>
+  );
+}
+
+function Found({ q }: { q: string }) {
   const r = useQuery({ queryKey: ["search", q], queryFn: () => api<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`), enabled: q.length >= 2 });
-  if (q.length < 2) return <p className="text-muted-foreground">Escribe al menos 2 caracteres.</p>;
+  if (q.length < 2) return <p className="text-muted-foreground">Escribe al menos 2 caracteres para buscar.</p>;
   if (r.isPending) return <p className="text-muted-foreground">Buscando…</p>;
   if (r.isError) return <p className="text-muted-foreground">{errorMessage(r.error)}</p>;
   const d = r.data;
@@ -31,7 +127,7 @@ function Results() {
   return (
     <div>
       <h1 className="mb-8 font-display text-5xl tracking-tight">Resultados para “{q}”</h1>
-      {nothing && <p className="text-muted-foreground">No encontramos nada. Prueba con otras palabras.</p>}
+      {nothing && <p className="mb-8 text-muted-foreground">Nadie en Sonora ha compartido algo así todavía. Mira el catálogo y sé quien lo publique.</p>}
       <Section title="Personas" show={d.users.length > 0}>
         <div className="flex flex-wrap gap-3">
           {d.users.map((u) => (
@@ -79,6 +175,7 @@ function Results() {
           ))}
         </div>
       </Section>
+      <CatalogResults q={q} />
       <Section title="Publicaciones" show={d.posts.length > 0}>
         <div className="columns-[240px] gap-4">
           {d.posts.map((p) => (

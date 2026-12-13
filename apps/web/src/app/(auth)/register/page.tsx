@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient, authErrorMessage } from "@/lib/auth-client";
+import { useGoogleSignIn } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,7 @@ export default function RegisterPage() {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const google = useGoogleSignIn();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -53,6 +55,16 @@ export default function RegisterPage() {
       <Button type="submit" className="w-full" disabled={busy}>
         {busy ? "Creando…" : "Crear cuenta"}
       </Button>
+      {google && (
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          onClick={() => void authClient.signIn.social({ provider: "google", callbackURL: webUrl("/"), newUserCallbackURL: webUrl("/onboarding"), errorCallbackURL: webUrl("/register") }).then(({ error }) => error && setError("El registro con Google no está disponible ahora"))}
+        >
+          Registrarme con Google
+        </Button>
+      )}
       <p className="text-center text-xs text-muted-foreground">
         Al registrarte aceptas los <Link href="/terminos" className="underline">Términos de uso</Link> y la <Link href="/privacidad" className="underline">Política de privacidad</Link>.
       </p>
