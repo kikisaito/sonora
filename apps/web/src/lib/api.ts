@@ -18,7 +18,12 @@ interface Options {
   signal?: AbortSignal;
 }
 
-/** Dirección de la API (otro origen: CORS con credenciales). Se fija al compilar la web. */
+/**
+ * Dirección de la API. Se fija al compilar la web.
+ * - Absoluta (p. ej. https://api.musica.kikisait0.me): otro origen, CORS con credenciales.
+ * - Vacía: mismo origen; la web reenvía /api/* a la API (API_PROXY_URL en next.config).
+ *   Es el modo para dominios sin sitio común, como *.vercel.app + *.up.railway.app.
+ */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 
 /** Dirección absoluta de una pantalla de la web, para los retornos de la API (correos, Google). */

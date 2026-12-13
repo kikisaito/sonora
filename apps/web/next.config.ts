@@ -21,6 +21,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  /**
+   * Modo mismo origen (docs/ARQUITECTURA.md §4): con API_PROXY_URL, /api/* se
+   * reenvía a la API. El navegador solo ve la web: la cookie de sesión es de
+   * primera parte. Sin la variable, la web llama a la API directamente (CORS).
+   */
+  async rewrites() {
+    const target = process.env.API_PROXY_URL?.replace(/\/$/, "");
+    return target ? [{ source: "/api/:path*", destination: `${target}/api/:path*` }] : [];
+  },
   turbopack: {
     rules: {
       "*.css": {

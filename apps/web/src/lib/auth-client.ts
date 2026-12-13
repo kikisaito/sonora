@@ -7,8 +7,9 @@ import { API_URL } from "./api";
 
 /** Cliente de Better Auth (login, registro, MFA, contraseña). */
 export const authClient = createAuthClient({
-  // Better Auth vive en la API (otro origen): la cookie viaja con credentials
-  baseURL: `${API_URL}/api/auth`,
+  // Better Auth vive en la API. Con API_URL absoluta (otro origen) la cookie
+  // viaja con credentials; vacía = mismo origen (la web reenvía /api a la API)
+  ...(API_URL ? { baseURL: `${API_URL}/api/auth` } : {}),
   fetchOptions: { credentials: "include" },
   plugins: [
     // Con MFA activo, la contraseña sola no da sesión: la página de login

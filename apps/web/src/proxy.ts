@@ -19,5 +19,6 @@ export function proxy(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|icon.svg).*)"],
+  // /api/* no es de la web: en modo mismo origen se reenvía a la API
+  matcher: ["/((?!api/|_next/static|_next/image|icon.svg).*)"],
 };

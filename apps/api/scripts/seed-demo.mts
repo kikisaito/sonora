@@ -18,7 +18,9 @@ import { completeOnboarding, updateProfile } from "../src/server/modules/users/i
 import type { Viewer } from "../src/server/core/viewer.ts";
 
 const url = process.env.DATABASE_URL ?? "";
-if (process.env.NODE_ENV === "production" || !/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
+// Fuera de local solo con permiso explícito (entornos de PRUEBA, nunca producción real)
+const remoteOk = process.env.SEED_ALLOW_REMOTE === "si";
+if (process.env.NODE_ENV === "production" || (!remoteOk && !/@(localhost|127\.0\.0\.1)[:/]/.test(url))) {
   console.error("seed:demo solo se ejecuta contra una base de datos local.");
   process.exit(1);
 }

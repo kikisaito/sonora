@@ -1,0 +1,18 @@
+# Worker de Sonora (tareas programadas con pg-boss). Desde la RAÍZ del monorepo:
+#   docker build -f apps/api/Dockerfile.worker -t sonora-worker .
+# Mismo código que la API; otro proceso. (Equivale a --target worker de apps/api/Dockerfile,
+# para plataformas que no permiten elegir la etapa.)
+FROM node:24-alpine
+WORKDIR /repo
+COPY package.json package-lock.json ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY packages/contracts/package.json packages/contracts/
+RUN npm ci --workspace @sonora/api --include-workspace-root
+COPY packages/contracts packages/contracts
+COPY apps/api apps/api
+ENV NODE_ENV=production
+RUN addgroup -S sonora && adduser -S sonora -G sonora && chown -R sonora:sonora /repo
+USER sonora
+WORKDIR /repo/apps/api
+CMD ["npx", "tsx", "src/worker/index.ts"]
