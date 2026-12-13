@@ -12,7 +12,7 @@ import { maintainPlayPartitions } from "../server/modules/playback";
 import { purgeDeletedPosts } from "../server/modules/posts";
 import { processRecoQueue } from "../server/modules/reco";
 import { purgeDeactivatedAccounts, purgeExpiredUsernameReservations } from "../server/modules/users";
-import { purgeExpiredStatuses } from "../server/modules/space";
+import { purgeExpiredStatuses, purgeOrphanMedia } from "../server/modules/space";
 
 export interface JobDefinition {
   name: string;
@@ -50,7 +50,8 @@ export const JOBS: JobDefinition[] = [
       await purgeFeedData();
       const rateLimits = await purgeRateLimits();
       const statuses = await purgeExpiredStatuses();
-      return { accounts, posts, unverified, reservations, rateLimits, statuses };
+      const orphanMedia = await purgeOrphanMedia();
+      return { accounts, posts, unverified, reservations, rateLimits, statuses, orphanMedia };
     },
   },
   {

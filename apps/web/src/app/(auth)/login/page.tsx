@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, webUrl } from "@/lib/api";
+import { api, ApiError, safeNext, webUrl } from "@/lib/api";
 import { authClient, authErrorMessage } from "@/lib/auth-client";
 import { useGoogleSignIn } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const qc = useQueryClient();
-  const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/";
+  const next = safeNext(params.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");

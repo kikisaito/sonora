@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ImageIcon, Loader2Icon, PauseIcon, PlayIcon, SearchIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import type { PostView, TrackSearchResult } from "@/lib/types";
-import { usePlayerMode } from "@/lib/hooks";
+import type { PostStyle, PostView, TrackSearchResult } from "@/lib/types";
+import { useMe, usePlayerMode } from "@/lib/hooks";
+import { PostCard } from "@/components/post/post-card";
+import { DEFAULT_STYLE, PostStylePicker } from "@/components/post/post-style";
 import { EmbedPlayer } from "@/components/post/embed-player";
 import { audiencePayload, VisibilityPicker, type Audience } from "@/components/post/visibility-picker";
 import { Button } from "@/components/ui/button";
@@ -34,6 +36,13 @@ function PublishForm() {
   const [track, setTrack] = useState<TrackSearchResult | null>(null);
   const [description, setDescription] = useState("");
   const [image, setImage] = useState<File | null>(null);
+  const [style, setStyle] = useState<PostStyle>(DEFAULT_STYLE);
+  const me = useMe().data;
+  // Una sola URL temporal por foto, liberada al cambiarla (antes se creaba una en cada render)
+  const imageUrl = useMemo(() => (image ? URL.createObjectURL(image) : null), [image]);
+  useEffect(() => () => {
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+  }, [imageUrl]);
   const [audience, setAudience] = useState<Audience>({ visibility: "public" });
   const [busy, setBusy] = useState(false);
   const [previewing, setPreviewing] = useState<string | null>(null);
@@ -77,7 +86,7 @@ function PublishForm() {
     setBusy(true);
     try {
       const form = new FormData();
-      form.set("data", JSON.stringify({ provider: track.provider, providerTrackId: track.providerTrackId, description: description || null, ...audiencePayload(audience) }));
+      form.set("data", JSON.stringify({ provider: track.provider, providerTrackId: track.providerTrackId, description: description || null, style, ...audiencePayload(audience) }));
       if (image) form.set("image", image);
       const post = await api<PostView>("/api/posts", { method: "POST", form });
       audio.current?.pause();
@@ -91,8 +100,28 @@ function PublishForm() {
     }
   }
 
+  // Vista previa: la tarjeta tal como se verá en el muro
+  const previewPost: PostView | null = track
+    ? {
+        id: "preview",
+        author: { id: me?.id ?? "me", username: me?.username ?? "tu", displayName: me?.displayName ?? "Tú", avatarUrl: me?.avatarUrl ?? null, isPrivate: false },
+        song: { id: "preview", title: track.title, albumTitle: track.albumTitle, coverUrl: track.coverUrl, artists: track.artistNames.map((name, i) => ({ id: `a${i}`, name })), genres: [] },
+        source: null,
+        imageUrl: imageUrl ?? track.coverUrl,
+        description: description.trim() || null,
+        style,
+        mentions: [],
+        hashtags: [],
+        stats: { likes: 0, plays: 0, saves: null },
+        viewer: { liked: false, saved: false, isAuthor: false },
+        audience: null,
+        createdAt: new Date().toISOString(),
+        editedAt: null,
+      }
+    : null;
+
   return (
-    <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-2xl space-y-6">
+    <form onSubmit={(e) => void submit(e)} className={`mx-auto space-y-6 ${track ? "max-w-5xl" : "max-w-2xl"}`}>
       <audio ref={audio} onEnded={() => setPreviewing(null)} />
       <h1 className="font-display text-5xl tracking-tight">Compartir una canción</h1>
 
@@ -146,8 +175,9 @@ function PublishForm() {
         </div>
       )}
 
-      {track && (
-        <>
+      {track && previewPost && (
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="space-y-6">
           <div className="space-y-1.5">
             <Label htmlFor="description">Un dato, una historia, por qué te gusta</Label>
             <Textarea id="description" maxLength={280} rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Puedes usar #hashtags y @menciones" />
@@ -157,10 +187,15 @@ function PublishForm() {
           <div className="space-y-1.5">
             <Label>Foto (opcional)</Label>
             <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3 hover:bg-accent">
-              {image ? <img src={URL.createObjectURL(image)} alt="" className="size-16 rounded-md object-cover" /> : <ImageIcon className="size-8 text-muted-foreground" />}
-              <span className="text-sm text-muted-foreground">{image ? image.name : "Si no eliges una, se usa la portada del álbum"}</span>
+              {imageUrl ? <img src={imageUrl} alt="" className="size-16 rounded-md object-cover" /> : <ImageIcon className="size-8 text-muted-foreground" />}
+              <span className="text-sm text-muted-foreground">{image ? image.name : "Foto o GIF. Si no eliges ninguna, se usa la portada del álbum"}</span>
               <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
             </label>
+          </div>
+
+          <div className="space-y-3 rounded-[22px] bg-white/[0.03] p-4 ring-1 ring-white/10">
+            <h2 className="font-display text-2xl">Dale tu estilo</h2>
+            <PostStylePicker value={style} onChange={setStyle} />
           </div>
 
           <div className="space-y-1.5">
@@ -171,7 +206,12 @@ function PublishForm() {
           <Button type="submit" size="lg" className="w-full rounded-full" disabled={busy}>
             {busy ? "Publicando…" : "Publicar"}
           </Button>
-        </>
+        </div>
+        <aside className="order-first space-y-2 lg:sticky lg:top-24 lg:order-none" aria-label="Vista previa">
+          <p className="text-sm text-white/55">Así se verá en el muro</p>
+          <PostCard post={previewPost} preview />
+        </aside>
+        </div>
       )}
     </form>
   );

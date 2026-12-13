@@ -6,7 +6,7 @@
  * - Estilos: 'unsafe-inline' (las librerías de UI inyectan estilos en tiempo
  *   de ejecución; inyectar CSS es mucho menos grave que inyectar JS).
  * - connect-src: la propia web y la API (NEXT_PUBLIC_API_URL). Nada más.
- * - Imágenes: el almacenamiento de la API (MEDIA_ORIGIN) y los proveedores.
+ * - Imágenes y vídeos: el almacenamiento de la API (MEDIA_ORIGIN) y los proveedores.
  * - Iframes: solo los reproductores oficiales (se muestran si la API está en
  *   PLAYER_MODE=embed; permitirlos siempre no abre nada más).
  */
@@ -30,7 +30,7 @@ export function contentSecurityPolicy(nonce: string, env: Record<string, string 
     list("script-src 'self'", `'nonce-${nonce}'`, "'strict-dynamic'", isDev ? "'unsafe-eval'" : ""),
     "style-src 'self' 'unsafe-inline'",
     list("img-src 'self' data: blob:", media, "https://*.dzcdn.net https://*.mzstatic.com https://*.googleusercontent.com"),
-    "media-src 'self' https://*.dzcdn.net https://*.apple.com",
+    list("media-src 'self'", media, "https://*.dzcdn.net https://*.apple.com"),
     "font-src 'self'",
     list("connect-src 'self'", apiOrigin, isDev ? "ws:" : ""),
     "frame-ancestors 'none'",

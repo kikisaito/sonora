@@ -85,6 +85,14 @@ export async function readJson<T extends z.ZodType>(req: Request, schema: T): Pr
 }
 
 /** Lee un archivo de un formulario multipart (imágenes), con tamaño máximo. */
+/** Lee un archivo de un multipart comprobando su tamaño antes de cargarlo en memoria. */
+export async function readFile(form: FormData, field: string, maxBytes: number, tooBig: string): Promise<Buffer> {
+  const file = form.get(field);
+  if (!file || typeof file === "string" || file.size === 0) throw new AppError("VALIDATION", "Falta el archivo");
+  if (file.size > maxBytes) throw new AppError("VALIDATION", tooBig);
+  return Buffer.from(await file.arrayBuffer());
+}
+
 export async function readImage(form: FormData, field: string, required: boolean): Promise<Buffer | null> {
   const file = form.get(field);
   if (!file || typeof file === "string" || file.size === 0) {

@@ -4,11 +4,12 @@ name: sonora
 services:
   db:
     image: postgres:17
+    security_opt: ["no-new-privileges:true"]
     environment:
       POSTGRES_USER: sonora
       POSTGRES_PASSWORD: sonora
       POSTGRES_DB: sonora
-    ports: ["5442:5432"]
+    ports: ["127.0.0.1:5442:5432"]
     volumes: [db-data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U sonora"]
@@ -18,28 +19,31 @@ services:
   # Base desechable para las pruebas (sin volumen: se vacía al reiniciar)
   db-test:
     image: postgres:17
+    security_opt: ["no-new-privileges:true"]
     environment:
       POSTGRES_USER: sonora
       POSTGRES_PASSWORD: sonora
       POSTGRES_DB: sonora_test
-    ports: ["5443:5432"]
+    ports: ["127.0.0.1:5443:5432"]
     tmpfs: [/var/lib/postgresql/data]
 
   # Almacenamiento compatible con S3 (consola en http://localhost:9001).
   # RustFS sustituye a MinIO, que dejó de publicar imágenes en Docker Hub.
   storage:
     image: rustfs/rustfs:latest
+    security_opt: ["no-new-privileges:true"]
     environment:
       RUSTFS_ACCESS_KEY: sonora
       RUSTFS_SECRET_KEY: sonora-dev-secret
       RUSTFS_CONSOLE_ENABLE: "true"
-    ports: ["9000:9000", "9001:9001"]
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
     volumes: [storage-data:/data]
 
   # Bandeja de correo local (interfaz en http://localhost:8025)
   mail:
     image: axllent/mailpit:latest
-    ports: ["1025:1025", "8025:8025"]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
 volumes:
   db-data:

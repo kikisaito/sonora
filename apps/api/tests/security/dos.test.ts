@@ -128,6 +128,30 @@ describe("proxy de Next.js", () => {
     expect(res?.status).toBe(413);
   });
 
+  it("aplica el límite de cada ruta exacta (fotos 10 MB, vídeos 20 MB, el resto 1 MB) y pide longitud", async () => {
+    const { proxy } = await loadProxy();
+    const { NextRequest } = await import("next/server");
+    const MB = 1024 * 1024;
+    let ip = 10;
+    const send = async (path: string, bytes: number | null, extra: Record<string, string> = {}) => {
+      const headers: Record<string, string> = { "x-forwarded-for": `198.51.100.${ip++}`, ...extra };
+      if (bytes !== null) headers["content-length"] = String(bytes);
+      const res = await proxy!(new NextRequest(`http://localhost:3000${path}`, { method: "POST", headers }));
+      return res?.status ?? 200; // sin respuesta = sigue hacia la ruta
+    };
+    // Antes, avatar y portada caían en el límite de 1 MB por no estar en la lista
+    expect(await send("/api/me/avatar", 8 * MB)).not.toBe(413);
+    expect(await send("/api/me/banner", 8 * MB)).not.toBe(413);
+    expect(await send("/api/me/avatar", 12 * MB)).toBe(413);
+    expect(await send("/api/me/space/media", 19 * MB)).not.toBe(413);
+    expect(await send("/api/me/space/media", 22 * MB)).toBe(413);
+    // Un prefijo no hereda el límite grande
+    expect(await send("/api/posts/abc/like", 2 * MB)).toBe(413);
+    expect(await send("/api/me/space", 2 * MB)).toBe(413);
+    // Cuerpo troceado sin longitud: no se puede medir antes de leerlo
+    expect(await send("/api/posts", null, { "transfer-encoding": "chunked" })).toBe(411);
+  });
+
   it("no se ejecuta en archivos estáticos", async () => {
     const { config } = await loadProxy();
     expect(JSON.stringify(config?.matcher)).toContain("_next/static");

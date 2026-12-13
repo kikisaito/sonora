@@ -22,6 +22,13 @@ export interface PostView {
   /** Foto del post o, si no hay, la portada de la canción. */
   imageUrl: string | null;
   description: string | null;
+  style: {
+    theme: "glass" | "light" | "dark" | "color";
+    color: string | null;
+    layout: "stack" | "overlay" | "quote";
+    textStyle: "normal" | "headline" | "quiet";
+    sticker: string | null;
+  };
   /** Menciones con el @usuario ACTUAL (se enlazan por id, hallazgo 5). */
   mentions: { start: number; length: number; userId: string; username: string }[];
   hashtags: string[];
@@ -49,6 +56,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
       "p.id", "p.author_id", "p.song_id", "p.image_path", "p.description", "p.visibility", "p.audience_group_id",
       "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count",
       "so.title", "so.album_title", "so.cover_url", "pt.provider", "pt.provider_url", "pt.provider_track_id",
+      "p.card_theme", "p.card_color", "p.card_layout", "p.text_style", "p.sticker",
     ])
     .where("p.id", "in", ids)
     .execute();
@@ -115,6 +123,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
           : null,
         imageUrl: imageUrls[images.get(p.id)!] ?? p.cover_url,
         description: p.description,
+        style: { theme: p.card_theme, color: p.card_color, layout: p.card_layout, textStyle: p.text_style, sticker: p.sticker },
         mentions: mentions
           .filter((m) => m.post_id === p.id && m.username)
           .map((m) => ({ start: m.start_offset, length: m.length, userId: m.mentioned_user_id, username: m.username! })),

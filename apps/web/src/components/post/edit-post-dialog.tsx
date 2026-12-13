@@ -3,14 +3,15 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import type { PostView } from "@/lib/types";
+import type { PostStyle, PostView } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { audiencePayload, VisibilityPicker, type Audience } from "./visibility-picker";
+import { DEFAULT_STYLE, PostStylePicker } from "./post-style";
 
-/** Editar texto y visibilidad (lo único editable de una publicación). */
+/** Editar texto, estilo y visibilidad (la canción y la foto no cambian). */
 export function EditPostDialog({
   open,
   onOpenChange,
@@ -28,6 +29,7 @@ export function EditPostDialog({
     audienceGroupId: post.audience?.groupId,
     audienceMode: post.audience?.mode,
   });
+  const [style, setStyle] = useState<PostStyle>(post.style ?? DEFAULT_STYLE);
   const [saving, setSaving] = useState(false);
 
   async function save() {
@@ -36,7 +38,7 @@ export function EditPostDialog({
       const payload = audiencePayload(audience);
       // Sin tocar la lista personalizada si no se eligieron personas nuevas
       if (audience.visibility === "custom" && !audience.audienceUsers?.length) delete (payload as { audienceUserIds?: unknown }).audienceUserIds;
-      const updated = await api<PostView>(`/api/posts/${post.id}`, { method: "PATCH", body: { description, ...payload } });
+      const updated = await api<PostView>(`/api/posts/${post.id}`, { method: "PATCH", body: { description, style, ...payload } });
       onSaved(updated);
       toast.success("Publicación actualizada");
       onOpenChange(false);
@@ -59,6 +61,7 @@ export function EditPostDialog({
           <Textarea id="edit-desc" value={description} maxLength={280} onChange={(e) => setDescription(e.target.value)} />
           <div className="text-right text-xs text-muted-foreground">{description.length}/280</div>
         </div>
+        <PostStylePicker value={style} onChange={setStyle} />
         <VisibilityPicker value={audience} onChange={setAudience} />
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>

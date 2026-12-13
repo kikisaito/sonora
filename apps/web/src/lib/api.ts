@@ -57,3 +57,19 @@ export function errorMessage(e: unknown): string {
   if (e instanceof Error && e.name === "AbortError") return "";
   return "No se pudo conectar. Revisa tu conexión.";
 }
+
+/**
+ * Ruta interna a la que volver tras entrar (?next=). Solo rutas del propio
+ * sitio: "//otro.com", "/\otro.com" o "https://…" llevarían fuera (redirección
+ * abierta, OWASP A01), así que en esos casos se vuelve al inicio.
+ */
+export function safeNext(value: string | null | undefined): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/";
+  try {
+    const base = "https://sonora.invalid";
+    const u = new URL(value, base);
+    return u.origin === base ? `${u.pathname}${u.search}${u.hash}` : "/";
+  } catch {
+    return "/";
+  }
+}

@@ -1,7 +1,10 @@
 /**
- * Módulo media: imágenes de perfil y de publicaciones.
+ * Módulo media: imágenes de perfil y de publicaciones, y fotos, GIFs y
+ * vídeos del Space.
  * Valida el tipo real del archivo, redimensiona con sharp, convierte a WebP
- * (sin metadatos) y sube a un bucket S3 PRIVADO. En la BD se guarda la ruta;
+ * (sin metadatos; los GIF quedan como WebP animado) y sube a un bucket S3
+ * PRIVADO. Los vídeos no se recodifican: se valida su contenedor, peso y
+ * duración. En la BD se guarda la ruta;
  * al servirla se genera una URL firmada y temporal.
  * Procesa la cola storage_deletions (archivos huérfanos).
  */
@@ -22,16 +25,27 @@ import { env } from "../../core/env";
 import { AppError } from "../../core/errors";
 import { securityLog } from "../../core/log";
 
-export type ImageKind = "avatar" | "banner" | "post";
+export type ImageKind = "avatar" | "banner" | "post" | "space";
 
 const MAX_INPUT_BYTES = 10 * 1024 * 1024;
 /** 25 Mpx (p. ej. 5000×5000): frena las "bombas de descompresión". */
 const MAX_INPUT_PIXELS = 25_000_000;
+/** Animaciones: como mucho 300 fotogramas y 150 Mpx entre todos. */
+const MAX_FRAMES = 300;
+const MAX_ANIMATED_PIXELS = 150_000_000;
+/** Animaciones más estrechas: pesan mucho más que una foto. */
+const ANIMATED_WIDTH = 720;
+
+export const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+export const MAX_VIDEO_SECONDS = 60;
+/** Tipos que admiten animación (en avatar y banner se toma solo el primer fotograma). */
+const ANIMATABLE: ReadonlySet<ImageKind> = new Set(["post", "space"]);
 
 const SIZES: Record<ImageKind, { width: number; height?: number; fit: "cover" | "inside" }> = {
   avatar: { width: 400, height: 400, fit: "cover" },
   banner: { width: 1600, height: 600, fit: "cover" },
   post: { width: 1600, fit: "inside" },
+  space: { width: 1600, fit: "inside" },
 };
 
 /** Las URLs firmadas se agrupan por hora: misma URL durante la hora → el navegador puede cachearla. */
@@ -84,7 +98,7 @@ export function sniffImageType(buf: Buffer): "jpeg" | "png" | "webp" | "gif" | "
 }
 
 /** Valida y transforma la imagen. Lanza VALIDATION si no es una imagen aceptable. */
-export async function processImage(input: Buffer, kind: ImageKind): Promise<{ data: Buffer; width: number; height: number }> {
+export async function processImage(input: Buffer, kind: ImageKind): Promise<{ data: Buffer; width: number; height: number; animated: boolean }> {
   if (input.byteLength === 0 || input.byteLength > MAX_INPUT_BYTES) {
     throw new AppError("VALIDATION", "La imagen debe pesar menos de 10 MB");
   }
@@ -96,13 +110,27 @@ export async function processImage(input: Buffer, kind: ImageKind): Promise<{ da
     if (!meta.width || !meta.height || meta.width * meta.height > MAX_INPUT_PIXELS) {
       throw new AppError("VALIDATION", "La imagen es demasiado grande (máximo 25 megapíxeles)");
     }
+    const frames = meta.pages ?? 1;
+    const animated = frames > 1 && ANIMATABLE.has(kind);
+    if (animated) {
+      // meta.height de una animación es la de un fotograma; pageHeight si sharp la da
+      const frameHeight = meta.pageHeight ?? meta.height;
+      if (frames > MAX_FRAMES || meta.width * frameHeight * frames > MAX_ANIMATED_PIXELS) {
+        throw new AppError("VALIDATION", `La animación es demasiado larga o grande (máximo ${MAX_FRAMES} fotogramas)`);
+      }
+      const { data, info } = await sharp(input, { animated: true, limitInputPixels: MAX_ANIMATED_PIXELS, failOn: "error" })
+        .resize({ width: ANIMATED_WIDTH, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 75, effort: 4 })
+        .toBuffer({ resolveWithObject: true });
+      return { data, width: info.width, height: info.pageHeight ?? info.height, animated: true };
+    }
     const size = SIZES[kind];
     const { data, info } = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false, failOn: "error" })
       .rotate() // respeta la orientación EXIF
       .resize({ width: size.width, height: size.height, fit: size.fit, withoutEnlargement: size.fit === "inside" })
       .webp({ quality: 82 })
       .toBuffer({ resolveWithObject: true }); // sharp descarta los metadatos (ubicación, cámara)
-    return { data, width: info.width, height: info.height };
+    return { data, width: info.width, height: info.height, animated: false };
   } catch (e) {
     if (e instanceof AppError) throw e;
     throw new AppError("VALIDATION", "El archivo no es una imagen válida", undefined, { cause: e });
@@ -110,21 +138,133 @@ export async function processImage(input: Buffer, kind: ImageKind): Promise<{ da
 }
 
 /** Procesa y sube una imagen. Devuelve la ruta a guardar en la BD y sus medidas. */
-export async function uploadImage(kind: ImageKind, ownerId: string, input: Buffer): Promise<{ path: string; width: number; height: number }> {
+export async function uploadImage(kind: ImageKind, ownerId: string, input: Buffer): Promise<{ path: string; width: number; height: number; animated: boolean; bytes: number }> {
   const img = await processImage(input, kind);
+  const path = `${kind === "space" ? "space" : `${kind}s`}/${ownerId}/${randomUUID()}.webp`;
+  await putObject(path, img.data, "image/webp");
+  return { path, width: img.width, height: img.height, animated: img.animated, bytes: img.data.byteLength };
+}
+
+async function putObject(path: string, body: Buffer, contentType: string): Promise<void> {
   await ensureBucket();
-  const path = `${kind}s/${ownerId}/${randomUUID()}.webp`;
   await s3().send(
     new PutObjectCommand({
       Bucket: env().S3_BUCKET,
       Key: path,
-      Body: img.data,
-      ContentType: "image/webp",
+      Body: body,
+      ContentType: contentType,
       CacheControl: "private, max-age=3600",
       ContentDisposition: "inline",
     }),
   );
-  return { path, width: img.width, height: img.height };
+}
+
+// ───────────────────────── Vídeo ─────────────────────────
+
+export type VideoType = "mp4" | "mov" | "webm";
+const VIDEO_MIME: Record<VideoType, string> = { mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
+
+/** Contenedor de vídeo por sus primeros bytes. */
+export function sniffVideoType(buf: Buffer): VideoType | null {
+  if (buf.length < 12) return null;
+  if (buf.readUInt32BE(0) === 0x1a45dfa3) return "webm"; // EBML (WebM/Matroska)
+  if (buf.toString("ascii", 4, 8) !== "ftyp") return null;
+  const brand = buf.toString("ascii", 8, 12);
+  if (brand === "qt  ") return "mov";
+  if (/^(isom|iso[2-6]|mp41|mp42|avc1|M4V |dash|MSNV)$/.test(brand)) return "mp4";
+  return null;
+}
+
+/**
+ * Duración en segundos de un MP4/MOV leyendo la caja moov/mvhd.
+ * null si no se encuentra (archivo mal formado).
+ */
+export function mp4DurationSeconds(buf: Buffer): number | null {
+  const find = (start: number, end: number, type: string): [number, number] | null => {
+    let off = start;
+    while (off + 8 <= end) {
+      let size = buf.readUInt32BE(off);
+      let header = 8;
+      if (size === 1) {
+        if (off + 16 > end) return null;
+        size = Number(buf.readBigUInt64BE(off + 8));
+        header = 16;
+      } else if (size === 0) size = end - off;
+      if (size < header || off + size > end) return null;
+      if (buf.toString("ascii", off + 4, off + 8) === type) return [off + header, off + size];
+      off += size;
+    }
+    return null;
+  };
+  const moov = find(0, buf.length, "moov");
+  if (!moov) return null;
+  const mvhd = find(moov[0], moov[1], "mvhd");
+  if (!mvhd) return null;
+  const [p, end] = mvhd;
+  const version = buf[p];
+  if (version === 1) {
+    if (p + 32 > end) return null;
+    const timescale = buf.readUInt32BE(p + 20);
+    const duration = Number(buf.readBigUInt64BE(p + 24));
+    return timescale ? duration / timescale : null;
+  }
+  if (p + 20 > end) return null;
+  const timescale = buf.readUInt32BE(p + 12);
+  const duration = buf.readUInt32BE(p + 16);
+  return timescale ? duration / timescale : null;
+}
+
+/**
+ * Borra los metadatos de un MP4/MOV (ubicación GPS, modelo del teléfono,
+ * fecha…): las cajas udta y meta de moov y de cada pista se convierten en
+ * cajas "free" del mismo tamaño con el contenido a cero. Así no cambia
+ * ningún desplazamiento del archivo y el vídeo se sigue reproduciendo igual.
+ * Devuelve cuántas cajas limpió.
+ */
+export function scrubMp4Metadata(buf: Buffer): number {
+  let scrubbed = 0;
+  const walk = (start: number, end: number, depth: number) => {
+    let off = start;
+    while (off + 8 <= end) {
+      let size = buf.readUInt32BE(off);
+      let header = 8;
+      if (size === 1) {
+        if (off + 16 > end) return;
+        size = Number(buf.readBigUInt64BE(off + 8));
+        header = 16;
+      } else if (size === 0) size = end - off;
+      if (size < header || off + size > end) return;
+      const type = buf.toString("latin1", off + 4, off + 8);
+      if (type === "udta" || type === "meta") {
+        buf.write("free", off + 4, "latin1");
+        buf.fill(0, off + header, off + size);
+        scrubbed++;
+      } else if (depth < 3 && (type === "moov" || type === "trak")) {
+        walk(off + header, off + size, depth + 1);
+      }
+      off += size;
+    }
+  };
+  walk(0, buf.length, 0);
+  return scrubbed;
+}
+
+/** Valida un vídeo (contenedor, peso y, en MP4/MOV, duración), le quita los metadatos y lo sube. */
+export async function uploadVideo(ownerId: string, input: Buffer): Promise<{ path: string; mime: string; bytes: number }> {
+  if (input.byteLength === 0 || input.byteLength > MAX_VIDEO_BYTES) {
+    throw new AppError("VALIDATION", "El vídeo debe pesar menos de 20 MB");
+  }
+  const type = sniffVideoType(input);
+  if (!type) throw new AppError("VALIDATION", "Formato de vídeo no admitido: usa MP4, MOV o WebM");
+  if (type !== "webm") {
+    const seconds = mp4DurationSeconds(input);
+    if (seconds === null) throw new AppError("VALIDATION", "El vídeo está dañado o incompleto");
+    if (seconds > MAX_VIDEO_SECONDS) throw new AppError("VALIDATION", `El vídeo puede durar como máximo ${MAX_VIDEO_SECONDS} segundos`);
+    scrubMp4Metadata(input);
+  }
+  const path = `space/${ownerId}/${randomUUID()}.${type}`;
+  await putObject(path, input, VIDEO_MIME[type]);
+  return { path, mime: VIDEO_MIME[type], bytes: input.byteLength };
 }
 
 const SAFE_EXTERNAL = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|dzcdn\.net|mzstatic\.com)\//i;
@@ -137,7 +277,7 @@ const SAFE_EXTERNAL = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|dzcdn\.
 export async function publicUrl(path: string | null | undefined): Promise<string | null> {
   if (!path) return null;
   if (/^https?:\/\//i.test(path)) return SAFE_EXTERNAL.test(path) ? path : null;
-  if (!/^(avatars|banners|posts)\/[0-9a-f-]+\/[0-9a-f-]+\.webp$/i.test(path)) {
+  if (!/^((avatars|banners|posts)\/[0-9a-f-]+\/[0-9a-f-]+\.webp|space\/[0-9a-f-]+\/[0-9a-f-]+\.(webp|mp4|mov|webm))$/i.test(path)) {
     securityLog("warn", "unexpected_storage_path", { path });
     return null;
   }

@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
   experimental: {
     // Next guarda en memoria el cuerpo de cada petición que pasa por el proxy:
     // se acota (imágenes de 10 MB + margen). Los cuerpos lentos los corta nginx.
-    proxyClientMaxBodySize: "11mb",
+    proxyClientMaxBodySize: "21mb",
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

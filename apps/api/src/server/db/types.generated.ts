@@ -35,15 +35,21 @@ export type MusicProvider = "deezer" | "itunes";
 
 export type PgbossJobState = "active" | "cancelled" | "completed" | "created" | "failed" | "retry";
 
+export type PostCardLayout = "overlay" | "quote" | "stack";
+
+export type PostCardTheme = "color" | "dark" | "glass" | "light";
+
+export type PostTextStyle = "headline" | "normal" | "quiet";
+
 export type PostVisibility = "custom" | "followers" | "group" | "public";
 
 export type ReportReason = "impersonation" | "offensive" | "spam";
 
 export type ReportStatus = "dismissed" | "pending" | "resolved";
 
-export type SpaceTileKind = "album" | "artist" | "header" | "note" | "song";
+export type SpaceMediaKind = "animated" | "image" | "video";
 
-export type SpaceTileSize = "square" | "wide";
+export type SpaceTileKind = "album" | "artist" | "header" | "note" | "photo" | "song" | "video";
 
 export type SpaceTileTheme = "cover" | "dark" | "glass" | "light";
 
@@ -388,6 +394,9 @@ export interface Posts {
   audience_group_id: string | null;
   audience_mode: AudienceMode | null;
   author_id: string;
+  card_color: string | null;
+  card_layout: Generated<PostCardLayout>;
+  card_theme: Generated<PostCardTheme>;
   created_at: Generated<Timestamp>;
   deleted_at: Timestamp | null;
   description: string | null;
@@ -399,6 +408,8 @@ export interface Posts {
   image_path: string | null;
   is_discoverable: Generated<boolean>;
   song_id: string;
+  sticker: string | null;
+  text_style: Generated<PostTextStyle>;
   track_id: string | null;
   visibility: Generated<PostVisibility>;
 }
@@ -419,11 +430,14 @@ export interface ProfileStatus {
 
 export interface ProfileTiles {
   artist_id: string | null;
+  color: string | null;
+  cols: Generated<number>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   kind: SpaceTileKind;
+  media_id: string | null;
   position: number;
-  size: Generated<SpaceTileSize>;
+  rows: Generated<number>;
   song_id: string | null;
   text: string | null;
   theme: Generated<SpaceTileTheme>;
@@ -526,6 +540,18 @@ export interface Songs {
   public_post_count: Generated<number>;
   title: string;
   updated_at: Generated<Timestamp>;
+}
+
+export interface SpaceMedia {
+  bytes: number;
+  created_at: Generated<Timestamp>;
+  height: number | null;
+  id: Generated<string>;
+  kind: SpaceMediaKind;
+  mime: string;
+  path: string;
+  user_id: string;
+  width: number | null;
 }
 
 export interface StorageDeletions {
@@ -680,6 +706,7 @@ export interface DB {
   song_artists: SongArtists;
   song_genres: SongGenres;
   songs: Songs;
+  space_media: SpaceMedia;
   storage_deletions: StorageDeletions;
   two_factors: TwoFactors;
   user_artist_affinity: UserArtistAffinity;

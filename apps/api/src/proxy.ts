@@ -10,10 +10,15 @@ import { clientIp, ipGuard } from "./server/core/ip-guard";
  *   máximo del cuerpo antes de leerlo (413) y límite por IP y global (429/503).
  */
 
-/** Rutas que aceptan subidas de imágenes (hasta 10 MB); el resto, 1 MB. */
-const UPLOAD_PATHS = ["/api/media", "/api/posts"];
-const MAX_BODY = 1 * 1024 * 1024;
-const MAX_UPLOAD_BODY = 11 * 1024 * 1024;
+const MB = 1024 * 1024;
+/** Cuerpo máximo por ruta exacta: imágenes hasta 10 MB y vídeos del Space hasta 20 MB (+ margen del multipart). El resto, 1 MB. */
+const BODY_LIMITS: Record<string, number> = {
+  "/api/posts": 11 * MB,
+  "/api/me/avatar": 11 * MB,
+  "/api/me/banner": 11 * MB,
+  "/api/me/space/media": 21 * MB,
+};
+const MAX_BODY = 1 * MB;
 
 function webOrigin(): string | null {
   try {
@@ -36,7 +41,7 @@ function corsHeaders(origin: string): Record<string, string> {
 }
 
 function reject(status: number, message: string, cors: Record<string, string>, retryAfterSec?: number): NextResponse {
-  const error = status === 413 ? "PAYLOAD_TOO_LARGE" : status === 503 ? "UNAVAILABLE" : status === 404 ? "NOT_FOUND" : "RATE_LIMITED";
+  const error = status === 413 ? "PAYLOAD_TOO_LARGE" : status === 411 ? "LENGTH_REQUIRED" : status === 503 ? "UNAVAILABLE" : status === 404 ? "NOT_FOUND" : "RATE_LIMITED";
   return NextResponse.json(
     { error, message },
     { status, headers: { ...cors, ...(retryAfterSec ? { "retry-after": String(retryAfterSec) } : {}) } },
@@ -55,9 +60,13 @@ export function proxy(request: NextRequest): NextResponse {
   // y el navegador bloquea la petición real.
   if (request.method === "OPTIONS") return new NextResponse(null, { status: 204, headers: cors });
 
+  // Sin Content-Length (cuerpo troceado) no se puede comprobar el tamaño antes de leerlo
+  if (request.headers.has("transfer-encoding") && !request.headers.has("content-length")) {
+    return reject(411, "Falta la longitud de la petición", cors);
+  }
   const length = Number(request.headers.get("content-length") ?? 0);
-  const max = UPLOAD_PATHS.some((p) => path.startsWith(p)) ? MAX_UPLOAD_BODY : MAX_BODY;
-  if (length > max) return reject(413, "La petición es demasiado grande", cors);
+  const max = BODY_LIMITS[path.replace(/\/$/, "")] ?? MAX_BODY;
+  if (!Number.isFinite(length) || length > max) return reject(413, "La petición es demasiado grande", cors);
 
   const decision = ipGuard.check(clientIp(request.headers), path);
   if (!decision.ok) {

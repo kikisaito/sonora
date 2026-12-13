@@ -8,7 +8,18 @@ import type { Viewer } from "../../core/viewer";
 import { resolveTrack, songIdsFor } from "../catalog";
 import { discardUpload, uploadImage } from "../media";
 import { hydratePosts, type PostView } from "./hydrate";
-import { createPostSchema, editPostSchema, type CreatePostInput, type EditPostInput } from "./schemas";
+import { createPostSchema, editPostSchema, type CreatePostInput, type EditPostInput, type StyleInput } from "./schemas";
+
+/** Columnas de la tabla posts para un estilo. */
+function styleColumns(s: StyleInput) {
+  return {
+    card_theme: s.theme,
+    card_color: s.color ?? null,
+    card_layout: s.layout,
+    text_style: s.textStyle,
+    sticker: s.sticker || null,
+  };
+}
 import { extractHashtags, extractMentions } from "./text";
 
 const TRASH_DAYS = 30;
@@ -73,6 +84,7 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
           visibility: d.visibility,
           audience_group_id: d.visibility === "group" ? d.audienceGroupId : null,
           audience_mode: d.visibility === "custom" ? d.audienceMode : null,
+          ...(d.style && styleColumns(d.style)),
         })
         .returning("id")
         .executeTakeFirstOrThrow();
@@ -115,6 +127,7 @@ export async function editPost(viewer: Viewer, postId: string, input: EditPostIn
           visibility,
           audience_group_id: visibility === "group" ? (d.audienceGroupId ?? p.audience_group_id) : null,
           audience_mode: visibility === "custom" ? (d.audienceMode ?? p.audience_mode) : null,
+          ...(d.style && styleColumns(d.style)),
           edited_at: new Date(),
         })
         .where("id", "=", postId)

@@ -26,6 +26,7 @@ describe("CSP de la web", () => {
   it("imágenes del almacenamiento y de los proveedores; iframes solo de los reproductores oficiales", () => {
     const csp = contentSecurityPolicy("n", ENV);
     expect(directive(csp, "img-src")).toContain("https://media.musica.kikisait0.me");
+    expect(directive(csp, "media-src")).toContain("https://media.musica.kikisait0.me");
     expect(directive(csp, "frame-src")).toBe("frame-src https://widget.deezer.com https://embed.music.apple.com");
     for (const d of ["object-src 'none'", "frame-ancestors 'none'", "base-uri 'self'", "upgrade-insecure-requests"]) expect(csp).toContain(d);
   });

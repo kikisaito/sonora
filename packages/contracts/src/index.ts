@@ -149,6 +149,22 @@ export interface Playable {
 
 // ───────────────────────── Publicaciones ─────────────────────────
 
+export type PostCardTheme = "glass" | "light" | "dark" | "color";
+export type PostCardLayout = "stack" | "overlay" | "quote";
+export type PostTextStyle = "normal" | "headline" | "quiet";
+
+/** Cómo se ve la tarjeta de una publicación (lo elige quien publica). */
+export interface PostStyle {
+  theme: PostCardTheme;
+  /** Obligatorio con theme = "color" (#rrggbb). */
+  color: string | null;
+  /** stack: foto arriba y texto abajo; overlay: texto sobre la foto; quote: el texto manda y la portada va pequeña. */
+  layout: PostCardLayout;
+  textStyle: PostTextStyle;
+  /** Un emoji sobre la foto, o null. */
+  sticker: string | null;
+}
+
 export interface PostView {
   id: string;
   author: UserCard;
@@ -165,6 +181,7 @@ export interface PostView {
   /** Foto del post o, si no hay, la portada de la canción. */
   imageUrl: string | null;
   description: string | null;
+  style: PostStyle;
   /** Menciones con el @usuario actual. */
   mentions: { start: number; length: number; userId: string; username: string }[];
   hashtags: string[];
@@ -193,16 +210,31 @@ export interface SearchResults {
 
 // ───────────────────────── Space del perfil ─────────────────────────
 
-export type TileKind = "song" | "album" | "artist" | "header" | "note";
-export type TileSize = "square" | "wide";
+export type TileKind = "song" | "album" | "artist" | "header" | "note" | "photo" | "video";
 export type TileTheme = "cover" | "glass" | "light" | "dark";
+export type SpaceMediaKind = "image" | "animated" | "video";
+
+/** Foto, GIF (WebP animado) o vídeo subido para el Space. POST /api/me/space/media */
+export interface SpaceMedia {
+  id: string;
+  kind: SpaceMediaKind;
+  /** URL firmada y temporal. */
+  url: string | null;
+  width: number | null;
+  height: number | null;
+}
 
 /** Ficha del Space de un perfil. */
 export interface SpaceTile {
   id: string;
   kind: TileKind;
-  size: TileSize;
+  /** Ancho y alto en celdas de una rejilla de 4 columnas (1–4). */
+  cols: number;
+  rows: number;
   theme: TileTheme;
+  /** Color de fondo (#rrggbb) o null. */
+  color: string | null;
+  media: SpaceMedia | null;
   song: { id: string; title: string; albumTitle: string | null; coverUrl: string | null; artists: string[] } | null;
   artist: { id: string; name: string; imageUrl: string | null } | null;
   text: string | null;
@@ -228,10 +260,11 @@ export interface TrackRef {
 }
 
 /** Ficha que envía la web al guardar el Space (PUT /api/me/space). */
-export type SpaceTileInput = { size?: TileSize; theme?: TileTheme } & (
+export type SpaceTileInput = { cols?: number; rows?: number; theme?: TileTheme; color?: string | null } & (
   | { kind: "song" | "album"; songId?: string; track?: TrackRef }
   | { kind: "artist"; artistId?: string; track?: TrackRef }
   | { kind: "header" | "note"; text: string }
+  | { kind: "photo" | "video"; mediaId: string; text?: string | null }
 );
 
 // ───────────────────────── Moderación ─────────────────────────

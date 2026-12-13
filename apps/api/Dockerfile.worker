@@ -12,7 +12,9 @@ RUN npm ci --workspace @sonora/api --include-workspace-root
 COPY packages/contracts packages/contracts
 COPY apps/api apps/api
 ENV NODE_ENV=production
-RUN addgroup -S sonora && adduser -S sonora -G sonora && chown -R sonora:sonora /repo
+# El código es de root (solo lectura para el proceso). npm se queda: Railway lo usa
+# antes de cada despliegue (migraciones con dbmate).
+RUN apk upgrade --no-cache && addgroup -S sonora && adduser -S sonora -G sonora
 USER sonora
 WORKDIR /repo/apps/api
-CMD ["npx", "tsx", "src/worker/index.ts"]
+CMD ["/repo/node_modules/.bin/tsx", "src/worker/index.ts"]

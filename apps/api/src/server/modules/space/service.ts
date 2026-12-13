@@ -7,22 +7,38 @@ import { safeText } from "../../core/text";
 import { UUID_RE } from "../../core/pagination";
 import type { Viewer } from "../../core/viewer";
 import { resolveTrack } from "../catalog";
+import { discardUpload, publicUrls, sniffImageType, sniffVideoType, uploadImage, uploadVideo } from "../media";
 
 // ───────────────────────── Tipos ─────────────────────────
 
-export type TileKind = "song" | "album" | "artist" | "header" | "note";
-export type TileSize = "square" | "wide";
+export type TileKind = "song" | "album" | "artist" | "header" | "note" | "photo" | "video";
 export type TileTheme = "cover" | "glass" | "light" | "dark";
+export type SpaceMediaKind = "image" | "animated" | "video";
+
+export interface SpaceMedia {
+  id: string;
+  kind: SpaceMediaKind;
+  /** URL firmada y temporal. */
+  url: string | null;
+  width: number | null;
+  height: number | null;
+}
 
 export interface SpaceTile {
   id: string;
   kind: TileKind;
-  size: TileSize;
+  /** Ancho y alto en celdas de una rejilla de 4 columnas (1–4). */
+  cols: number;
+  rows: number;
   theme: TileTheme;
+  /** Color de fondo elegido (#rrggbb) o null. */
+  color: string | null;
+  /** Foto, GIF o vídeo (fichas photo y video). */
+  media: SpaceMedia | null;
   /** Canción o álbum (el álbum se muestra con su portada y título de álbum). */
   song: { id: string; title: string; albumTitle: string | null; coverUrl: string | null; artists: string[] } | null;
   artist: { id: string; name: string; imageUrl: string | null } | null;
-  /** Encabezado o nota. */
+  /** Encabezado, nota o pie de foto/vídeo. */
   text: string | null;
 }
 
@@ -38,12 +54,20 @@ export interface ProfileSpace {
 }
 
 export const MAX_TILES = 24;
+/** Archivos guardados por persona (los que no usa ninguna ficha se borran a las 24 h). */
+export const MAX_MEDIA = 48;
 const STATUS_TTL_HOURS = 24;
 
 // ───────────────────────── Validación ─────────────────────────
 
 const track = z.object({ provider: z.enum(["deezer", "itunes"]), providerTrackId: z.string().regex(/^[0-9]{1,20}$/) });
-const look = { size: z.enum(["square", "wide"]).default("square"), theme: z.enum(["cover", "glass", "light", "dark"]).default("cover") };
+const span = z.number().int().min(1).max(4).default(1);
+const look = {
+  cols: span,
+  rows: span,
+  theme: z.enum(["cover", "glass", "light", "dark"]).default("cover"),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i, "Color no válido").transform((c) => c.toLowerCase()).nullish(),
+};
 
 const tileInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.enum(["song", "album"]), songId: z.string().regex(UUID_RE).optional(), track: track.optional(), ...look })
@@ -52,6 +76,7 @@ const tileInput = z.discriminatedUnion("kind", [
     .refine((t) => Boolean(t.artistId) !== Boolean(t.track), "Elige un artista"),
   z.object({ kind: z.literal("header"), text: safeText(40, { min: 1, label: "El encabezado" }), ...look }),
   z.object({ kind: z.literal("note"), text: safeText(140, { min: 1, multiline: true, label: "La nota" }), ...look }),
+  z.object({ kind: z.enum(["photo", "video"]), mediaId: z.string().regex(UUID_RE, "Archivo no válido"), text: safeText(80, { label: "El pie" }).nullish(), ...look }),
 ]);
 
 const spaceInput = z.object({ tiles: z.array(tileInput).max(MAX_TILES, `Como máximo ${MAX_TILES} fichas`) });
@@ -87,8 +112,10 @@ export async function getSpace(viewer: Viewer, username: string): Promise<Profil
     .selectFrom("profile_tiles as t")
     .leftJoin("songs as s", "s.id", "t.song_id")
     .leftJoin("artists as a", "a.id", "t.artist_id")
+    .leftJoin("space_media as m", "m.id", "t.media_id")
     .select([
-      "t.id", "t.kind", "t.size", "t.theme", "t.text",
+      "t.id", "t.kind", "t.cols", "t.rows", "t.theme", "t.color", "t.text",
+      "m.id as media_id", "m.kind as media_kind", "m.path as media_path", "m.width as media_width", "m.height as media_height",
       "s.id as song_id", "s.title as song_title", "s.album_title", "s.cover_url",
       "a.id as artist_id", "a.name as artist_name", "a.image_url as artist_image",
     ])
@@ -105,14 +132,19 @@ export async function getSpace(viewer: Viewer, username: string): Promise<Profil
     .where("ps.set_at", ">", sql<Date>`now() - make_interval(hours => ${STATUS_TTL_HOURS})`)
     .executeTakeFirst();
   if (status?.song_id) songIds.push(status.song_id);
-  const names = await artistNames(songIds);
+  const [names, mediaUrls] = await Promise.all([artistNames(songIds), publicUrls(rows.map((r) => r.media_path))]);
 
   return {
-    tiles: rows.map((r) => ({
+    tiles: rows.map((r, i) => ({
       id: r.id,
       kind: r.kind,
-      size: r.size,
+      cols: r.cols,
+      rows: r.rows,
       theme: r.theme,
+      color: r.color,
+      media: r.media_id
+        ? { id: r.media_id, kind: r.media_kind!, url: mediaUrls[i] ?? null, width: r.media_width, height: r.media_height }
+        : null,
       song: r.song_id
         ? { id: r.song_id, title: r.song_title!, albumTitle: r.album_title, coverUrl: r.cover_url, artists: names.get(r.song_id) ?? [] }
         : null,
@@ -166,17 +198,23 @@ export async function saveSpace(viewer: Viewer, input: SpaceInput): Promise<Prof
   const { tiles } = parse(spaceInput, input);
 
   // Resolver referencias antes de abrir la transacción (pueden llamar al proveedor)
-  type Row = { kind: TileKind; size: TileSize; theme: TileTheme; song_id: string | null; artist_id: string | null; text: string | null };
+  type Row = {
+    kind: TileKind; cols: number; rows: number; theme: TileTheme; color: string | null;
+    song_id: string | null; artist_id: string | null; media_id: string | null; text: string | null;
+  };
   const resolved: Row[] = [];
   for (const t of tiles) {
+    const base = { kind: t.kind, cols: t.cols, rows: t.rows, theme: t.theme, color: t.color ?? null, song_id: null, artist_id: null, media_id: null, text: null };
     if (t.kind === "song" || t.kind === "album") {
       const songId = t.songId ?? (await resolveTrack(t.track!.provider, t.track!.providerTrackId)).songId;
-      resolved.push({ kind: t.kind, size: t.size, theme: t.theme, song_id: songId, artist_id: null, text: null });
+      resolved.push({ ...base, song_id: songId });
     } else if (t.kind === "artist") {
       const artistId = t.artistId ?? (await mainArtistOf((await resolveTrack(t.track!.provider, t.track!.providerTrackId)).songId));
-      resolved.push({ kind: t.kind, size: t.size, theme: t.theme, song_id: null, artist_id: artistId, text: null });
+      resolved.push({ ...base, artist_id: artistId });
+    } else if (t.kind === "photo" || t.kind === "video") {
+      resolved.push({ ...base, media_id: t.mediaId, text: t.text || null });
     } else {
-      resolved.push({ kind: t.kind, size: t.size, theme: t.theme, song_id: null, artist_id: null, text: "text" in t ? t.text : null });
+      resolved.push({ ...base, text: (t as { text: string }).text });
     }
   }
 
@@ -190,6 +228,22 @@ export async function saveSpace(viewer: Viewer, input: SpaceInput): Promise<Prof
   if (artistIds.length) {
     const found = await db().selectFrom("artists").select("id").where("id", "in", artistIds).execute();
     if (found.length !== new Set(artistIds).size) throw new AppError("NOT_FOUND", "Algún artista ya no existe");
+  }
+  // Los archivos tienen que ser tuyos y del tipo de la ficha (la BD lo vuelve a comprobar)
+  const media = resolved.filter((r) => r.media_id);
+  if (media.length) {
+    const found = await db()
+      .selectFrom("space_media")
+      .select(["id", "kind"])
+      .where("id", "in", media.map((r) => r.media_id!))
+      .where("user_id", "=", viewer.id)
+      .execute();
+    const kinds = new Map(found.map((m) => [m.id, m.kind]));
+    for (const r of media) {
+      const k = kinds.get(r.media_id!);
+      if (!k) throw new AppError("NOT_FOUND", "Algún archivo ya no existe; vuelve a subirlo");
+      if ((r.kind === "video") !== (k === "video")) throw new AppError("VALIDATION", "El archivo no coincide con el tipo de ficha");
+    }
   }
 
   await withTx(async (tx) => {
@@ -226,6 +280,55 @@ export async function purgeExpiredStatuses(): Promise<number> {
   const res = await db()
     .deleteFrom("profile_status")
     .where("set_at", "<", sql<Date>`now() - make_interval(hours => ${STATUS_TTL_HOURS})`)
+    .executeTakeFirst();
+  return Number(res.numDeletedRows);
+}
+
+// ───────────────────────── Archivos ─────────────────────────
+
+/**
+ * Sube una foto, GIF o vídeo para usarlo en una ficha. El tipo se decide por
+ * el contenido del archivo, no por su nombre. Hasta guardar el Space no se ve
+ * en el perfil; si ninguna ficha lo usa, se borra a las 24 h.
+ */
+export async function uploadSpaceMedia(viewer: Viewer, file: Buffer): Promise<SpaceMedia> {
+  await rateLimit("upload", viewer.id);
+  const { count } = await db()
+    .selectFrom("space_media")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("user_id", "=", viewer.id)
+    .executeTakeFirstOrThrow();
+  if (Number(count) >= MAX_MEDIA) {
+    throw new AppError("VALIDATION", `Tienes ${MAX_MEDIA} archivos subidos. Quita alguno del Space y vuelve a intentarlo mañana.`);
+  }
+
+  let row: { kind: SpaceMediaKind; path: string; mime: string; width: number | null; height: number | null; bytes: number };
+  if (sniffImageType(file)) {
+    const img = await uploadImage("space", viewer.id, file);
+    row = { kind: img.animated ? "animated" : "image", path: img.path, mime: "image/webp", width: img.width, height: img.height, bytes: img.bytes };
+  } else if (sniffVideoType(file)) {
+    const v = await uploadVideo(viewer.id, file);
+    row = { kind: "video", path: v.path, mime: v.mime, width: null, height: null, bytes: v.bytes };
+  } else {
+    throw new AppError("VALIDATION", "Formato no admitido: usa JPG, PNG, WebP, GIF, MP4, MOV o WebM");
+  }
+
+  try {
+    const saved = await db().insertInto("space_media").values({ ...row, user_id: viewer.id }).returning("id").executeTakeFirstOrThrow();
+    const [url] = await publicUrls([row.path]);
+    return { id: saved.id, kind: row.kind, url: url ?? null, width: row.width, height: row.height };
+  } catch (e) {
+    await discardUpload(row.path);
+    throw e;
+  }
+}
+
+/** Borra los archivos que ninguna ficha usa desde hace 24 h (worker, diario). */
+export async function purgeOrphanMedia(): Promise<number> {
+  const res = await db()
+    .deleteFrom("space_media as m")
+    .where("m.created_at", "<", sql<Date>`now() - interval '24 hours'`)
+    .where(({ not, exists, selectFrom }) => not(exists(selectFrom("profile_tiles as t").select("t.id").whereRef("t.media_id", "=", "m.id"))))
     .executeTakeFirst();
   return Number(res.numDeletedRows);
 }

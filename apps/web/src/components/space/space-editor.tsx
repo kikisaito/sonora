@@ -2,12 +2,16 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, ArrowRightIcon, ChevronLeftIcon, DiscIcon, Heading1Icon, Music2Icon, PaletteIcon, PlusIcon, RectangleHorizontalIcon, SlidersHorizontalIcon, SquareIcon, StickyNoteIcon, Trash2Icon, UserRoundIcon } from "lucide-react";
+import {
+  ArrowLeftIcon, ArrowRightIcon, ChevronLeftIcon, DiscIcon, FilmIcon, Heading1Icon, ImageIcon, Loader2Icon, MinusIcon,
+  Music2Icon, PlusIcon, SlidersHorizontalIcon, StickyNoteIcon, Trash2Icon, UploadIcon, UserRoundIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import type { ProfileSpace, SpaceTile, SpaceTileInput, TileKind, TileSize, TileTheme, TrackSearchResult } from "@/lib/types";
+import type { ProfileSpace, SpaceMedia, SpaceTile, SpaceTileInput, TileKind, TileTheme, TrackSearchResult } from "@/lib/types";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { SpaceTileView } from "./space-tile";
+import { ColorRow } from "@/components/post/post-style";
+import { SpaceGrid, SpaceHeader, SpaceTileView, spanClass } from "./space-tile";
 import { TrackPicker } from "./track-picker";
 
 /** Ficha en edición: lo que se ve y lo que se enviará a la API. */
@@ -16,28 +20,33 @@ interface Draft {
   view: SpaceTile;
   input: SpaceTileInput;
 }
+type Look = Pick<SpaceTile, "cols" | "rows" | "theme" | "color">;
 
 let seq = 0;
 const key = () => `n${++seq}`;
 
 /** Convierte una ficha guardada en borrador (las referencias van por id). */
 function toDraft(t: SpaceTile): Draft {
-  const look = { size: t.size, theme: t.theme };
+  const look = { cols: t.cols, rows: t.rows, theme: t.theme, color: t.color };
   const input: SpaceTileInput =
     t.kind === "artist"
       ? { kind: "artist", artistId: t.artist!.id, ...look }
       : t.kind === "song" || t.kind === "album"
         ? { kind: t.kind, songId: t.song!.id, ...look }
-        : { kind: t.kind, text: t.text ?? "", ...look };
+        : t.kind === "photo" || t.kind === "video"
+          ? { kind: t.kind, mediaId: t.media!.id, text: t.text, ...look }
+          : { kind: t.kind, text: t.text ?? "", ...look };
   return { key: t.id, view: t, input };
 }
 
-const KINDS: { kind: TileKind; label: string; hint: string; Icon: typeof Music2Icon }[] = [
-  { kind: "song", label: "Canción", hint: "Una canción que te define", Icon: Music2Icon },
-  { kind: "album", label: "Álbum", hint: "Un disco que escuchas entero", Icon: DiscIcon },
-  { kind: "artist", label: "Artista", hint: "Alguien que no puede faltar", Icon: UserRoundIcon },
-  { kind: "header", label: "Encabezado", hint: "Un título para ordenar tu Space", Icon: Heading1Icon },
-  { kind: "note", label: "Nota", hint: "Un texto corto, a tu manera", Icon: StickyNoteIcon },
+const KINDS: { kind: TileKind; label: string; title: string; hint: string; Icon: typeof Music2Icon }[] = [
+  { kind: "song", label: "Canción", title: "Agregar canción", hint: "Una canción que te define", Icon: Music2Icon },
+  { kind: "album", label: "Álbum", title: "Agregar álbum", hint: "Un disco que escuchas entero", Icon: DiscIcon },
+  { kind: "artist", label: "Artista", title: "Agregar artista", hint: "Alguien que no puede faltar", Icon: UserRoundIcon },
+  { kind: "photo", label: "Foto o GIF", title: "Agregar foto o GIF", hint: "Un concierto, tu tocadiscos, un meme", Icon: ImageIcon },
+  { kind: "video", label: "Vídeo", title: "Agregar vídeo", hint: "Hasta 60 s, en bucle y sin sonido", Icon: FilmIcon },
+  { kind: "note", label: "Nota", title: "Agregar nota", hint: "Un texto corto, a tu manera", Icon: StickyNoteIcon },
+  { kind: "header", label: "Encabezado", title: "Agregar encabezado", hint: "Un título para ordenar tu Space", Icon: Heading1Icon },
 ];
 
 const THEMES: { theme: TileTheme; label: string }[] = [
@@ -48,40 +57,140 @@ const THEMES: { theme: TileTheme; label: string }[] = [
 ];
 
 const PILL = "inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors";
+const IMAGE_MAX = 10 * 1024 * 1024;
+const VIDEO_MAX = 20 * 1024 * 1024;
+
+function themesFor(kind: TileKind) {
+  if (kind === "note") return THEMES.filter((t) => t.theme !== "cover");
+  return THEMES;
+}
+const hasTheme = (kind: TileKind) => kind !== "photo" && kind !== "video" && kind !== "header";
+
+/** Ancho, alto, tema y color de una ficha (al agregarla y al editarla). */
+function LookControls({ kind, look, onChange }: { kind: TileKind; look: Look; onChange: (l: Look) => void }) {
+  const set = (patch: Partial<Look>) => onChange({ ...look, ...patch });
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <Stepper label="Ancho" value={look.cols} onChange={(cols) => set({ cols })} />
+        <Stepper label="Alto" value={look.rows} onChange={(rows) => set({ rows })} />
+      </div>
+      {hasTheme(kind) && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Tema">
+          {themesFor(kind).map((t) => (
+            <button key={t.theme} type="button" aria-pressed={look.theme === t.theme} onClick={() => set({ theme: t.theme })} className={`${PILL} ${look.theme === t.theme ? "bg-white text-black" : "bg-white/10 hover:bg-white/15"}`}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Color</p>
+        <ColorRow value={look.color} onChange={(color) => set({ color })} allowNone />
+      </div>
+    </div>
+  );
+}
+
+function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="flex items-center justify-between rounded-2xl bg-white/[0.06] p-1.5 pl-4 ring-1 ring-white/10">
+      <span className="text-sm font-medium">
+        {label} <span className="tabular-nums text-white/60">{value}</span>
+      </span>
+      <span className="flex gap-1">
+        <button type="button" aria-label={`Menos ${label.toLowerCase()}`} disabled={value <= 1} onClick={() => onChange(value - 1)} className="grid size-9 place-items-center rounded-full bg-white/10 hover:bg-white/15 disabled:opacity-30">
+          <MinusIcon className="size-4" />
+        </button>
+        <button type="button" aria-label={`Más ${label.toLowerCase()}`} disabled={value >= 4} onClick={() => onChange(value + 1)} className="grid size-9 place-items-center rounded-full bg-white/10 hover:bg-white/15 disabled:opacity-30">
+          <PlusIcon className="size-4" />
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** Vista previa a escala: la ficha dentro de una rejilla de 4 columnas como la del perfil. */
+function Preview({ tile }: { tile: SpaceTile }) {
+  if (tile.kind === "header") return <SpaceHeader text={tile.text} />;
+  return (
+    <div className="[container-type:inline-size]">
+      <div className="grid grid-cols-4 gap-2 [grid-auto-rows:calc((100cqw-1.5rem)/4)]">
+        <div style={{ gridColumn: `span ${tile.cols}`, gridRow: `span ${tile.rows}` }}>
+          <SpaceTileView tile={tile} interactive={false} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** Panel para agregar una ficha: tipo → contenido → aspecto. */
 function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (d: Draft) => void }) {
   const [kind, setKind] = useState<TileKind | null>(null);
   const [picked, setPicked] = useState<TrackSearchResult | null>(null);
+  const [media, setMedia] = useState<SpaceMedia | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [text, setText] = useState("");
-  const [size, setSize] = useState<TileSize>("square");
-  const [theme, setTheme] = useState<TileTheme>("cover");
+  const [look, setLook] = useState<Look>({ cols: 1, rows: 1, theme: "cover", color: null });
 
   function reset() {
     setKind(null);
     setPicked(null);
+    setMedia(null);
     setText("");
-    setSize("square");
-    setTheme("cover");
+    setLook({ cols: 1, rows: 1, theme: "cover", color: null });
+  }
+  function choose(k: TileKind) {
+    setKind(k);
+    // Por defecto: fotos y vídeos en 2×2, encabezados a todo lo ancho, notas en vidrio
+    setLook({ cols: k === "photo" || k === "video" ? 2 : 1, rows: k === "photo" || k === "video" ? 2 : 1, theme: k === "note" ? "glass" : "cover", color: null });
+  }
+
+  async function upload(file: File) {
+    const max = kind === "video" ? VIDEO_MAX : IMAGE_MAX;
+    if (file.size > max) {
+      toast.error(kind === "video" ? "El vídeo debe pesar menos de 20 MB" : "La imagen debe pesar menos de 10 MB");
+      return;
+    }
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      const m = await api<SpaceMedia>("/api/me/space/media", { method: "POST", form });
+      if ((kind === "video") !== (m.kind === "video")) {
+        toast.error(kind === "video" ? "Eso es una imagen: usa «Foto o GIF»" : "Eso es un vídeo: usa «Vídeo»");
+        return;
+      }
+      setMedia(m);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setUploading(false);
+    }
   }
 
   const music = kind === "song" || kind === "album" || kind === "artist";
-  const ready = music ? !!picked : text.trim().length > 0;
+  const isMedia = kind === "photo" || kind === "video";
+  const ready = music ? !!picked : isMedia ? !!media : text.trim().length > 0;
 
   function draft(): Draft | null {
     if (!kind || !ready) return null;
-    const look = { size, theme };
     const track = picked ? { provider: picked.provider, providerTrackId: picked.providerTrackId } : undefined;
     const view: SpaceTile = {
       id: key(),
       kind,
-      size,
-      theme,
-      text: music ? null : text.trim(),
+      ...look,
+      text: music ? null : text.trim() || null,
+      media: isMedia ? media : null,
       song: picked && kind !== "artist" ? { id: "", title: picked.title, albumTitle: picked.albumTitle, coverUrl: picked.coverUrl, artists: picked.artistNames } : null,
       artist: picked && kind === "artist" ? { id: "", name: picked.artistNames[0] ?? picked.title, imageUrl: picked.coverUrl } : null,
     };
-    const input: SpaceTileInput = kind === "artist" ? { kind, track, ...look } : kind === "song" || kind === "album" ? { kind, track, ...look } : { kind, text: text.trim(), ...look };
+    const input: SpaceTileInput =
+      kind === "artist" || kind === "song" || kind === "album"
+        ? { kind, track, ...look }
+        : kind === "photo" || kind === "video"
+          ? { kind, mediaId: media!.id, text: text.trim() || null, ...look }
+          : { kind, text: text.trim(), ...look };
     return { key: view.id, view, input };
   }
   const preview = draft();
@@ -99,19 +208,19 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
       <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-lg">
         <div className="flex items-center gap-2">
           {kind && (
-            <button type="button" aria-label="Volver" onClick={() => (picked ? setPicked(null) : reset())} className="grid size-9 place-items-center rounded-full bg-white/10 hover:bg-white/15">
+            <button type="button" aria-label="Volver" onClick={() => (picked || media ? (setPicked(null), setMedia(null)) : reset())} className="grid size-9 place-items-center rounded-full bg-white/10 hover:bg-white/15">
               <ChevronLeftIcon className="size-4" />
             </button>
           )}
-          <DialogTitle className="font-display text-2xl">{kind ? `Agregar ${KINDS.find((k) => k.kind === kind)!.label.toLowerCase()}` : "Agregar a tu Space"}</DialogTitle>
+          <DialogTitle className="font-display text-2xl">{kind ? KINDS.find((k) => k.kind === kind)!.title : "Agregar a tu Space"}</DialogTitle>
         </div>
 
         {!kind && (
-          <ul className="space-y-1.5">
+          <ul className="grid gap-1.5 sm:grid-cols-2">
             {KINDS.map((k) => (
               <li key={k.kind}>
-                <button type="button" onClick={() => setKind(k.kind)} className="flex w-full items-center gap-4 rounded-2xl bg-white/[0.05] p-3 text-left hover:bg-white/[0.1]">
-                  <span className="grid size-11 place-items-center rounded-xl bg-white text-black">
+                <button type="button" onClick={() => choose(k.kind)} className="flex h-full w-full items-center gap-3 rounded-2xl bg-white/[0.05] p-3 text-left hover:bg-white/[0.1]">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-black">
                     <k.Icon className="size-5" />
                   </span>
                   <span>
@@ -126,42 +235,40 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
 
         {music && !picked && <TrackPicker onPick={setPicked} placeholder={kind === "artist" ? "Busca una canción de ese artista" : undefined} />}
 
-        {kind && !music && (
+        {isMedia && !media && (
+          <label className={`grid cursor-pointer place-items-center gap-2 rounded-[22px] border border-dashed border-white/25 px-6 py-12 text-center hover:bg-white/[0.04] ${uploading ? "pointer-events-none opacity-70" : ""}`}>
+            {uploading ? <Loader2Icon className="size-7 animate-spin" /> : <UploadIcon className="size-7" />}
+            <span className="font-semibold">{uploading ? "Subiendo…" : kind === "video" ? "Elige un vídeo" : "Elige una foto o un GIF"}</span>
+            <span className="text-sm text-white/55">{kind === "video" ? "MP4, MOV o WebM · hasta 60 s y 20 MB" : "JPG, PNG, WebP o GIF · hasta 10 MB"}</span>
+            <input
+              type="file"
+              hidden
+              accept={kind === "video" ? "video/mp4,video/quicktime,video/webm" : "image/jpeg,image/png,image/webp,image/gif,image/avif"}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void upload(f);
+              }}
+            />
+          </label>
+        )}
+
+        {kind && !music && (!isMedia || media) && (
           <textarea
-            autoFocus
+            autoFocus={!isMedia}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            maxLength={kind === "header" ? 40 : 140}
-            rows={kind === "header" ? 1 : 3}
-            placeholder={kind === "header" ? "Por ejemplo: Para correr" : "Escribe algo sobre tu música"}
+            maxLength={kind === "header" ? 40 : isMedia ? 80 : 140}
+            rows={kind === "header" || isMedia ? 1 : 3}
+            placeholder={kind === "header" ? "Por ejemplo: Para correr" : isMedia ? "Pie (opcional)" : "Escribe algo sobre tu música"}
             className="w-full resize-none rounded-2xl bg-white/[0.07] p-4 text-lg outline-none placeholder:text-white/40 focus-visible:ring-2 focus-visible:ring-white/50"
           />
         )}
 
         {preview && (
           <>
-            <div className={`grid gap-3 ${size === "wide" ? "grid-cols-2" : "grid-cols-2"}`}>
-              <SpaceTileView tile={preview.view} interactive={false} />
-            </div>
-            {kind !== "header" && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Tamaño">
-                  {(["square", "wide"] as const).map((s) => (
-                    <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)} className={`${PILL} ${size === s ? "bg-white text-black" : "bg-white/10 hover:bg-white/15"}`}>
-                      {s === "square" ? <SquareIcon className="size-4" /> : <RectangleHorizontalIcon className="size-4" />}
-                      {s === "square" ? "Cuadrada" : "Ancha"}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Tema">
-                  {THEMES.filter((t) => kind !== "note" || t.theme !== "cover").map((t) => (
-                    <button key={t.theme} type="button" aria-pressed={theme === t.theme} onClick={() => setTheme(t.theme)} className={`${PILL} ${theme === t.theme ? "bg-white text-black" : "bg-white/10 hover:bg-white/15"}`}>
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            <Preview tile={preview.view} />
+            {kind !== "header" && <LookControls kind={kind!} look={look} onChange={setLook} />}
             <button
               type="button"
               onClick={() => {
@@ -180,11 +287,31 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
   );
 }
 
-/** Space de un perfil: se ve como cuadrícula; su dueño puede agregar y editar. */
+/** Ajustar una ficha ya puesta (en modo edición). */
+function AdjustTile({ draft, onClose, onChange }: { draft: Draft | null; onClose: () => void; onChange: (d: Draft) => void }) {
+  if (!draft) return null;
+  const v = draft.view;
+  const setLook = (l: Look) => onChange({ ...draft, view: { ...v, ...l }, input: { ...draft.input, ...l } as SpaceTileInput });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-lg">
+        <DialogTitle className="font-display text-2xl">Ajustar ficha</DialogTitle>
+        <Preview tile={v} />
+        <LookControls kind={v.kind} look={{ cols: v.cols, rows: v.rows, theme: v.theme, color: v.color }} onChange={setLook} />
+        <button type="button" onClick={onClose} className="h-12 rounded-full bg-white font-semibold text-black">
+          Listo
+        </button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Space de un perfil: se ve como mosaico; su dueño puede agregar y editar. */
 export function SpaceEditor({ username, space, isMe }: { username: string; space: ProfileSpace; isMe: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [adjusting, setAdjusting] = useState<number | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [saving, setSaving] = useState(false);
   const tiles = editing ? drafts : space.tiles.map(toDraft);
@@ -207,10 +334,6 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
     setDrafts(space.tiles.map(toDraft));
     setEditing(true);
   }
-
-  function update(i: number, patch: Partial<Pick<SpaceTile, "size" | "theme">>) {
-    setDrafts((ds) => ds.map((d, j) => (j === i ? { key: d.key, view: { ...d.view, ...patch }, input: { ...d.input, ...patch } as SpaceTileInput } : d)));
-  }
   function move(i: number, dir: -1 | 1) {
     setDrafts((ds) => {
       const j = i + dir;
@@ -220,10 +343,6 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
       return copy;
     });
   }
-  const cycleTheme = (t: TileTheme, kind: TileKind): TileTheme => {
-    const order = THEMES.map((x) => x.theme).filter((x) => kind !== "note" || x !== "cover");
-    return order[(order.indexOf(t) + 1) % order.length]!;
-  };
 
   return (
     <section aria-label="Space">
@@ -248,7 +367,7 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
               <button type="button" onClick={() => setEditing(false)} className={`${PILL} bg-white/10 hover:bg-white/15`}>
                 Cancelar
               </button>
-              <span className="text-sm text-white/55">Mueve, cambia el tamaño o el tema, o quita fichas.</span>
+              <span className="text-sm text-white/55">Mueve las fichas, ajusta su tamaño y color, o quítalas.</span>
             </>
           )}
         </div>
@@ -257,18 +376,21 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
       {tiles.length === 0 ? (
         <div className="aurora grid place-items-center rounded-[26px] px-6 py-16 text-center ring-1 ring-white/10">
           <p className="max-w-sm text-white/70">
-            {isMe ? "Tu Space está vacío. Agrega canciones, discos, artistas y notas para que quien te visite sepa cómo suenas." : "Todavía no ha armado su Space."}
+            {isMe ? "Tu Space está vacío. Agrega canciones, discos, fotos, vídeos y notas para que quien te visite sepa cómo suenas." : "Todavía no ha armado su Space."}
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {tiles.map((d, i) =>
-            editing ? (
-              <div key={d.key} className={`relative ${d.view.kind === "header" ? "col-span-full" : d.view.size === "wide" ? "col-span-2" : ""}`}>
-                <div className="pointer-events-none opacity-90 [&>*]:w-full">
-                  <SpaceTileView tile={d.view} interactive={false} />
+        <SpaceGrid
+          items={tiles}
+          tileOf={(d) => d.view}
+          render={(d, i) => {
+            if (!editing) return d.view.kind === "header" ? <SpaceHeader key={d.key} text={d.view.text} /> : <div key={d.key} className={spanClass(d.view)}><SpaceTileView tile={d.view} /></div>;
+            return (
+              <div key={d.key} className={`relative ${d.view.kind === "header" ? "" : spanClass(d.view)}`}>
+                <div className="pointer-events-none h-full opacity-90">
+                  {d.view.kind === "header" ? <SpaceHeader text={d.view.text} /> : <SpaceTileView tile={d.view} interactive={false} />}
                 </div>
-                <div className="absolute right-2 top-2 flex gap-1 rounded-full p-1 glass-strong">
+                <div className="absolute right-2 top-2 flex flex-wrap justify-end gap-1 rounded-full p-1 glass-strong">
                   <button type="button" aria-label="Mover antes" onClick={() => move(i, -1)} className="grid size-8 place-items-center rounded-full hover:bg-white/15">
                     <ArrowLeftIcon className="size-4" />
                   </button>
@@ -276,28 +398,26 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
                     <ArrowRightIcon className="size-4" />
                   </button>
                   {d.view.kind !== "header" && (
-                    <>
-                      <button type="button" aria-label="Cambiar tamaño" onClick={() => update(i, { size: d.view.size === "wide" ? "square" : "wide" })} className="grid size-8 place-items-center rounded-full hover:bg-white/15">
-                        {d.view.size === "wide" ? <SquareIcon className="size-4" /> : <RectangleHorizontalIcon className="size-4" />}
-                      </button>
-                      <button type="button" aria-label="Cambiar tema" onClick={() => update(i, { theme: cycleTheme(d.view.theme, d.view.kind) })} className="grid size-8 place-items-center rounded-full hover:bg-white/15">
-                        <PaletteIcon className="size-4" />
-                      </button>
-                    </>
+                    <button type="button" aria-label="Ajustar tamaño y color" onClick={() => setAdjusting(i)} className="grid size-8 place-items-center rounded-full hover:bg-white/15">
+                      <SlidersHorizontalIcon className="size-4" />
+                    </button>
                   )}
                   <button type="button" aria-label="Quitar" onClick={() => setDrafts((ds) => ds.filter((_, j) => j !== i))} className="grid size-8 place-items-center rounded-full text-red-300 hover:bg-white/15">
                     <Trash2Icon className="size-4" />
                   </button>
                 </div>
               </div>
-            ) : (
-              <SpaceTileView key={d.key} tile={d.view} />
-            ),
-          )}
-        </div>
+            );
+          }}
+        />
       )}
 
       {isMe && <AddTile open={adding} onClose={() => setAdding(false)} onAdd={(d) => void save([...space.tiles.map(toDraft), d])} />}
+      <AdjustTile
+        draft={adjusting === null ? null : (drafts[adjusting] ?? null)}
+        onClose={() => setAdjusting(null)}
+        onChange={(d) => setDrafts((ds) => ds.map((x, j) => (j === adjusting ? d : x)))}
+      />
     </section>
   );
 }

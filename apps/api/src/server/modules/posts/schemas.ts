@@ -3,6 +3,25 @@ import { safeText } from "../../core/text";
 
 const description = safeText(280, { multiline: true, label: "La descripción" }).nullish();
 
+const graphemes = new Intl.Segmenter("es", { granularity: "grapheme" });
+/** Un solo emoji (con tono de piel, variantes o uniones ZWJ). */
+const sticker = z
+  .string()
+  .max(16, "Elige un solo emoji")
+  .refine((s) => [...graphemes.segment(s)].length === 1 && /^[\p{Extended_Pictographic}\p{Regional_Indicator}][\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200D\uFE0F\u20E3]*$/u.test(s), "Elige un solo emoji");
+
+/** Aspecto de la tarjeta. Todo opcional: por defecto, la tarjeta de vidrio de siempre. */
+export const styleSchema = z
+  .object({
+    theme: z.enum(["glass", "light", "dark", "color"]).default("glass"),
+    color: z.string().regex(/^#[0-9a-f]{6}$/i, "Color no válido").transform((c) => c.toLowerCase()).nullish(),
+    layout: z.enum(["stack", "overlay", "quote"]).default("stack"),
+    textStyle: z.enum(["normal", "headline", "quiet"]).default("normal"),
+    sticker: sticker.nullish(),
+  })
+  .refine((s) => s.theme !== "color" || Boolean(s.color), "Elige un color para la tarjeta");
+export type StyleInput = z.output<typeof styleSchema>;
+
 const audience = {
   visibility: z.enum(["public", "followers", "group", "custom"]).default("public"),
   /** Obligatorio con visibility = "group". */
@@ -25,14 +44,16 @@ export const createPostSchema = z
     provider: z.enum(["deezer", "itunes"]),
     providerTrackId: z.string().regex(/^[0-9]{1,20}$/, "Canción no válida"),
     description,
+    style: styleSchema.optional(),
     ...audience,
   })
   .superRefine(checkAudience);
 
-/** Al editar solo se puede cambiar el texto y la visibilidad (decisión 3). */
+/** Al editar se puede cambiar el texto, la visibilidad y el estilo; la canción y la foto no (decisión 3). */
 export const editPostSchema = z
   .object({
     description,
+    style: styleSchema.optional(),
     ...audience,
     // Sin valor por defecto: si no se envía, la visibilidad no cambia
     visibility: z.enum(["public", "followers", "group", "custom"]).optional(),

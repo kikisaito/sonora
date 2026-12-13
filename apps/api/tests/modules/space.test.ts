@@ -30,16 +30,16 @@ describe("Space del perfil", () => {
     const space = await saveSpace(ana, {
       tiles: [
         { kind: "header", text: "Lo que me define" },
-        { kind: "song", songId, size: "wide", theme: "glass" },
+        { kind: "song", songId, cols: 2, theme: "glass", color: "#FF5500" },
         { kind: "artist", artistId },
         { kind: "album", songId, theme: "light" },
         { kind: "note", text: "Para escuchar de noche." },
       ],
     });
     expect(space.tiles.map((t) => t.kind)).toEqual(["header", "song", "artist", "album", "note"]);
-    expect(space.tiles[1]).toMatchObject({ size: "wide", theme: "glass", song: { id: songId, title: "Clair de Lune", artists: ["Debussy"] } });
+    expect(space.tiles[1]).toMatchObject({ cols: 2, rows: 1, theme: "glass", color: "#ff5500", song: { id: songId, title: "Clair de Lune", artists: ["Debussy"] } });
     expect(space.tiles[2]!.artist).toMatchObject({ id: artistId, name: "Debussy" });
-    expect(space.tiles[0]).toMatchObject({ text: "Lo que me define", size: "square", theme: "cover" });
+    expect(space.tiles[0]).toMatchObject({ text: "Lo que me define", cols: 1, rows: 1, theme: "cover", color: null, media: null });
     // Otra persona lo ve igual
     const beto = await createUser();
     expect((await getSpace(beto, ana.username)).tiles).toHaveLength(5);
