@@ -32,28 +32,30 @@ describe("ids mal formados en cada función que recibe un id", () => {
     const u = await createUser({ username: "ana" });
     const admin = await createUser({ role: "admin" });
     for (const id of BAD_IDS) {
-      const calls: [string, Promise<unknown>][] = [
-        ["getPost", getPost(u, id)],
-        ["editPost", editPost(u, id, { description: "x" })],
-        ["like", like(u, id)],
-        ["save", save(u, id)],
-        ["listLikers", listLikers(u, id)],
-        ["getPlayable", getPlayable(u, id)],
-        ["recordPlay", recordPlay(u, id, 9000)],
-        ["follow", follow(u, id)],
-        ["listFollowers", listFollowers(u, id)],
-        ["listGroupMembers", listGroupMembers(u, id)],
-        ["addGroupMember", addGroupMember(u, id, id)],
-        ["getProfileById", getProfileById(u, id)],
-        ["listByAuthor", listByAuthor(u, id)],
-        ["listBySong", listBySong(u, id)],
-        ["listByArtist", listByArtist(u, id)],
-        ["report", report(u, { postId: id, reason: "spam" })],
-        ["hidePost", hidePost(admin, id)],
-        ["forYou", forYou(u, { sessionId: id })],
+      // Funciones, no promesas: cada llamada se crea al esperarla (si no, las que
+      // fallan antes de su turno salen como "rechazo no capturado")
+      const calls: [string, () => Promise<unknown>][] = [
+        ["getPost", () => getPost(u, id)],
+        ["editPost", () => editPost(u, id, { description: "x" })],
+        ["like", () => like(u, id)],
+        ["save", () => save(u, id)],
+        ["listLikers", () => listLikers(u, id)],
+        ["getPlayable", () => getPlayable(u, id)],
+        ["recordPlay", () => recordPlay(u, id, 9000)],
+        ["follow", () => follow(u, id)],
+        ["listFollowers", () => listFollowers(u, id)],
+        ["listGroupMembers", () => listGroupMembers(u, id)],
+        ["addGroupMember", () => addGroupMember(u, id, id)],
+        ["getProfileById", () => getProfileById(u, id)],
+        ["listByAuthor", () => listByAuthor(u, id)],
+        ["listBySong", () => listBySong(u, id)],
+        ["listByArtist", () => listByArtist(u, id)],
+        ["report", () => report(u, { postId: id, reason: "spam" })],
+        ["hidePost", () => hidePost(admin, id)],
+        ["forYou", () => forYou(u, { sessionId: id })],
       ];
       for (const [name, call] of calls) {
-        await expectAppError(call, ["NOT_FOUND", "VALIDATION", "FORBIDDEN"]).catch((e: Error) => {
+        await expectAppError(call(), ["NOT_FOUND", "VALIDATION", "FORBIDDEN"]).catch((e: Error) => {
           throw new Error(`${name}(${JSON.stringify(id.slice(0, 30))}): ${e.message}`);
         });
       }
