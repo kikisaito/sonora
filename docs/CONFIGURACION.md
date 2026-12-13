@@ -4,6 +4,8 @@
 
 ## 1. Login con Google
 
+> **Guía paso a paso, con capturas de qué poner en cada campo: [GUIA_GOOGLE.md](GUIA_GOOGLE.md).** Lo de abajo es el resumen.
+
 1. Entra en <https://console.cloud.google.com> y crea un proyecto llamado "Sonora".
 2. **Google Auth Platform → Branding** (antes "Pantalla de consentimiento"):
    - Nombre: Sonora. Correo de asistencia: el tuyo.

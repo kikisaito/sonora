@@ -1,5 +1,6 @@
 # Sonora — Seguridad
 
+> Versión 1.5 · 14/12/2026 · Hardening de API, web y Docker; subidas de fotos, GIFs y vídeos (§14)
 > Versión 1.4 · 13/12/2026 · Web y API separadas: CORS, CSRF por origen de la web, CSP propia de cada app (§13)
 > Versión 1.3 · 13/12/2026 · CSP con nonce, bloqueo por cuenta, contraseñas filtradas y passkeys (§11); nginx y MFA verificados en real
 > Versión 1.2 · 12/12/2026 · Anti-DoS (§7), inyección SQL en profundidad y mínimo privilegio (§8), MFA (§9)
@@ -278,11 +279,54 @@ La web y la API son aplicaciones distintas en orígenes distintos (ver [ARQUITEC
 
 **Verificado en el navegador** (web en :3000, API en :4000): sesión por cookie entre orígenes, muro, me gusta (POST con preflight 204), reproducción y registro completo (el correo lleva a la API, verifica, abre sesión y vuelve a `/onboarding` de la web). Con `curl` desde un origen ajeno: preflight sin cabeceras CORS y POST con 403. Imágenes Docker de producción de las dos apps: API 404 fuera de `/api`, CORS solo para la web, web con CSP apuntando a la API, procesos sin root.
 
+## 14. Hardening v1.5 (API, web y Docker)
+
+Revisión de todos los módulos al añadir fotos, GIFs y vídeos al Space y estilos a las publicaciones.
+
+### Fallos encontrados y corregidos
+
+| # | Dónde | Problema | Corrección | Prueba |
+|---|-------|----------|------------|--------|
+| 1 | Web: `login` y `mfa` | **Redirección abierta** (OWASP A01): `?next=//otro.com` pasaba la comprobación «empieza por /» y llevaba a otro dominio tras entrar | `safeNext()` solo acepta rutas del propio sitio | `apps/web/tests/safe-next.test.ts` |
+| 2 | API: proxy | Las fotos de perfil y portada (`/api/me/avatar`, `/api/me/banner`) tenían el límite de 1 MB en vez de 10 MB: la lista de rutas de subida no las incluía | Límite por **ruta exacta**; un prefijo ya no hereda el límite grande | `dos.test.ts` |
+| 3 | API: proxy | Un cuerpo troceado sin `Content-Length` esquivaba el límite (se leía sin medir) | 411 si llega `Transfer-Encoding` sin longitud | `dos.test.ts` |
+| 4 | API: vídeos | Los vídeos de iPhone llevan la **ubicación GPS** y el modelo del teléfono; al no recodificarlos se publicarían | `scrubMp4Metadata`: vacía las cajas `udta`/`meta` sin mover bytes | `space-media.test.ts` |
+| 5 | Web: publicar | Cada render creaba una URL temporal nueva para la foto y nunca se liberaba | Una por foto, liberada al cambiarla | (revisión) |
+| 6 | Docker local | Postgres, almacenamiento y correo escuchaban en **todas** las interfaces: cualquiera en tu red podía conectarse a la BD con la contraseña de desarrollo | Puertos solo en `127.0.0.1` y `no-new-privileges` | `docker compose ps` |
+| 7 | Imágenes Docker | El worker hacía `chown` de todo el código al usuario de la app: si alguien comprometía el proceso, podía reescribirlo | El código es de root y de solo lectura para la app; solo `.next/cache` es escribible | verificado con `docker run` |
+
+### Subidas nuevas (fotos, GIFs y vídeos)
+
+- Tipo decidido **por el contenido** (primeros bytes), nunca por la extensión ni por el tipo que declara el navegador. SVG, HTML y cualquier otra cosa se rechazan.
+- GIF → WebP animado con tope de 300 fotogramas y 150 Mpx en total (contra animaciones-bomba).
+- Vídeo: MP4/MOV/WebM, 20 MB, 60 s (duración leída de `mvhd`), metadatos borrados.
+- Cuota: 48 archivos por persona y 30 subidas por hora; los que no usa ninguna ficha se borran a las 24 h.
+- La BD comprueba con un trigger que el archivo de una ficha es **de su dueño** y del tipo correcto, aunque alguien se salte la API.
+- Bucket privado y URLs firmadas de 2 h; `publicUrl` solo firma rutas con forma conocida (`space/<uuid>/<uuid>.(webp|mp4|mov|webm)`).
+- Colores y emojis: solo `#rrggbb` y un único emoji (`Intl.Segmenter`); nunca texto libre dentro de CSS.
+
+### Cabeceras y CSP
+
+- Web: `Cross-Origin-Resource-Policy: same-origin` y `X-DNS-Prefetch-Control: off`, además de HSTS, `nosniff`, `X-Frame-Options: DENY`, COOP y `Permissions-Policy`.
+- CSP de la web: `media-src` incluye el bucket (vídeos del Space) y nada más que los proveedores.
+
+### Imágenes Docker
+
+| Imagen | Usuario | Código | npm/npx | Parches |
+|--------|---------|--------|---------|---------|
+| API | `sonora` (sin root, sin home) | solo lectura | **eliminados** | `apk upgrade` |
+| Web | `sonora` | solo lectura | **eliminados** | `apk upgrade` |
+| Worker | `sonora` | solo lectura | se quedan (Railway migra con `npx dbmate` antes de cada despliegue) | `apk upgrade` |
+
+### Revisado sin cambios
+
+`npm audit`: 0 vulnerabilidades. La API ya rechazaba peticiones que cambian datos sin `Origin` de la web, respondía `Cache-Control: no-store`, ocultaba la cabecera `X-Powered-By` y limitaba cada consulta a 5 s (`statement_timeout`). Las cookies de sesión siguen siendo `HttpOnly`, `SameSite=Lax` y `Secure` en https.
+
 ## 12. Cómo repetir las pruebas
 
 ```bash
 npm run infra:up
-npm test                               # API (210, usuario de mínimo privilegio) y web (4)
+npm test                               # API (243, usuario de mínimo privilegio) y web (6)
 npm run test:stress -w @sonora/api     # concurrencia + carga (19; ~1 min)
 npm audit --omit=dev
 docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < apps/api/db/tests/rules_smoke.sql

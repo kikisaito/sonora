@@ -237,6 +237,11 @@ erDiagram
     uuid audience_group_id FK
     enum audience_mode "include | exclude"
     boolean is_discoverable
+    enum card_theme "glass | light | dark | color"
+    text card_color "#rrggbb"
+    enum card_layout "stack | overlay | quote"
+    enum text_style "normal | headline | quiet"
+    text sticker "un emoji"
     timestamptz hidden_at "moderación"
     timestamptz deleted_at "papelera 30 días"
   }
@@ -297,6 +302,8 @@ erDiagram
   users ||--o{ profile_tiles : "su Space"
   songs |o--o{ profile_tiles : "canción o álbum"
   artists |o--o{ profile_tiles : "artista"
+  users ||--o{ space_media : "sus fotos, GIFs y vídeos"
+  space_media |o--o{ profile_tiles : "foto o vídeo"
   users ||--o| profile_status : "estado 24 h"
 
   reports {
@@ -318,12 +325,24 @@ erDiagram
     uuid id PK
     uuid user_id FK
     smallint position "0..23"
-    enum kind "song | album | artist | header | note"
+    enum kind "song | album | artist | header | note | photo | video"
     uuid song_id FK
     uuid artist_id FK
-    text text
-    enum size "square | wide"
+    uuid media_id FK
+    text text "nota, encabezado o pie"
+    smallint cols "1..4"
+    smallint rows "1..4"
     enum theme "cover | glass | light | dark"
+    text color "#rrggbb"
+  }
+  space_media {
+    uuid id PK
+    uuid user_id FK
+    enum kind "image | animated | video"
+    text path "bucket privado"
+    text mime
+    integer bytes "hasta 25 MB"
+    timestamptz created_at
   }
   profile_status {
     uuid user_id PK
@@ -411,11 +430,12 @@ sequenceDiagram
 
 | Capa | Defensa |
 |------|---------|
-| Proxy | CORS solo para la web; 413 por cuerpo grande; 429/503 por IP y global (anti-DoS) |
+| Proxy | CORS solo para la web; límite de cuerpo por ruta exacta (1 MB; 10 MB imágenes; 20 MB vídeos del Space) con 413, y 411 si no hay longitud; 429/503 por IP y global (anti-DoS) |
 | `route()` | Sesión obligatoria según el acceso; CSRF por `Origin`; errores sin detalles internos |
 | Módulos | Zod en toda entrada; texto limpio de controles e invisibles; límites por acción; ids validados |
 | Base de datos | Privacidad en SQL; triggers de cuenta activa; rol de mínimo privilegio; SQL siempre parametrizado (auditado en pruebas) |
 | Auth | Email verificado; Google sin secuestro de cuentas; MFA obligatorio para staff; passkeys; bloqueo por cuenta; contraseñas filtradas (k-anonimato) |
+| Archivos | Tipo real por sus primeros bytes; imágenes recodificadas a WebP sin metadatos (GIF → WebP animado, máx. 300 fotogramas); vídeos MP4/MOV/WebM de hasta 60 s y 20 MB, con la ubicación GPS y el modelo del teléfono borrados; bucket privado y URLs firmadas |
 | Terceros | Tiempo límite, tamaño máximo y cortacircuitos (Deezer, iTunes) |
 
 Detalle completo en [SEGURIDAD.md](SEGURIDAD.md).
@@ -454,6 +474,7 @@ flowchart LR
   moderation --> posts
   moderation --> users
   space --> catalog
+  space --> media
   auth --> mail
 ```
 
@@ -463,15 +484,15 @@ flowchart LR
 | **users** | Perfil y cuenta | Onboarding (@usuario, géneros, términos), editar perfil, privacidad, foto y portada, cambiar @usuario (reserva 30 días), desactivar y recuperar la cuenta | users (perfil), user_favorite_genres, username_reservations | `/api/me`, `/api/me/*`, `/api/users/:u` |
 | **social** | Relaciones | Seguir (con solicitud si el perfil es privado), aceptar o rechazar, quitar seguidores, grupos de audiencia («Amigos cercanos») | follows, audience_groups, audience_group_members | `/api/users/:u/follow`, `/followers`, `/following`, `/api/me/groups`, `/api/me/requests` |
 | **catalog** | Música | Busca en Deezer (o iTunes si falla), resuelve una pista a una canción canónica sin duplicados, guarda artistas y géneros, renueva previews caducadas, une duplicados. Construye la URL del reproductor oficial (modo embed) | genres, artists, songs, provider_tracks, song_artists, song_genres, aliases | `/api/catalog/search`, `/api/songs/:id`, `/api/artists/:id`, `/api/genres` |
-| **media** | Imágenes | Comprueba el tipo real del archivo, recorta y comprime con sharp, sube a S3 privado y sirve con URLs firmadas de 2 h | storage_deletions | (usado por users y posts) |
-| **posts** | Publicaciones | Publicar (canción + foto + dato + visibilidad), editar, papelera de 30 días, hashtags y @menciones, `hydratePosts` (convierte ids en tarjetas con un número fijo de consultas), listados por autor, canción, artista y hashtag | posts, post_stats, post_audience, hashtags, post_hashtags, post_mentions | `/api/posts`, `/api/posts/:id`, `/api/hashtags/:tag`, `/api/me/trash` |
+| **media** | Imágenes y vídeos | Comprueba el tipo real del archivo; las imágenes se recortan y comprimen con sharp (los GIF quedan como WebP animado); los vídeos se validan (contenedor, peso, duración) y se les borran los metadatos; sube a S3 privado y sirve con URLs firmadas de 2 h | storage_deletions | (usado por users, posts y space) |
+| **posts** | Publicaciones | Publicar (canción + foto o GIF + dato + visibilidad + estilo de tarjeta: tema, color, composición, texto y emoji), editar texto, estilo y visibilidad, papelera de 30 días, hashtags y @menciones, `hydratePosts` (convierte ids en tarjetas con un número fijo de consultas), listados por autor, canción, artista y hashtag | posts, post_stats, post_audience, hashtags, post_hashtags, post_mentions | `/api/posts`, `/api/posts/:id`, `/api/hashtags/:tag`, `/api/me/trash` |
 | **interactions** | Me gusta y guardados | Alternar me gusta y guardado; listas de lo que te gustó y guardaste | likes, saves | `/api/posts/:id/like`, `/save`, `/likers`, `/api/me/likes`, `/api/me/saves` |
 | **playback** | Escuchar | Entrega la URL de la preview (renovada si caducó) y cuenta la reproducción tras 5 s, una por persona, post y día | plays | `/api/posts/:id/play` |
 | **feed** | Los muros | Explorar (todo lo descubrible, por género), Siguiendo (cronológico) y Para ti (ranking por afinidad, similitud, frescura y popularidad, con sesiones de scroll estables) | feed_sessions, feed_session_items, post_impressions | `/api/feed/explore`, `/following`, `/for-you` |
 | **reco** | Recomendaciones | Afinidad por género y artista, similitud entre personas, «Personas que quizá conozcas» (en común y gustos). Se recalcula en el worker | user_*_affinity, user_similarity, pymk_*, reco_queue | `/api/suggestions` |
 | **search** | Búsqueda global | Canciones, artistas, personas, hashtags y publicaciones (texto completo en español y trigramas) | — | `/api/search` |
 | **moderation** | Reportes y staff | Reportar posts o personas; el staff (con MFA) ocultar, borrar, suspender, reactivar, cambiar roles y unir duplicados; registro inmutable | reports, moderation_log | `/api/reports`, `/api/staff/*` |
-| **space** | Space del perfil | Fichas de canción, álbum, artista, encabezado y nota, con tamaño y tema; máximo 24; guardar reemplaza todo. Estado de 24 h con canción opcional | profile_tiles, profile_status | `/api/users/:u/space`, `/api/me/space`, `/api/me/status` |
+| **space** | Space del perfil | Mosaico de fichas (canción, álbum, artista, foto o GIF, vídeo, nota, encabezado) con ancho y alto de 1 a 4 celdas, tema y color propios; máximo 24 fichas y 48 archivos; guardar reemplaza todo; los archivos que ninguna ficha usa se borran a las 24 h. Estado de 24 h con canción opcional | profile_tiles, profile_status, space_media | `/api/users/:u/space`, `/api/me/space`, `/api/me/space/media`, `/api/me/status` |
 | **mail** | Correos | Verificación, bienvenida con términos y privacidad, recuperar contraseña. SMTP (Mailpit en local y en pruebas, Resend en producción) | — | — |
 
 Más: `core` (configuración, conexión a la BD con descarte de carga, errores, límites, logs, paginación por cursor, validación, salud), `http` (`route()` y verificación del contrato) y `worker` (sección 3.4). Detalle de cada función en [BACKEND.md](BACKEND.md).
@@ -549,8 +570,9 @@ flowchart LR
 | `PlayerBar` | Reproductor flotante: portada girando, onda de 30 s, siguiente/anterior, volumen; cuenta la reproducción |
 | `ExploreCanvas` | Lienzo infinito virtualizado: columnas de alturas distintas que se repiten sin fin, inercia, zoom, teclado, detección de la ficha central |
 | `PostSheet` | Detalle de un post en vidrio con la portada desenfocada de fondo |
-| `PostCard` / `PostFeed` | Tarjeta del muro y muro con scroll infinito |
-| `SpaceEditor` / `SpaceTileView` | Space del perfil: ver, agregar (tipo → canción → aspecto) y editar (mover, tamaño, tema, quitar) |
+| `PostCard` / `PostFeed` | Tarjeta del muro con el estilo de quien publica (foto arriba, texto encima o cita; vidrio, claro, tinta o color; emoji) y muro con scroll infinito. Con `preview` sirve de vista previa en vivo al publicar |
+| `PostStylePicker` | Selector del estilo de una publicación (al publicar y al editar) |
+| `SpaceEditor` / `SpaceTileView` / `SpaceGrid` | Space del perfil como mosaico de 4 columnas (2 en el móvil) con celdas cuadradas: ver, agregar (tipo → contenido o archivo → ancho, alto, tema y color) y editar (mover, ajustar, quitar). Los vídeos van en bucle y sin sonido, y no arrancan solos con «reducir movimiento» |
 | `StatusDialog` / `TrackPicker` | Estado de 24 h y buscador de canciones del proveedor |
 | `EmbedPlayer` | Reproductor oficial de Deezer o Apple Music (modo embed) |
 
@@ -560,7 +582,10 @@ Identidad v2 «Vidrio»: blanco y negro, superficies de vidrio (`.glass`, `.glas
 
 ### 5.6 Seguridad en el frontend
 
-- **CSP con nonce** por petición: ningún script sin nonce; `connect-src` solo la web y la API; iframes solo de los reproductores oficiales.
+- **CSP con nonce** por petición: ningún script sin nonce; `connect-src` solo la web y la API; imágenes y vídeos solo del bucket y de los proveedores; iframes solo de los reproductores oficiales.
+- **Redirecciones seguras**: `?next=` solo acepta rutas del propio sitio (`safeNext`); `//otro.com` o `https://…` vuelven al inicio.
+- **Colores de las personas** solo como `#rrggbb` validado (nunca texto libre dentro de CSS).
+- Cabeceras: HSTS, `nosniff`, `X-Frame-Options: DENY`, COOP y CORP `same-origin`, `Permissions-Policy` restrictiva.
 - Sin datos propios: todo pasa por la API, que es quien decide qué puede ver cada persona.
 
 ---

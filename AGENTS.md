@@ -99,7 +99,7 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 | `reco` | Afinidades, similitud, ranking, sugerencias | user_*_affinity, user_similarity, pymk_*, reco_queue |
 | `search` | Búsqueda global | — |
 | `moderation` | Reportes, acciones del staff, auditoría | reports, moderation_log |
-| `space` | Space del perfil (fichas de canción, álbum, artista, encabezado y nota) y estado de 24 h | profile_tiles, profile_status |
+| `space` | Space del perfil (mosaico de canciones, álbumes, artistas, fotos, GIFs, vídeos, notas y encabezados, con ancho, alto y color) y estado de 24 h | profile_tiles, profile_status, space_media |
 | `mail` | Correos por SMTP | — |
 
 El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas programadas están en `src/worker/jobs.ts`.

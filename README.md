@@ -10,9 +10,9 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 | Base de datos (14 migraciones, reglas de privacidad, triggers, rol de mínimo privilegio) | ✅ Hecha y probada |
 | Backend: 13 módulos + worker | ✅ Hecho y probado |
 | API HTTP (49 rutas en `src/app/api`) | ✅ Hecha y probada |
-| Web: inicio (Para ti, Siguiendo), **Explorar en lienzo infinito con modo sonido**, **perfil con Space editable, stickers y estado**, publicar, búsqueda, ajustes, staff, login con MFA y passkeys | ✅ Verificado en el navegador (escritorio y móvil), identidad v2 «Vidrio»: blanco y negro con vidrio ([docs/identidad](docs/identidad/)) |
+| Web: inicio (Para ti, Siguiendo), **Explorar en lienzo infinito con modo sonido**, **perfil con Space editable (fotos, GIFs y vídeos en mosaico de tamaño y color libres) y estado**, publicaciones con estilo propio, publicar, búsqueda, ajustes, staff, login con MFA y passkeys | ✅ Verificado en el navegador (escritorio y móvil), identidad v2 «Vidrio»: blanco y negro con vidrio ([docs/identidad](docs/identidad/)) |
 | Páginas legales (`/terminos`, `/privacidad`) | ✅ Borrador: **falta revisión legal** |
-| Seguridad (OWASP Top 10), anti-DoS, inyección SQL, MFA, CSP con nonce, passkeys | ✅ 248 pruebas en verde (225 de la API, 4 de la web y 19 de estrés) con un usuario de BD de mínimo privilegio ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
+| Seguridad (OWASP Top 10), anti-DoS, inyección SQL, MFA, CSP con nonce, passkeys | ✅ 268 pruebas en verde (243 de la API, 6 de la web y 19 de estrés) con un usuario de BD de mínimo privilegio ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
 | CI (GitHub Actions), imagen Docker, copias de seguridad, nginx probado | ✅ Listos ([deploy/](deploy/)) |
 | Proveedores de música | ⚠️ El uso actual **choca con sus términos**: ver [docs/PROVEEDORES.md](docs/PROVEEDORES.md). Plan B listo: reproductores oficiales con `PLAYER_MODE=embed` |
 | Configuración que te toca a ti (Google, Resend, dominio, alojamiento) | ⏳ Guía paso a paso en [docs/CONFIGURACION.md](docs/CONFIGURACION.md) |

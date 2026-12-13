@@ -122,13 +122,14 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Unir canciones o artistas duplicados (lo usa `moderation`).
 - Límite de peticiones a los proveedores (iTunes ≈ 20 por minuto) y caché de búsquedas.
 
-### 5. `media` ✅: imágenes
-**API:** `processImage`, `uploadImage`, `publicUrl`, `processStorageDeletions`, `discardUpload`.
+### 5. `media` ✅: imágenes y vídeos
+**API:** `processImage`, `uploadImage`, `uploadVideo`, `sniffImageType`, `sniffVideoType`, `mp4DurationSeconds`, `scrubMp4Metadata`, `publicUrl`, `publicUrls`, `processStorageDeletions`, `discardUpload`.
 
-**Detalles:** avatar 400×400, portada 1600×600 (recorte) y post hasta 1600 px sin agrandar; todo en WebP, sin metadatos EXIF. El bucket se crea solo y permite lectura pública: las rutas llevan un UUID imposible de adivinar, pero una imagen de un post privado es accesible para quien tenga su URL (decisión consciente para servirlas desde una CDN). `S3_PUBLIC_URL` define la base de las URLs.
+**Detalles:** avatar 400×400, portada 1600×600 (recorte), post y Space hasta 1600 px sin agrandar; todo en WebP, sin metadatos EXIF. Los GIF de posts y del Space quedan como **WebP animado** (máx. 300 fotogramas, 720 px de ancho); en avatar y portada solo el primer fotograma. El bucket es **privado**: en la BD se guarda la ruta y al servirla se firma una URL de 2 h (agrupada por hora para que el navegador la cachee).
 
-- Recibe la imagen ya comprimida en el navegador, la **valida y la redimensiona** con sharp (avatar cuadrado, portada horizontal, imagen de post), la convierte a WebP y la sube a S3.
-- Devuelve la **ruta** (no la URL) que se guarda en la BD, y genera las URLs públicas o firmadas.
+- **Imágenes:** tipo real por sus primeros bytes (SVG, HTML o PDF se rechazan antes de llegar a sharp), límite de 25 Mpx contra bombas de descompresión, recodificación a WebP.
+- **Vídeos (Space):** MP4, MOV o WebM por sus primeros bytes; hasta 20 MB; en MP4/MOV la duración se lee de la caja `mvhd` (máx. 60 s) y las cajas `udta`/`meta` (ubicación GPS, modelo del teléfono) se vacían sin mover ningún byte. No se recodifican.
+- Devuelve la **ruta** (no la URL) que se guarda en la BD. `publicUrl` solo firma rutas con la forma esperada.
 - Procesa la cola `storage_deletions` para borrar los archivos huérfanos.
 
 ### 6. `posts` ✅: publicaciones
@@ -136,9 +137,9 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 
 **Detalles:** `hydratePosts` convierte ids (ya filtrados por `can_view_post`) en `PostView` con un número fijo de consultas. Un post que no puedes ver responde **404 igual que uno que no existe**, para no revelar posts privados. El contador de guardados y la audiencia del post solo los ve el autor. Las menciones a usuarios inexistentes quedan como texto. Máximo 10 hashtags y 10 menciones por post.
 
-- **Publicar:** canción (vía `catalog`), imagen opcional (vía `media`), descripción, visibilidad, grupo o lista personalizada.
+- **Publicar:** canción (vía `catalog`), imagen o GIF opcional (vía `media`), descripción, visibilidad, grupo o lista personalizada y **estilo de la tarjeta**: tema `glass`/`light`/`dark`/`color` (con color `#rrggbb`), composición `stack`/`overlay`/`quote`, texto `normal`/`headline`/`quiet` y un emoji (se comprueba que sea uno solo con `Intl.Segmenter`).
 - Extrae **#hashtags** y **@menciones** del texto. Las menciones se guardan por ID y posición.
-- **Editar:** solo el texto y la visibilidad (la BD impide el resto).
+- **Editar:** el texto, el estilo y la visibilidad (la BD impide cambiar la canción o la foto).
 - **Borrar** (papelera de 30 días) y **restaurar**.
 - Leer un post y "hidratarlo": canción, artistas, stats, menciones con el @usuario actual y si yo le di like o lo guardé. Siempre filtrado con `can_view_post`.
 - Listados por autor (perfil) y por canción o artista.
@@ -195,13 +196,14 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Cada acción comprueba `can_moderate_user` y escribe en `moderation_log` **en la misma transacción**.
 
 ### 14. `space` ✅: Space del perfil y estado
-**Dueño de:** `profile_tiles`, `profile_status` (migración 0015).
-**API (`index.ts`):** `getSpace(viewer, username)`, `saveSpace(viewer, { tiles })`, `setStatus(viewer, { text, track? })`, `clearStatus(viewer)`, `purgeExpiredStatuses()`.
-- Fichas: `song`, `album`, `artist`, `header` (40 caracteres) y `note` (140), con tamaño `square`/`wide` y tema `cover`/`glass`/`light`/`dark`. Máximo 24, en orden.
+**Dueño de:** `profile_tiles`, `profile_status` (migración 0015), `space_media` (migración 0016).
+**API (`index.ts`):** `getSpace(viewer, username)`, `saveSpace(viewer, { tiles })`, `uploadSpaceMedia(viewer, file)`, `setStatus(viewer, { text, track? })`, `clearStatus(viewer)`, `purgeExpiredStatuses()`, `purgeOrphanMedia()`.
+- Fichas: `song`, `album`, `artist`, `header` (40 caracteres), `note` (140), `photo` (foto o GIF) y `video`, con pie opcional de 80 caracteres. Cada una con **ancho y alto de 1 a 4 celdas** (`cols`, `rows`), tema `cover`/`glass`/`light`/`dark` y **color** `#rrggbb` opcional. Máximo 24, en orden.
+- Archivos: `POST /api/me/space/media` (multipart, campo `file`). El tipo se decide por el contenido: imagen → WebP (GIF → WebP animado), vídeo MP4/MOV/WebM de hasta 60 s y 20 MB, con los metadatos borrados. Hasta 48 por persona; los que ninguna ficha usa se borran a las 24 h (worker). La BD comprueba que el archivo de una ficha es de su dueño y del tipo correcto.
 - Guardar **reemplaza** el Space entero en una transacción. Las canciones y artistas nuevos se resuelven contra el proveedor (`catalog.resolveTrack`); los ids recibidos deben existir.
 - Privacidad: mismas reglas que el perfil (`can_view_profile`); un perfil privado no enseña su Space a quien no lo sigue.
 - Estado: texto de 80 caracteres y canción opcional; caduca a las 24 h (el worker borra los viejos cada día).
-- Rutas: `GET /api/users/:username/space`, `PUT /api/me/space`, `PUT`/`DELETE /api/me/status`.
+- Rutas: `GET /api/users/:username/space`, `PUT /api/me/space`, `POST /api/me/space/media`, `PUT`/`DELETE /api/me/status`.
 
 ### 13. `mail` ✅: correos
 **API:** `sendVerificationEmail`, `sendWelcomeEmail`, `sendPasswordResetEmail`. Las plantillas son HTML simple en `templates.ts` (se descartó React Email: para 3 correos no compensaba la dependencia). Las pruebas leen la bandeja de Mailpit.
