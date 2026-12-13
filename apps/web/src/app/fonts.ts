@@ -1,34 +1,14 @@
-import localFont from "next/font/local";
+import { Bricolage_Grotesque } from "next/font/google";
 
 /**
- * Tipografías de la identidad «Surco Cartográfico» (docs/identidad).
- * Servidas desde la propia app (licencia SIL OFL 1.1, ver fonts/LICENCIAS.md):
- * sin peticiones a terceros y la CSP sigue con font-src 'self'.
+ * Una sola familia: Bricolage Grotesque, variable en peso, anchura y tamaño
+ * óptico. Compacta y pesada en títulos (.font-display), neutra en el texto.
+ * next/font la descarga AL COMPILAR y la sirve desde la propia web: el
+ * navegador nunca llama a Google y la CSP sigue con font-src 'self'.
  */
-export const serif = localFont({
-  src: [
-    { path: "./fonts/InstrumentSerif-Regular.ttf", weight: "400", style: "normal" },
-    { path: "./fonts/InstrumentSerif-Italic.ttf", weight: "400", style: "italic" },
-  ],
-  variable: "--font-serif-face",
-  display: "swap",
-});
-
-export const sans = localFont({
-  src: [
-    { path: "./fonts/InstrumentSans-Regular.ttf", weight: "400", style: "normal" },
-    { path: "./fonts/InstrumentSans-Italic.ttf", weight: "400", style: "italic" },
-    { path: "./fonts/InstrumentSans-Bold.ttf", weight: "700", style: "normal" },
-  ],
+export const sans = Bricolage_Grotesque({
+  subsets: ["latin"],
+  axes: ["opsz", "wdth"],
   variable: "--font-sans-face",
-  display: "swap",
-});
-
-export const mono = localFont({
-  src: [
-    { path: "./fonts/GeistMono-Regular.ttf", weight: "400", style: "normal" },
-    { path: "./fonts/GeistMono-Bold.ttf", weight: "700", style: "normal" },
-  ],
-  variable: "--font-mono-face",
   display: "swap",
 });

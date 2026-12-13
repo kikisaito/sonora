@@ -31,12 +31,12 @@ export function Suggestions() {
 
   return (
     <section aria-labelledby="pymk" className="mb-9">
-      <h2 id="pymk" className="mb-4 font-serif text-2xl">
+      <h2 id="pymk" className="mb-4 font-display text-2xl">
         Personas que quizá conozcas
       </h2>
       <div className="flex gap-3 overflow-x-auto pb-2 [scrollbar-width:none]">
         {q.data.map((s) => (
-          <div key={s.user.id} className="relative flex w-44 shrink-0 flex-col items-center gap-2 rounded-[22px] bg-card p-4 text-center ring-1 ring-bone/[0.06]">
+          <div key={s.user.id} className="relative flex w-44 shrink-0 flex-col items-center gap-2 rounded-[22px] p-4 text-center glass">
             <button onClick={() => void act(s, "dismiss")} className="absolute right-2 top-2 text-muted-foreground hover:text-foreground" aria-label={`Descartar a ${s.user.displayName}`}>
               <XIcon className="size-4" />
             </button>
@@ -51,7 +51,7 @@ export function Suggestions() {
                   ? `También le gusta ${s.sharedGenres.map((g) => g.name).join(", ")}`
                   : "Gustos parecidos"}
             </span>
-            <Button size="sm" variant="outline" className="mt-auto w-full rounded-full border-bone/25 bg-transparent font-bold hover:border-primary hover:bg-primary hover:text-primary-foreground" onClick={() => void act(s, "follow")}>
+            <Button size="sm" className="mt-auto w-full rounded-full font-semibold" onClick={() => void act(s, "follow")}>
               Seguir
             </Button>
           </div>

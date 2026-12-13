@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
-import { useGenres } from "@/lib/hooks";
+import { Suspense, useEffect } from "react";
 import { PostFeed } from "@/components/post/post-feed";
 import { Suggestions } from "@/components/app/suggestions";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,20 +10,20 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 const TABS = [
   { value: "for-you", label: "Para ti" },
   { value: "following", label: "Siguiendo" },
-  { value: "explore", label: "Explorar" },
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
-const CHIP = "shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const CHIP_ON = "border-primary bg-primary text-primary-foreground";
-const CHIP_OFF = "border-border text-muted-foreground hover:border-bone/30 hover:text-foreground";
 
 function Home() {
   const params = useSearchParams();
   const router = useRouter();
   const tab = (TABS.some((t) => t.value === params.get("tab")) ? params.get("tab") : "for-you") as Tab;
   const genre = params.get("genre");
-  const genres = useGenres();
+
+  // El antiguo ?tab=explore vive ahora en /explorar (lienzo infinito)
+  useEffect(() => {
+    if (params.get("tab") === "explore") router.replace(`/explorar${genre ? `?genero=${genre}` : ""}`);
+  }, [params, router, genre]);
 
   const go = (t: Tab, g?: string | null) => router.replace(`/?tab=${t}${g ? `&genre=${g}` : ""}`, { scroll: false });
 
@@ -37,7 +36,7 @@ function Home() {
               <TabsTrigger
                 key={t.value}
                 value={t.value}
-                className="relative h-auto rounded-none border-0 bg-transparent px-2 pb-2 pt-0 font-serif text-[2rem] font-normal leading-none text-muted-foreground/60 shadow-none transition hover:text-muted-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none data-[state=active]:after:absolute data-[state=active]:after:bottom-0 data-[state=active]:after:left-1/2 data-[state=active]:after:size-1.5 data-[state=active]:after:-translate-x-1/2 data-[state=active]:after:rounded-full data-[state=active]:after:bg-primary sm:text-[2.6rem] dark:data-[state=active]:bg-transparent dark:data-[state=active]:border-0"
+                className="relative h-auto rounded-none border-0 bg-transparent px-1.5 pb-1 pt-0 font-display text-[2.3rem] leading-none text-white/30 shadow-none transition-colors hover:text-white/60 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none sm:text-[3rem] dark:data-[state=active]:border-0 dark:data-[state=active]:bg-transparent"
               >
                 {t.label}
               </TabsTrigger>
@@ -46,36 +45,12 @@ function Home() {
         </Tabs>
       </div>
 
-      {tab === "explore" && (
-        <div className="mb-7 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Filtrar por género">
-          <button onClick={() => go("explore")} className={`${CHIP} ${!genre ? CHIP_ON : CHIP_OFF}`}>
-            Todos
-          </button>
-          {genres.data?.map((g) => (
-            <button
-              key={g.id}
-              onClick={() => go("explore", g.slug)}
-              className={`${CHIP} ${genre === g.slug ? CHIP_ON : CHIP_OFF}`}
-            >
-              {g.name}
-            </button>
-          ))}
-        </div>
-      )}
-
       {tab === "for-you" && <Suggestions />}
 
       {tab === "for-you" && (
         <PostFeed url="/api/feed/for-you" queryKey={["feed", "for-you"]} empty={<>Aún no hay nada por aquí. <Link href="/publish" className="text-primary underline">Comparte la primera canción</Link>.</>} />
       )}
       {tab === "following" && <PostFeed url="/api/feed/following" queryKey={["feed", "following"]} empty="Sigue a gente para ver aquí lo que comparte." />}
-      {tab === "explore" && (
-        <PostFeed
-          url={`/api/feed/explore${genre ? `?genre=${encodeURIComponent(genre)}` : ""}`}
-          queryKey={["feed", "explore", genre]}
-          empty="No hay publicaciones de este género todavía."
-        />
-      )}
     </>
   );
 }

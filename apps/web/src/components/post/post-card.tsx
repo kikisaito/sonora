@@ -61,17 +61,17 @@ export function PostCard({ post: initial, queue, embedOpenByDefault }: { post: P
   const playingHere = isCurrent && playing;
 
   return (
-    <article className="group/card mb-5 break-inside-avoid overflow-hidden rounded-[26px] bg-card ring-1 ring-bone/[0.06]">
+    <article className="group/card mb-5 break-inside-avoid overflow-hidden rounded-[26px] bg-white/[0.045] ring-1 ring-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]">
       <div className="relative">
         <Link href={`/p/${post.id}`} aria-label={`Ver ${post.song.title}`} className="block">
           {post.imageUrl ? (
             <img src={post.imageUrl} alt={`Portada de ${post.song.title}`} className="block min-h-48 w-full bg-muted object-cover" loading="lazy" />
           ) : (
-            <div className="surcos aspect-square bg-slate [--surcos-x:20%] [--surcos-y:90%]" />
+            <div className="aurora aspect-square bg-white/10" />
           )}
         </Link>
         {playingHere && (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-ink/80 px-2.5 py-1 text-xs text-bone backdrop-blur">
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white backdrop-blur">
             <span className="size-1.5 animate-pulse rounded-full bg-primary" /> Sonando
           </span>
         )}
@@ -116,7 +116,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault }: { post: P
         </div>
 
         {post.description && (
-          <div className="relative rounded-xl bg-bone/[0.04] py-2.5 pl-4 pr-3 text-[14px] leading-relaxed">
+          <div className="relative rounded-xl bg-white/[0.05] py-2.5 pl-4 pr-3 text-[14px] leading-relaxed">
             <span aria-hidden className="absolute bottom-2.5 left-0 top-2.5 w-[3px] rounded-full bg-primary" />
             <PostText post={post} />
           </div>
@@ -127,8 +127,8 @@ export function PostCard({ post: initial, queue, embedOpenByDefault }: { post: P
             {post.song.genres.slice(0, 3).map((g) => (
               <Link
                 key={g.id}
-                href={`/?tab=explore&genre=${g.slug}`}
-                className="rounded-full border border-border px-2.5 py-0.5 text-[13px] text-muted-foreground transition-colors hover:border-bone/30 hover:text-foreground"
+                href={`/explorar?genero=${g.slug}`}
+                className="rounded-full border border-border px-2.5 py-0.5 text-[13px] text-muted-foreground transition-colors hover:border-white/30 hover:text-foreground"
               >
                 {g.name}
               </Link>
@@ -144,7 +144,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault }: { post: P
                 : post.source.provider === "itunes" ? "Vista previa cortesía de iTunes" : "Vista previa de Deezer"}
             </span>
             {post.source.url && (
-              <a href={post.source.url} target="_blank" rel="noopener noreferrer" className="underline decoration-bone/30 underline-offset-2 hover:text-foreground">
+              <a href={post.source.url} target="_blank" rel="noopener noreferrer" className="underline decoration-white/30 underline-offset-2 hover:text-foreground">
                 {post.source.provider === "itunes" ? "Completa en Apple Music" : "Completa en Deezer"}
               </a>
             )}

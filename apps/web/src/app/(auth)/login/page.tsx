@@ -66,7 +66,7 @@ function LoginForm() {
   if (deactivated) {
     return (
       <div className="space-y-4 text-center">
-        <h1 className="font-serif text-4xl leading-tight">Tu cuenta está desactivada</h1>
+        <h1 className="font-display text-4xl leading-tight">Tu cuenta está desactivada</h1>
         <p className="text-sm text-muted-foreground">La borraste hace menos de 30 días. Puedes recuperarla tal como estaba.</p>
         <Button className="w-full" onClick={() => void reactivate()}>
           Recuperar mi cuenta
@@ -80,7 +80,7 @@ function LoginForm() {
 
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4">
-      <h1 className="font-serif text-4xl leading-tight">Entrar</h1>
+      <h1 className="font-display text-4xl leading-tight">Entrar</h1>
       <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
         <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />

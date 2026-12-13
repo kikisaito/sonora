@@ -57,7 +57,7 @@ export function PostFeed({ url, queryKey, empty }: { url: string; queryKey: unkn
   if (q.isError) return <p className="py-16 text-center text-muted-foreground">{errorMessage(q.error)}</p>;
   if (!posts.length)
     return (
-      <div className="surcos grid place-items-center rounded-[26px] bg-card/40 px-6 py-24 text-center text-muted-foreground ring-1 ring-bone/[0.05] [--surcos-y:50%]">
+      <div className="aurora grid place-items-center rounded-[26px] px-6 py-24 text-center text-muted-foreground ring-1 ring-white/10">
         <p className="max-w-sm rounded-xl bg-background/80 px-4 py-3 backdrop-blur">{empty}</p>
       </div>
     );

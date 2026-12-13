@@ -9,7 +9,7 @@ function TagPageContent() {
   const t = decodeURIComponent(tag);
   return (
     <div>
-      <h1 className="mb-8 font-serif text-6xl tracking-tight text-primary">#{t}</h1>
+      <h1 className="mb-8 font-display text-6xl tracking-tight text-primary">#{t}</h1>
       <PostFeed url={`/api/hashtags/${encodeURIComponent(t)}`} queryKey={["tag", t]} empty="No hay publicaciones con este hashtag." />
     </div>
   );

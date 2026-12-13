@@ -16,13 +16,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
-/** Acentos derivados de la identidad (todos se leen bien con texto tinta encima). */
-const ACCENTS = ["#ff5a36", "#d9a441", "#8fa3bc", "#e07a8f", "#9cb48a", "#b59cdb", "#6fc2b4", "#e8c9a0"];
+/** Tono del aura de tu perfil (solo en tu perfil; la app es blanco y negro). */
+const ACCENTS = ["#ffffff", "#a3a3a3", "#8fa3bc", "#b59cdb", "#e07a8f", "#ff7a59", "#d9a441", "#6fc2b4"];
 
 function Card({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 space-y-4 rounded-[26px] bg-card p-6 ring-1 ring-bone/[0.06]">
-      <h2 className="font-serif text-3xl">{title}</h2>
+    <section id={id} className="scroll-mt-24 space-y-4 rounded-[26px] p-6 glass">
+      <h2 className="font-display text-3xl">{title}</h2>
       {children}
     </section>
   );
@@ -122,7 +122,7 @@ function ProfileForm({ p }: { p: Profile }) {
         </div>
       </div>
       <div className="space-y-2">
-        <Label>Color de acento</Label>
+        <Label>Tono del aura de tu perfil</Label>
         <div className="flex items-center gap-2">
           {ACCENTS.map((c) => (
             <button key={c} type="button" aria-label={`Color ${c}`} aria-pressed={form.accentColor === c} onClick={() => setForm({ ...form, accentColor: c })} className={`size-8 rounded-full border-2 ${form.accentColor === c ? "border-white" : "border-transparent"}`} style={{ background: c }} />
@@ -476,7 +476,7 @@ export default function SettingsPage() {
   if (!me.data?.username) return null;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="font-serif text-5xl tracking-tight">Ajustes</h1>
+      <h1 className="font-display text-5xl tracking-tight">Ajustes</h1>
       <ProfileSection username={me.data.username} />
       <AccountSection />
       <RequestsSection />

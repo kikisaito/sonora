@@ -7,17 +7,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* Identidad «Surco Cartográfico» (docs/identidad/sonora-identidad.png) */
+  /* Identidad v2 «Vidrio»: blanco y negro, vidrio y degradados (docs/identidad) */
   --font-sans: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-serif-face), Georgia, serif;
-  --font-mono: var(--font-mono-face), ui-monospace, Menlo, Consolas, monospace;
-  --font-heading: var(--font-serif);
-  --color-ink: #0f0e13;
-  --color-graphite: #1e1c24;
-  --color-bone: #ede6d8;
-  --color-verm: #ff5a36;
-  --color-ochre: #d9a441;
-  --color-slate: #5b6b7f;
+  --font-display: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-display);
   --color-brand: var(--brand);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -93,28 +86,29 @@
 }
 
 .dark {
-  /* Paleta «Surco Cartográfico». --brand es el acento: bermellón por defecto,
-     cada persona puede cambiarlo en Ajustes. */
-  --brand: #ff5a36;
-  --background: #0f0e13; /* tinta */
-  --foreground: #ede6d8; /* hueso */
-  --card: #1e1c24; /* grafito */
-  --card-foreground: #ede6d8;
-  --popover: #24222b;
-  --popover-foreground: #ede6d8;
-  --primary: var(--brand);
-  --primary-foreground: #0f0e13;
-  --secondary: #26232d;
-  --secondary-foreground: #ede6d8;
-  --muted: #1e1c24;
-  --muted-foreground: #a29d92;
-  --accent: #2a2731;
-  --accent-foreground: #ede6d8;
-  --destructive: #e5484d;
-  --border: #2c2932;
-  --input: #2c2932;
-  --ring: var(--brand);
-  --radius: 0.9rem;
+  /* Blanco y negro. Lo activo va en blanco sólido con texto negro; las
+     superficies son vidrio (blanco con poca opacidad + desenfoque). El color
+     solo lo ponen las portadas y, en su perfil, el tono que elige cada persona. */
+  --brand: #fafafa;
+  --background: #050505;
+  --foreground: #f5f5f5;
+  --card: rgb(255 255 255 / 0.045);
+  --card-foreground: #f5f5f5;
+  --popover: #111111;
+  --popover-foreground: #f5f5f5;
+  --primary: #fafafa;
+  --primary-foreground: #0a0a0a;
+  --secondary: rgb(255 255 255 / 0.08);
+  --secondary-foreground: #f5f5f5;
+  --muted: rgb(255 255 255 / 0.06);
+  --muted-foreground: #a3a3a3;
+  --accent: rgb(255 255 255 / 0.09);
+  --accent-foreground: #fafafa;
+  --destructive: #ff5c5c;
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.12);
+  --ring: rgb(255 255 255 / 0.55);
+  --radius: 1rem;
 }
 
 @layer base {
@@ -122,24 +116,57 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+    /* Fondo negro con luces blancas muy suaves: le dan algo que desenfocar al vidrio */
+    background:
+      radial-gradient(1100px 620px at 12% -12%, rgb(255 255 255 / 0.11), transparent 62%),
+      radial-gradient(900px 520px at 105% 8%, rgb(255 255 255 / 0.06), transparent 60%),
+      radial-gradient(800px 600px at 50% 120%, rgb(255 255 255 / 0.05), transparent 60%),
+      #050505;
+    background-attachment: fixed;
+  }
+  /* Títulos: la misma familia, compacta y pesada */
+  .font-display {
+    font-variation-settings: "wdth" 82, "opsz" 72;
+    font-weight: 700;
+    letter-spacing: -0.035em;
   }
   html {
     @apply font-sans;
   }
   ::selection {
-    background: color-mix(in oklab, var(--brand) 45%, transparent);
+    background: rgb(255 255 255 / 0.85);
+    color: #0a0a0a;
   }
 }
 
 @layer components {
-  /* Surcos: anillos finos concéntricos, la textura de la identidad */
-  .surcos {
-    background-image: repeating-radial-gradient(
-      circle at var(--surcos-x, 50%) var(--surcos-y, 115%),
-      transparent 0 11px,
-      color-mix(in oklab, var(--color-bone) 7%, transparent) 11px 12px
-    );
+  /* Vidrio: superficie translúcida con desenfoque, borde de luz arriba */
+  .glass {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.035));
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+    border: 1px solid rgb(255 255 255 / 0.1);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 24px 60px -28px rgb(0 0 0 / 0.75);
+  }
+  /* Vidrio más opaco para barras flotantes y paneles sobre contenido */
+  .glass-strong {
+    background: linear-gradient(180deg, rgb(28 28 28 / 0.78), rgb(12 12 12 / 0.72));
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid rgb(255 255 255 / 0.12);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 30px 80px -30px rgb(0 0 0 / 0.9);
+  }
+  /* Aurora: degradado blanco suave para fondos vacíos (sin imágenes) */
+  .aurora {
+    background:
+      radial-gradient(120% 90% at 20% 0%, rgb(255 255 255 / 0.16), transparent 55%),
+      radial-gradient(90% 80% at 100% 100%, rgb(255 255 255 / 0.08), transparent 60%),
+      rgb(255 255 255 / 0.03);
   }
   /* Rótulo discreto de sección o de cifra: sans, minúscula de oración */
   .cota {

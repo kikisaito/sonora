@@ -37,7 +37,7 @@ function AuthGate() {
 function LoadingCover() {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-background" role="status" aria-label="Cargando">
-      <LogoMark className="size-14 animate-[spin_3s_linear_infinite] text-bone/70" />
+      <LogoMark className="size-14 animate-[spin_3s_linear_infinite] text-white/70" />
     </div>
   );
 }
@@ -47,13 +47,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const me = useMe();
   const router = useRouter();
   const qc = useQueryClient();
+  const pathname = usePathname();
   const [q, setQ] = useState("");
-
-  useEffect(() => {
-    // Color de acento del usuario (se guarda en el perfil)
-    const accent = me.data?.accentColor;
-    if (accent) document.documentElement.style.setProperty("--brand", accent);
-  }, [me.data]);
 
   const account = me.data;
 
@@ -68,8 +63,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Suspense fallback={<LoadingCover />}>
         <AuthGate />
       </Suspense>
-      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-5">
+      <header className="glass-strong sticky top-0 z-30 rounded-none border-x-0 border-t-0">
+        <div className="mx-auto flex h-[60px] max-w-6xl items-center gap-3 px-4 sm:gap-5">
           <Link href="/" aria-label="Sonora, inicio" className="shrink-0">
             <span className="hidden sm:block">
               <Logo />
@@ -78,8 +73,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Logo compact />
             </span>
           </Link>
+          <nav aria-label="Secciones" className="flex shrink-0 items-center gap-1 rounded-full bg-white/[0.06] p-1">
+            {[
+              { href: "/", label: "Inicio" },
+              { href: "/explorar", label: "Explorar" },
+            ].map((l) => {
+              const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${active ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
+                >
+                  {l.label}
+                </Link>
+              );
+            })}
+          </nav>
           <form
-            className="relative max-w-xl flex-1"
+            className="relative hidden max-w-md flex-1 md:block"
             role="search"
             onSubmit={(e) => {
               e.preventDefault();
@@ -87,9 +100,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }}
           >
             <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Canciones, artistas, personas, #hashtags…" className="h-10 rounded-full border-transparent bg-card pl-9 placeholder:text-muted-foreground/70 focus-visible:border-border" aria-label="Buscar" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Canciones, artistas, personas, #hashtags…" className="h-10 rounded-full border-transparent bg-white/[0.07] pl-9 placeholder:text-white/45 focus-visible:border-white/30" aria-label="Buscar" />
           </form>
-          <Button asChild className="h-10 rounded-full px-4 font-bold">
+          <Button asChild className="ml-auto h-10 rounded-full px-4 font-semibold">
             <Link href="/publish">
               <PlusIcon /> <span className="hidden sm:inline">Publicar</span>
             </Link>
@@ -131,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </div>
         {account?.mustEnableMfa && (
-          <div className="bg-ochre/15 px-4 py-2 text-center text-sm">
+          <div className="bg-white/10 px-4 py-2 text-center text-sm">
             Eres parte del staff: <Link href="/settings#seguridad" className="font-semibold underline">activa la verificación en dos pasos</Link> para usar las herramientas de moderación.
           </div>
         )}

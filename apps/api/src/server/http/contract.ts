@@ -14,6 +14,7 @@ import type { PostView } from "../modules/posts";
 import type { Suggestion } from "../modules/reco";
 import type { SearchResults } from "../modules/search";
 import type { AudienceGroup, FollowRequest } from "../modules/social";
+import type { ProfileSpace, SpaceInput } from "../modules/space";
 import type { getMyAccount, Profile, UserCard } from "../modules/users";
 
 type Jsonify<T> = T extends Date
@@ -44,4 +45,7 @@ export const contractChecks = [
   ok<Conforms<Jsonify<SearchResults>, C.SearchResults>>(),
   ok<Conforms<Jsonify<ReportItem>, C.ReportItem>>(),
   ok<Conforms<Jsonify<LogEntry>, C.LogEntry>>(),
+  ok<Conforms<Jsonify<ProfileSpace>, C.ProfileSpace>>(),
+  // Lo que envía la web debe ser aceptable para la API
+  ok<Conforms<{ tiles: C.SpaceTileInput[] }, SpaceInput>>(),
 ] as const;

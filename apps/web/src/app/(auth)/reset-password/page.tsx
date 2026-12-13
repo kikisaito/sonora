@@ -27,7 +27,7 @@ function ResetForm() {
 
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4">
-      <h1 className="font-serif text-4xl leading-tight">Nueva contraseña</h1>
+      <h1 className="font-display text-4xl leading-tight">Nueva contraseña</h1>
       <div className="space-y-1.5">
         <Label htmlFor="password">Contraseña nueva</Label>
         <Input id="password" type="password" required minLength={12} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />

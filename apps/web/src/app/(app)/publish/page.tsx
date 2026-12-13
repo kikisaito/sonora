@@ -85,7 +85,7 @@ export default function PublishPage() {
   return (
     <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-2xl space-y-6">
       <audio ref={audio} onEnded={() => setPreviewing(null)} />
-      <h1 className="font-serif text-5xl tracking-tight">Compartir una canción</h1>
+      <h1 className="font-display text-5xl tracking-tight">Compartir una canción</h1>
 
       {!track ? (
         <div className="space-y-3">

@@ -20,7 +20,7 @@ function ArtistPageContent() {
           <UserAvatar name={a.name} url={a.imageUrl} size={112} />
           <div>
             <p className="text-sm text-muted-foreground">Artista</p>
-            <h1 className="font-serif text-5xl leading-[0.95] tracking-tight">{a.name}</h1>
+            <h1 className="font-display text-5xl leading-[0.95] tracking-tight">{a.name}</h1>
             <p className="text-sm text-muted-foreground">{a.publicPostCount} publicaciones</p>
           </div>
         </header>

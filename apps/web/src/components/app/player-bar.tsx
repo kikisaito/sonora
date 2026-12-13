@@ -28,7 +28,7 @@ function Wave({ seed, progress, children }: { seed: string; progress: number; ch
   return (
     <div className="relative flex h-8 flex-1 items-center gap-[2px]">
       {bars.map((a, k) => (
-        <span key={k} className={`w-full rounded-full transition-colors ${k / BARS <= p ? "bg-bone" : "bg-bone/20"}`} style={{ height: `${a * 100}%` }} />
+        <span key={k} className={`w-full rounded-full transition-colors ${k / BARS <= p ? "bg-white" : "bg-white/20"}`} style={{ height: `${a * 100}%` }} />
       ))}
       <span aria-hidden className="pointer-events-none absolute -bottom-0.5 -top-0.5 w-[2px] rounded-full bg-primary" style={{ left: `${p * 100}%` }} />
       {children}
@@ -86,12 +86,13 @@ export function PlayerBar() {
       />
       {current && (
         <div className="fixed inset-x-2 bottom-2 z-40 sm:inset-x-4 sm:bottom-4" role="region" aria-label="Reproductor">
-          <div className="mx-auto flex max-w-5xl items-center gap-3 rounded-[22px] bg-popover/95 px-3 py-2.5 shadow-[0_20px_50px_-12px_rgb(0_0_0/0.7)] ring-1 ring-bone/[0.08] backdrop-blur-xl sm:gap-5 sm:px-4">
+          <div className="glass-strong relative mx-auto flex max-w-5xl items-center gap-3 overflow-hidden rounded-[24px] px-3 py-2.5 sm:gap-5 sm:px-4">
+            {current.imageUrl && <img aria-hidden src={current.imageUrl} alt="" className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-150 object-cover opacity-35 blur-2xl" />}
             <Link href={`/p/${current.id}`} className="flex min-w-0 flex-1 items-center gap-3 sm:w-64 sm:flex-none">
               {current.imageUrl ? (
-                <img src={current.imageUrl} alt="" className={`size-11 rounded-full object-cover ring-2 ring-bone/10 ${playing ? "animate-[spin_12s_linear_infinite]" : ""}`} />
+                <img src={current.imageUrl} alt="" className={`size-11 rounded-full object-cover ring-2 ring-white/15 ${playing ? "animate-[spin_12s_linear_infinite]" : ""}`} />
               ) : (
-                <span className="surcos size-11 rounded-full bg-slate" />
+                <span className="aurora size-11 rounded-full bg-white/10" />
               )}
               <div className="min-w-0">
                 <div className="truncate text-sm font-bold">{current.song.title}</div>

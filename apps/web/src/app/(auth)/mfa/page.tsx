@@ -35,7 +35,7 @@ function MfaForm() {
 
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4">
-      <h1 className="font-serif text-4xl leading-tight">Verificación en dos pasos</h1>
+      <h1 className="font-display text-4xl leading-tight">Verificación en dos pasos</h1>
       <p className="text-sm text-muted-foreground">
         {mode === "totp" ? "Escribe el código de 6 dígitos de tu app autenticadora." : "Escribe uno de tus códigos de respaldo (cada uno sirve una vez)."}
       </p>

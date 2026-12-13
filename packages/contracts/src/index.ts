@@ -191,6 +191,49 @@ export interface SearchResults {
   posts: PostView[];
 }
 
+// ───────────────────────── Space del perfil ─────────────────────────
+
+export type TileKind = "song" | "album" | "artist" | "header" | "note";
+export type TileSize = "square" | "wide";
+export type TileTheme = "cover" | "glass" | "light" | "dark";
+
+/** Ficha del Space de un perfil. */
+export interface SpaceTile {
+  id: string;
+  kind: TileKind;
+  size: TileSize;
+  theme: TileTheme;
+  song: { id: string; title: string; albumTitle: string | null; coverUrl: string | null; artists: string[] } | null;
+  artist: { id: string; name: string; imageUrl: string | null } | null;
+  text: string | null;
+}
+
+/** Estado corto del perfil; caduca a las 24 h. */
+export interface ProfileStatus {
+  text: string;
+  song: { id: string; title: string; coverUrl: string | null; artists: string[] } | null;
+  setAt: IsoDate;
+}
+
+/** GET /api/users/:username/space y respuesta de PUT /api/me/space */
+export interface ProfileSpace {
+  tiles: SpaceTile[];
+  status: ProfileStatus | null;
+}
+
+/** Referencia a una pista del proveedor (para fichas nuevas). */
+export interface TrackRef {
+  provider: ProviderName;
+  providerTrackId: string;
+}
+
+/** Ficha que envía la web al guardar el Space (PUT /api/me/space). */
+export type SpaceTileInput = { size?: TileSize; theme?: TileTheme } & (
+  | { kind: "song" | "album"; songId?: string; track?: TrackRef }
+  | { kind: "artist"; artistId?: string; track?: TrackRef }
+  | { kind: "header" | "note"; text: string }
+);
+
 // ───────────────────────── Moderación ─────────────────────────
 
 export type ReportReason = "spam" | "offensive" | "impersonation";

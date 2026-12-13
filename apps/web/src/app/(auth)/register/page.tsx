@@ -31,7 +31,7 @@ export default function RegisterPage() {
 
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4">
-      <h1 className="font-serif text-4xl leading-tight">Crear cuenta</h1>
+      <h1 className="font-display text-4xl leading-tight">Crear cuenta</h1>
       <div className="space-y-1.5">
         <Label htmlFor="name">Nombre</Label>
         <Input id="name" required maxLength={50} autoComplete="name" value={form.name} onChange={set("name")} />

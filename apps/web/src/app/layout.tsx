@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Providers } from "@/components/app/providers";
-import { mono, sans, serif } from "./fonts";
+import { sans } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,7 +19,7 @@ export const instant = false;
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection();
   return (
-    <html lang="es" className={`dark h-full antialiased ${serif.variable} ${sans.variable} ${mono.variable}`}>
+    <html lang="es" className={`dark h-full antialiased ${sans.variable}`}>
       <body className="min-h-full bg-background font-sans text-foreground">
         <Providers>{children}</Providers>
       </body>

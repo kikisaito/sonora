@@ -32,7 +32,7 @@ function Reports() {
   return (
     <ul className="space-y-4">
       {q.data?.items.map((r) => (
-        <li key={r.id} className="grid gap-4 rounded-[22px] bg-card p-5 ring-1 ring-bone/[0.06] md:grid-cols-[260px_1fr]">
+        <li key={r.id} className="grid gap-4 rounded-[22px] p-5 glass md:grid-cols-[260px_1fr]">
           <div>{r.post ? <PostCard post={r.post} /> : r.user && (
             <Link href={`/u/${r.user.username}`} className="flex items-center gap-3">
               <UserAvatar name={r.user.displayName} url={r.user.avatarUrl} size={56} />
@@ -102,7 +102,7 @@ export default function StaffPage() {
   }
   return (
     <div>
-      <h1 className="mb-6 font-serif text-5xl tracking-tight">Moderación</h1>
+      <h1 className="mb-6 font-display text-5xl tracking-tight">Moderación</h1>
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mb-6">
         <TabsList>
           <TabsTrigger value="reports">Reportes pendientes</TabsTrigger>

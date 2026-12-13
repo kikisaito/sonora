@@ -41,6 +41,12 @@ export type ReportReason = "impersonation" | "offensive" | "spam";
 
 export type ReportStatus = "dismissed" | "pending" | "resolved";
 
+export type SpaceTileKind = "album" | "artist" | "header" | "note" | "song";
+
+export type SpaceTileSize = "square" | "wide";
+
+export type SpaceTileTheme = "cover" | "dark" | "glass" | "light";
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export type TrackAvailability = "available" | "unavailable";
@@ -404,6 +410,26 @@ export interface PostStats {
   save_count: Generated<number>;
 }
 
+export interface ProfileStatus {
+  set_at: Generated<Timestamp>;
+  song_id: string | null;
+  text: string;
+  user_id: string;
+}
+
+export interface ProfileTiles {
+  artist_id: string | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: SpaceTileKind;
+  position: number;
+  size: Generated<SpaceTileSize>;
+  song_id: string | null;
+  text: string | null;
+  theme: Generated<SpaceTileTheme>;
+  user_id: string;
+}
+
 export interface ProviderTracks {
   availability: Generated<TrackAvailability>;
   checked_at: Generated<Timestamp>;
@@ -640,6 +666,8 @@ export interface DB {
   post_mentions: PostMentions;
   post_stats: PostStats;
   posts: Posts;
+  profile_status: ProfileStatus;
+  profile_tiles: ProfileTiles;
   provider_tracks: ProviderTracks;
   pymk_dismissed: PymkDismissed;
   pymk_suggestions: PymkSuggestions;

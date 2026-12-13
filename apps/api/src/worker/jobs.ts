@@ -12,6 +12,7 @@ import { maintainPlayPartitions } from "../server/modules/playback";
 import { purgeDeletedPosts } from "../server/modules/posts";
 import { processRecoQueue } from "../server/modules/reco";
 import { purgeDeactivatedAccounts, purgeExpiredUsernameReservations } from "../server/modules/users";
+import { purgeExpiredStatuses } from "../server/modules/space";
 
 export interface JobDefinition {
   name: string;
@@ -39,7 +40,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "daily-purge",
     cron: "0 4 * * *",
-    description: "Purga cuentas y posts borrados hace 30 días, registros sin verificar, reservas, sesiones e impresiones",
+    description: "Purga cuentas y posts borrados hace 30 días, registros sin verificar, reservas, sesiones, impresiones y estados caducados",
     run: async () => {
       const accounts = await purgeDeactivatedAccounts();
       const posts = await purgeDeletedPosts();
@@ -48,7 +49,8 @@ export const JOBS: JobDefinition[] = [
       await purgeExpiredAuthData();
       await purgeFeedData();
       const rateLimits = await purgeRateLimits();
-      return { accounts, posts, unverified, reservations, rateLimits };
+      const statuses = await purgeExpiredStatuses();
+      return { accounts, posts, unverified, reservations, rateLimits, statuses };
     },
   },
   {

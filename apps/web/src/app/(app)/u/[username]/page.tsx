@@ -5,14 +5,15 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FlagIcon, LockIcon, MapPinIcon, MoreHorizontalIcon } from "lucide-react";
+import { FlagIcon, LockIcon, MapPinIcon, MoreHorizontalIcon, PlusCircleIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import type { Page, Profile, UserCard } from "@/lib/types";
+import type { Page, Profile, ProfileSpace, UserCard } from "@/lib/types";
 import { PostFeed } from "@/components/post/post-feed";
 import { ReportDialog } from "@/components/post/report-dialog";
+import { SpaceEditor } from "@/components/space/space-editor";
+import { StatusDialog } from "@/components/space/status-dialog";
 import { UserAvatar } from "@/components/app/user-avatar";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -52,12 +53,27 @@ function ProfilePageContent() {
   const qc = useQueryClient();
   const [people, setPeople] = useState<"followers" | "following" | null>(null);
   const [reporting, setReporting] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [tab, setTab] = useState<"space" | "posts" | null>(null);
   const profile = useQuery({ queryKey: ["profile", username], queryFn: () => api<Profile>(`/api/users/${username}`) });
+  const space = useQuery({
+    queryKey: ["space", username],
+    queryFn: () => api<ProfileSpace>(`/api/users/${username}/space`),
+    enabled: !!profile.data?.canViewFull,
+  });
 
   if (profile.isPending) return <p className="text-muted-foreground">Cargando…</p>;
   if (profile.isError) return <p className="py-16 text-center text-muted-foreground">{errorMessage(profile.error)}</p>;
   const p = profile.data;
   const following = p.relation?.following ?? "none";
+  const tiles = space.data?.tiles ?? [];
+  const status = space.data?.status ?? null;
+  const shownTab = tab ?? (tiles.length > 0 || p.isMe ? "space" : "posts");
+  // Stickers del collage: portadas e imágenes del propio Space
+  const stickers = tiles
+    .map((t) => (t.kind === "artist" ? t.artist?.imageUrl : t.song?.coverUrl))
+    .filter((x): x is string => Boolean(x))
+    .slice(0, 3);
 
   async function toggleFollow() {
     try {
@@ -73,96 +89,166 @@ function ProfilePageContent() {
     }
   }
 
+  async function removeStatus() {
+    try {
+      await api("/api/me/status", { method: "DELETE" });
+      await qc.invalidateQueries({ queryKey: ["space", username] });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  }
+
+  const STICKER_POS = ["-left-12 -top-4 -rotate-12", "-right-12 -top-2 rotate-[9deg]", "-right-9 bottom-0 -rotate-6"];
+
   return (
     <div>
-      <div
-        className={`h-44 rounded-[26px] bg-cover bg-center sm:h-60 ${p.bannerUrl ? "" : "surcos [--surcos-x:85%] [--surcos-y:110%]"}`}
-        style={
-          p.bannerUrl
-            ? { backgroundImage: `url(${p.bannerUrl})` }
-            : { backgroundColor: `color-mix(in oklab, ${p.accentColor ?? "var(--brand)"} 55%, #0f0e13)` }
-        }
-      />
-      <div className="-mt-16 flex flex-col items-center text-center">
-        <UserAvatar name={p.displayName} url={p.avatarUrl} size={128} className="border-4 border-background" />
-        <h1 className="mt-4 flex items-center gap-2 font-serif text-5xl leading-none tracking-tight">
-          {p.displayName} {p.isPrivate && <LockIcon className="size-5 text-muted-foreground" aria-label="Perfil privado" />}
-        </h1>
-        <div className="mt-1 text-sm text-muted-foreground">@{p.username}</div>
-        {p.bio && <p className="mt-3 max-w-xl whitespace-pre-wrap">{p.bio}</p>}
-        {p.location && (
-          <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
-            <MapPinIcon className="size-4" /> {p.location}
-          </p>
-        )}
-        {p.anthem && (
-          <p className="mt-1 text-sm text-muted-foreground">
-            La canción que me define:{" "}
-            <Link href={`/song/${p.anthem.id}`} className="font-medium text-foreground hover:underline">
-              {p.anthem.title} — {p.anthem.artists.map((a) => a.name).join(", ")}
-            </Link>
-          </p>
-        )}
-        {p.favoriteGenres.length > 0 && (
-          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-            {p.favoriteGenres.map((g) => (
-              <span key={g.id} className="rounded-full border border-border px-2.5 py-0.5 text-[13px] text-muted-foreground">
-                {g.name}
+      <section className="relative isolate">
+        {/* Aura: portadas desenfocadas y el color de la persona, detrás del vidrio */}
+        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden rounded-[32px]">
+          {p.bannerUrl ? (
+            <img src={p.bannerUrl} alt="" className="h-full w-full object-cover opacity-70 blur-2xl" />
+          ) : (
+            <div className="flex h-full w-full">
+              {stickers.map((s) => (
+                <img key={s} src={s} alt="" className="h-full min-w-0 flex-1 scale-150 object-cover opacity-60 blur-3xl" />
+              ))}
+            </div>
+          )}
+          <div
+            className="absolute inset-0"
+            style={{ background: `radial-gradient(70% 90% at 50% 0%, color-mix(in oklab, ${p.accentColor ?? "#ffffff"} 38%, transparent), transparent 70%)` }}
+          />
+        </div>
+
+        <div className="glass flex flex-col items-center rounded-[32px] px-5 pb-8 pt-12 text-center">
+          <div className="relative">
+            {stickers.map((s, i) => (
+              <img key={s} src={s} alt="" className={`absolute size-16 rounded-xl object-cover shadow-xl ring-[3px] ring-white ${STICKER_POS[i]}`} />
+            ))}
+            <UserAvatar name={p.displayName} url={p.avatarUrl} size={112} className="relative ring-4 ring-white/90" />
+          </div>
+          <h1 className="font-display mt-6 flex items-center gap-2 text-5xl leading-none sm:text-6xl">
+            {p.displayName} {p.isPrivate && <LockIcon className="size-5 text-white/60" aria-label="Perfil privado" />}
+          </h1>
+          <div className="mt-2 text-white/60">@{p.username}</div>
+
+          {status ? (
+            <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">
+              <span className="size-2 shrink-0 animate-pulse rounded-full bg-black" />
+              <span className="truncate">
+                {status.text}
+                {status.song && <span className="font-normal text-black/60"> con {status.song.title}</span>}
               </span>
+              {p.isMe && (
+                <button type="button" aria-label="Quitar estado" onClick={() => void removeStatus()} className="-mr-1 grid size-6 place-items-center rounded-full hover:bg-black/10">
+                  <XIcon className="size-3.5" />
+                </button>
+              )}
+            </div>
+          ) : (
+            p.isMe && (
+              <button type="button" onClick={() => setStatusOpen(true)} className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/15">
+                <PlusCircleIcon className="size-4" /> Comparte qué escuchas
+              </button>
+            )
+          )}
+
+          {p.bio && <p className="mt-4 max-w-xl whitespace-pre-wrap text-white/85">{p.bio}</p>}
+          {p.location && (
+            <p className="mt-2 flex items-center gap-1 text-sm text-white/60">
+              <MapPinIcon className="size-4" /> {p.location}
+            </p>
+          )}
+          {p.favoriteGenres.length > 0 && (
+            <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+              {p.favoriteGenres.map((g) => (
+                <span key={g.id} className="rounded-full bg-white/[0.08] px-3 py-1 text-[13px] text-white/75">
+                  {g.name}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-6 flex gap-8 text-sm">
+            <span>
+              <b className="font-display block text-3xl leading-none">{p.stats.posts}</b>
+              <span className="text-white/60">publicaciones</span>
+            </span>
+            <button onClick={() => setPeople("followers")} className="disabled:cursor-default" disabled={!p.canViewFull}>
+              <b className="font-display block text-3xl leading-none">{p.stats.followers}</b>
+              <span className="text-white/60">seguidores</span>
+            </button>
+            <button onClick={() => setPeople("following")} className="disabled:cursor-default" disabled={!p.canViewFull}>
+              <b className="font-display block text-3xl leading-none">{p.stats.following}</b>
+              <span className="text-white/60">siguiendo</span>
+            </button>
+          </div>
+
+          <div className="mt-6 flex items-center gap-2">
+            {p.isMe ? (
+              <Link href="/settings" className="inline-flex h-11 items-center rounded-full bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">
+                Editar perfil
+              </Link>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void toggleFollow()}
+                  className={`inline-flex h-11 items-center rounded-full px-6 text-sm font-semibold ${following === "none" ? "bg-white text-black" : "bg-white/10 hover:bg-white/15"}`}
+                >
+                  {following === "accepted" ? "Siguiendo" : following === "pending" ? "Solicitud enviada" : p.relation?.followsYou ? "Seguir también" : "Seguir"}
+                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger className="grid size-11 place-items-center rounded-full bg-white/10 hover:bg-white/15" aria-label="Más opciones">
+                    <MoreHorizontalIcon className="size-5" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onClick={() => setReporting(true)}>
+                      <FlagIcon /> Reportar perfil
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {p.canViewFull ? (
+        <>
+          <div role="tablist" aria-label="Contenido del perfil" className="mx-auto my-8 flex w-full max-w-sm gap-1 rounded-full p-1 glass">
+            {(
+              [
+                ["space", "Space"],
+                ["posts", "Publicaciones"],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={shownTab === v}
+                onClick={() => setTab(v)}
+                className={`h-10 flex-1 rounded-full text-sm font-semibold transition-colors ${shownTab === v ? "bg-white text-black" : "text-white/65 hover:text-white"}`}
+              >
+                {label}
+              </button>
             ))}
           </div>
-        )}
-        <div className="mt-6 flex divide-x divide-border rounded-2xl ring-1 ring-border">
-          <span className="px-5 py-2.5">
-            <b className="block font-serif text-3xl font-normal leading-none">{p.stats.posts}</b>
-            <span className="cota">publicaciones</span>
-          </span>
-          <button onClick={() => setPeople("followers")} className="px-5 py-2.5 transition hover:bg-accent/50 disabled:hover:bg-transparent" disabled={!p.canViewFull}>
-            <b className="block font-serif text-3xl font-normal leading-none">{p.stats.followers}</b>
-            <span className="cota">seguidores</span>
-          </button>
-          <button onClick={() => setPeople("following")} className="px-5 py-2.5 transition hover:bg-accent/50 disabled:hover:bg-transparent" disabled={!p.canViewFull}>
-            <b className="block font-serif text-3xl font-normal leading-none">{p.stats.following}</b>
-            <span className="cota">siguiendo</span>
-          </button>
-        </div>
-        <div className="mt-5 flex items-center gap-2">
-          {p.isMe ? (
-            <Button asChild variant="secondary" className="rounded-full">
-              <Link href="/settings">Editar perfil</Link>
-            </Button>
+          {shownTab === "space" ? (
+            space.data ? <SpaceEditor username={username} space={space.data} isMe={p.isMe} /> : <p className="text-white/60">Cargando…</p>
           ) : (
-            <>
-              <Button onClick={() => void toggleFollow()} variant={following === "none" ? "default" : "secondary"} className="rounded-full px-6 font-bold">
-                {following === "accepted" ? "Siguiendo" : following === "pending" ? "Solicitud enviada" : p.relation?.followsYou ? "Seguir también" : "Seguir"}
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger className="rounded-full p-2 hover:bg-accent" aria-label="Más opciones">
-                  <MoreHorizontalIcon className="size-5" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem onClick={() => setReporting(true)}>
-                    <FlagIcon /> Reportar perfil
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
+            <PostFeed url={`/api/users/${username}/posts`} queryKey={["user-posts", username]} empty="Todavía no hay publicaciones." />
           )}
+        </>
+      ) : (
+        <div className="aurora mt-8 rounded-[26px] py-20 text-center text-white/70 ring-1 ring-white/10">
+          <LockIcon className="mx-auto mb-3 size-8" />
+          Este perfil es privado. Síguelo para ver su Space y lo que comparte.
         </div>
-      </div>
-
-      <div className="mt-8">
-        {p.canViewFull ? (
-          <PostFeed url={`/api/users/${username}/posts`} queryKey={["user-posts", username]} empty="Todavía no hay publicaciones." />
-        ) : (
-          <div className="surcos rounded-[26px] py-20 text-center text-muted-foreground ring-1 ring-bone/[0.05] [--surcos-y:50%]">
-            <LockIcon className="mx-auto mb-3 size-8 text-bone/70" />
-            Este perfil es privado. Síguelo para ver lo que comparte.
-          </div>
-        )}
-      </div>
+      )}
       <PeopleDialog username={username} kind={people} onClose={() => setPeople(null)} />
       <ReportDialog open={reporting} onOpenChange={setReporting} target={{ userId: p.id }} />
+      {p.isMe && <StatusDialog open={statusOpen} onClose={() => setStatusOpen(false)} username={username} />}
     </div>
   );
 }

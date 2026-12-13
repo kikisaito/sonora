@@ -1,5 +1,5 @@
 /**
- * Logotipo de Sonora: un disco de surcos con una muesca (por donde entra el
+ * Logotipo de Sonora: un disco de aurora con una muesca (por donde entra el
  * oído) y el punto de acento que marca lo que suena. Ver docs/identidad.
  */
 const R = [21, 15.5, 10] as const;
@@ -18,7 +18,7 @@ export function LogoMark({ className, title }: { className?: string; title?: str
       {R.map((r, i) => (
         <path key={r} d={arc(r)} fill="none" stroke="currentColor" strokeWidth={W[i]} strokeLinecap="round" />
       ))}
-      <circle cx="24" cy="24" r="3.6" fill="var(--brand)" />
+      <circle cx="24" cy="24" r="3.6" fill="currentColor" />
     </svg>
   );
 }
@@ -28,7 +28,7 @@ export function Logo({ className, compact }: { className?: string; compact?: boo
   return (
     <span className={`inline-flex items-center gap-2.5 text-foreground ${className ?? ""}`}>
       <LogoMark className="size-8 shrink-0" />
-      {!compact && <span className="font-serif text-[1.9rem] leading-none tracking-tight">sonora</span>}
+      {!compact && <span className="font-display text-[1.6rem] leading-none">sonora</span>}
     </span>
   );
 }

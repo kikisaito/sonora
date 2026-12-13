@@ -20,7 +20,7 @@ function SongPageContent() {
           {s.coverUrl && <img src={s.coverUrl} alt="" className="size-32 rounded-2xl object-cover shadow-xl" />}
           <div>
             <p className="text-sm text-muted-foreground">Canción</p>
-            <h1 className="font-serif text-5xl leading-[0.95] tracking-tight">{s.title}</h1>
+            <h1 className="font-display text-5xl leading-[0.95] tracking-tight">{s.title}</h1>
             <p className="text-muted-foreground">
               {s.artists.map((a, i) => (
                 <span key={a.id}>
