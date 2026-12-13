@@ -17,7 +17,8 @@
 | MFA (`mfa.test.ts`, 12) — v1.2 | no existía | **12 ✅** |
 | CSP, bloqueo por cuenta, contraseñas filtradas, passkeys (18) — v1.3 | no existían | **18 ✅** |
 | Separación web/API: CORS (5) y CSP de la web (4) — v1.4 | no existían | **9 ✅** |
-| Total | — | **233 / 233** (210 de la API + 4 de la web en `npm test`, más 19 de estrés) |
+| Space del perfil y estado (15) — v1.5 | no existían | **15 ✅** |
+| Total | — | **248 / 248** (225 de la API + 4 de la web en `npm test`, más 19 de estrés) |
 
 Desde la v1.2, **toda la batería se ejecuta con un usuario de base de datos de mínimo privilegio**, el mismo modelo que en producción.
 | `npm audit` (dependencias de producción) | 0 vulnerabilidades | 0 vulnerabilidades |

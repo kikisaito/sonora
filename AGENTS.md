@@ -81,7 +81,7 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 15. **Hooks de Better Auth**: un solo `before` y un solo `after` en `auth/auth.ts`; cada medida (bloqueo por cuenta, contraseñas filtradas) es una función en su archivo que esos hooks llaman.
 16. **Atribución del proveedor**: todo lo que reproduce una preview muestra de dónde viene y enlaza a la canción completa (ver `docs/PROVEEDORES.md`).
 17. **Dos modos de reproducción** (`PLAYER_MODE`, `catalog/embed.ts`): cualquier pantalla nueva que suene debe funcionar en los dos. En `embed` ninguna URL de preview sale del servidor y las URLs de iframe solo se construyen con `embedUrl()`.
-18. **Identidad visual** (`docs/identidad`): usa los tokens (`bg-card`, `text-primary`, `bg-ochre`, `bg-slate`, `text-bone`…) y las clases `.cota` (rótulo discreto en minúscula de oración) y `.surcos` (textura de anillos); títulos con `font-serif`. La monoespaciada solo para datos (tiempos, códigos). Sin etiquetas en MAYÚSCULAS, separadores «·» ni rótulos «fig. —»: son tics de diseño genérico (skill frontend-design). Nada de colores sueltos (hex o paletas de Tailwind) en los componentes. Las fuentes se sirven desde `apps/web/src/app/fonts` (OFL), nunca desde Google.
+18. **Identidad visual v2 «Vidrio»** (`docs/identidad/README.md`): blanco y negro; superficies con `.glass` / `.glass-strong`, huecos con `.aurora`; lo activo en blanco sólido con texto negro (`bg-white text-black`); títulos con `.font-display` (Bricolage Grotesque compacta). Sin colores sueltos salvo el tono del perfil que elige cada persona. Sin etiquetas en MAYÚSCULAS, separadores «·» ni hover animado en cada tarjeta (skills frontend-design).
 
 ## Mapa de módulos (`src/server/modules/`)
 
@@ -99,6 +99,7 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 | `reco` | Afinidades, similitud, ranking, sugerencias | user_*_affinity, user_similarity, pymk_*, reco_queue |
 | `search` | Búsqueda global | — |
 | `moderation` | Reportes, acciones del staff, auditoría | reports, moderation_log |
+| `space` | Space del perfil (fichas de canción, álbum, artista, encabezado y nota) y estado de 24 h | profile_tiles, profile_status |
 | `mail` | Correos por SMTP | — |
 
 El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas programadas están en `src/worker/jobs.ts`.

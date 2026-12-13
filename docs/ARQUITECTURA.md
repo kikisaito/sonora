@@ -76,7 +76,9 @@ Mapa de módulos y su API: [BACKEND.md](BACKEND.md).
 | **Tipos** | `src/lib/types.ts` → `@sonora/contracts` | Todo lo que llega de la API |
 | **Seguridad** | `src/proxy.ts` + `src/lib/csp.ts` | CSP con nonce por petición; `connect-src` solo a la API |
 
-Identidad visual y reglas de estilo: [identidad/](identidad/) y la regla 18 de `AGENTS.md`.
+Piezas destacadas: `components/explore` (lienzo infinito con virtualización y modo sonido, detalle en vidrio) y `components/space` (Space del perfil: fichas, editor, buscador de canciones y estado).
+
+Identidad visual y reglas de estilo: [identidad/README.md](identidad/README.md) y la regla 18 de `AGENTS.md`.
 
 ## 4. Sesiones, CORS y seguridad entre web y API
 

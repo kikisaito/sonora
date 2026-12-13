@@ -1,0 +1,21 @@
+# Identidad visual de Sonora
+
+## v2 «Vidrio» (vigente, 13/12/2026)
+
+Dirección pedida por el cliente: **blanco y negro, con degradados y transparencias como de vidrio**, y una tipografía que encaje con eso. Referencias: apps de inspiración visual (lienzo infinito para explorar) y de perfiles musicales (espacio propio con fichas, stickers y estado).
+
+| Elemento | Decisión |
+|----------|----------|
+| Color | Negro `#050505`, blanco `#FAFAFA`, grises de vidrio (blanco al 4–14 % con desenfoque). Sin color de acento: lo activo es **blanco sólido con texto negro**. El color lo ponen las portadas y, solo en su perfil, el tono que elige cada persona |
+| Vidrio | `.glass` (superficies) y `.glass-strong` (barras flotantes, paneles, diálogos): degradado blanco translúcido, `backdrop-filter: blur`, borde de luz arriba. Detrás siempre hay algo que desenfocar: luces blancas del fondo o la portada desenfocada |
+| Degradados | Fondo negro con luces blancas muy suaves; `.aurora` para huecos sin imagen; la **portada desenfocada** detrás del detalle, del reproductor y del perfil |
+| Tipografía | **Bricolage Grotesque** (una sola familia, variable). Títulos con `.font-display`: compacta (`wdth` 82) y pesada. Texto corrido neutro. Se descarga al compilar con `next/font` y la sirve la web: el navegador nunca llama a Google |
+| Logotipo | Disco de surcos con muesca, en blanco |
+| Lo memorable | **Explorar**: lienzo infinito de portadas que se arrastra y se amplía, con **modo sonido** (suena lo que queda en el centro). **Perfil**: Space de fichas, collage de stickers y estado |
+| Evitar | Etiquetas en MAYÚSCULAS, separadores «·», rótulos «fig. —», hover animado en cada tarjeta, colores sueltos en componentes |
+
+Diseño hecho con las skills *frontend-design* (Anthropic, Vercel agent-eval y open-agents).
+
+## v1 «Surco Cartográfico» (archivada)
+
+`filosofia.md`, `sonora-identidad.png` y `generar-lamina.py` documentan la primera identidad (tinta, hueso y bermellón con tipografía serif). El cliente la descartó: no quería esos colores y la tipografía no encajaba. Se conserva como registro.

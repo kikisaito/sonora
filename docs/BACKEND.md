@@ -194,6 +194,15 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - **Panel del staff:** reportes pendientes, ocultar y mostrar posts, borrar posts, suspender y reactivar usuarios, cambiar roles (solo Dev) y unir duplicados del catálogo.
 - Cada acción comprueba `can_moderate_user` y escribe en `moderation_log` **en la misma transacción**.
 
+### 14. `space` ✅: Space del perfil y estado
+**Dueño de:** `profile_tiles`, `profile_status` (migración 0015).
+**API (`index.ts`):** `getSpace(viewer, username)`, `saveSpace(viewer, { tiles })`, `setStatus(viewer, { text, track? })`, `clearStatus(viewer)`, `purgeExpiredStatuses()`.
+- Fichas: `song`, `album`, `artist`, `header` (40 caracteres) y `note` (140), con tamaño `square`/`wide` y tema `cover`/`glass`/`light`/`dark`. Máximo 24, en orden.
+- Guardar **reemplaza** el Space entero en una transacción. Las canciones y artistas nuevos se resuelven contra el proveedor (`catalog.resolveTrack`); los ids recibidos deben existir.
+- Privacidad: mismas reglas que el perfil (`can_view_profile`); un perfil privado no enseña su Space a quien no lo sigue.
+- Estado: texto de 80 caracteres y canción opcional; caduca a las 24 h (el worker borra los viejos cada día).
+- Rutas: `GET /api/users/:username/space`, `PUT /api/me/space`, `PUT`/`DELETE /api/me/status`.
+
 ### 13. `mail` ✅: correos
 **API:** `sendVerificationEmail`, `sendWelcomeEmail`, `sendPasswordResetEmail`. Las plantillas son HTML simple en `templates.ts` (se descartó React Email: para 3 correos no compensaba la dependencia). Las pruebas leen la bandeja de Mailpit.
 
