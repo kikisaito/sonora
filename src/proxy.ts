@@ -50,5 +50,5 @@ export function proxy(request: NextRequest): NextResponse | undefined {
 
 export const config = {
   // Todo menos los archivos estáticos y la optimización de imágenes de Next
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg).*)"],
 };
