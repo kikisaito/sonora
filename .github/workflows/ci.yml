@@ -1,0 +1,76 @@
+# CI: en cada push y pull request comprueba tipos, lint, dependencias,
+# migraciones, las pruebas (con Postgres, S3 y correo reales) y el build.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db-test:
+        image: postgres:17
+        env:
+          POSTGRES_USER: sonora
+          POSTGRES_PASSWORD: sonora
+          POSTGRES_DB: sonora_test
+        ports: ["5443:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sonora" --health-interval 3s --health-retries 20
+      storage:
+        image: rustfs/rustfs:latest
+        env:
+          RUSTFS_ACCESS_KEY: sonora
+          RUSTFS_SECRET_KEY: sonora-dev-secret
+        ports: ["9000:9000"]
+      mail:
+        image: axllent/mailpit:latest
+        ports: ["1025:1025", "8025:8025"]
+    env:
+      APP_URL: http://localhost:3000
+      DATABASE_URL: postgres://sonora:sonora@localhost:5443/sonora_test?sslmode=disable
+      TEST_DATABASE_URL: postgres://sonora:sonora@localhost:5443/sonora_test?sslmode=disable
+      BETTER_AUTH_SECRET: ci-secret-only-for-tests-0123456789abcdef
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: sonora
+      S3_ACCESS_KEY: sonora
+      S3_SECRET_KEY: sonora-dev-secret
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      MAIL_FROM: "Sonora <ci@example.test>"
+      CLIENT_IP_HEADER: x-forwarded-for
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Dependencias sin vulnerabilidades conocidas
+        run: npm audit --omit=dev --audit-level=high
+      - name: Tipos
+        run: npm run typecheck
+      - name: Lint
+        run: npx eslint src tests scripts --max-warnings=0
+      - name: Variables para Vitest (.env)
+        run: env | grep -E '^(APP_URL|DATABASE_URL|TEST_DATABASE_URL|BETTER_AUTH_SECRET|S3_|SMTP_|MAIL_FROM|CLIENT_IP_HEADER)=' > .env
+      - name: Migraciones en la BD de pruebas
+        run: npm run db:test:migrate
+      - name: Pruebas (funcionales, seguridad, anti-DoS, SQLi, MFA, API)
+        run: npm test
+      - name: Reglas SQL
+        run: PGPASSWORD=sonora psql -h localhost -p 5443 -U sonora -d sonora_test -v ON_ERROR_STOP=1 -q -f db/tests/rules_smoke.sql
+      - name: Build de producción
+        run: npm run build
