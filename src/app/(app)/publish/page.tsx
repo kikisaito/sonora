@@ -85,7 +85,7 @@ export default function PublishPage() {
   return (
     <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-2xl space-y-6">
       <audio ref={audio} onEnded={() => setPreviewing(null)} />
-      <h1 className="text-2xl font-bold">Compartir una canción</h1>
+      <h1 className="font-serif text-5xl tracking-tight">Compartir una canción</h1>
 
       {!track ? (
         <div className="space-y-3">
@@ -95,7 +95,7 @@ export default function PublishPage() {
             <Input id="song-search" autoFocus placeholder="Título o artista" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
             {searching && <Loader2Icon className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />}
           </div>
-          <ul className="divide-y rounded-xl border">
+          <ul className="divide-y overflow-hidden rounded-[22px] border">
             {shownResults.map((r) => (
               <li key={`${r.provider}:${r.providerTrackId}`} className="flex items-center gap-3 p-3">
                 {r.coverUrl ? <img src={r.coverUrl} alt="" className="size-12 rounded-md object-cover" /> : <div className="size-12 rounded-md bg-muted" />}
@@ -120,7 +120,7 @@ export default function PublishPage() {
           </p>
         </div>
       ) : (
-        <div className="flex items-center gap-3 rounded-xl border p-3">
+        <div className="flex items-center gap-3 rounded-[22px] border p-3">
           {track.coverUrl && <img src={track.coverUrl} alt="" className="size-14 rounded-md object-cover" />}
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium">{track.title}</div>

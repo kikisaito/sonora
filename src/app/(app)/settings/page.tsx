@@ -16,12 +16,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
-const ACCENTS = ["#ff5c8a", "#7c5cff", "#18c29c", "#ffb020", "#2ea8ff", "#ff6b3d", "#e94cf0", "#a3e635"];
+/** Acentos derivados de la identidad (todos se leen bien con texto tinta encima). */
+const ACCENTS = ["#ff5a36", "#d9a441", "#8fa3bc", "#e07a8f", "#9cb48a", "#b59cdb", "#6fc2b4", "#e8c9a0"];
 
 function Card({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 space-y-4 rounded-2xl bg-card p-5">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section id={id} className="scroll-mt-24 space-y-4 rounded-[26px] bg-card p-6 ring-1 ring-bone/[0.06]">
+      <h2 className="font-serif text-3xl">{title}</h2>
       {children}
     </section>
   );
@@ -475,7 +476,7 @@ export default function SettingsPage() {
   if (!me.data?.username) return null;
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold">Ajustes</h1>
+      <h1 className="font-serif text-5xl tracking-tight">Ajustes</h1>
       <ProfileSection username={me.data.username} />
       <AccountSection />
       <RequestsSection />

@@ -58,24 +58,31 @@ export function PostCard({ post: initial, queue, embedOpenByDefault }: { post: P
     }
   }
 
+  const playingHere = isCurrent && playing;
+
   return (
-    <article className="mb-4 break-inside-avoid overflow-hidden rounded-2xl bg-card transition hover:-translate-y-0.5">
-      <div className="group relative">
-        <Link href={`/p/${post.id}`} aria-label={`Ver ${post.song.title}`}>
+    <article className="group/card mb-5 break-inside-avoid overflow-hidden rounded-[26px] bg-card ring-1 ring-bone/[0.06] transition duration-300 hover:-translate-y-0.5 hover:ring-bone/[0.12]">
+      <div className="relative">
+        <Link href={`/p/${post.id}`} aria-label={`Ver ${post.song.title}`} className="block">
           {post.imageUrl ? (
             <img src={post.imageUrl} alt={`Portada de ${post.song.title}`} className="block min-h-48 w-full bg-muted object-cover" loading="lazy" />
           ) : (
-            <div className="grid aspect-square place-items-center bg-gradient-to-br from-primary/80 to-indigo-900 text-5xl">🎶</div>
+            <div className="surcos aspect-square bg-slate [--surcos-x:20%] [--surcos-y:90%]" />
           )}
         </Link>
+        {playingHere && (
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-ink/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-bone backdrop-blur">
+            <span className="size-1.5 animate-pulse rounded-full bg-primary" /> sonando
+          </span>
+        )}
         {mode === "preview" && (
           <Button
             size="icon"
-            aria-label={isCurrent && playing ? "Pausar" : "Reproducir"}
+            aria-label={playingHere ? "Pausar" : "Reproducir"}
             onClick={() => void play(post, queue)}
-            className="absolute bottom-3 right-3 size-12 rounded-full shadow-lg opacity-90 transition group-hover:opacity-100"
+            className="absolute bottom-4 right-4 size-12 rounded-full shadow-[0_8px_24px_-6px_rgb(0_0_0/0.6)] transition group-hover/card:scale-105"
           >
-            {isCurrent && loading ? <Loader2Icon className="animate-spin" /> : isCurrent && playing ? <PauseIcon /> : <PlayIcon />}
+            {isCurrent && loading ? <Loader2Icon className="animate-spin" /> : playingHere ? <PauseIcon className="fill-current" /> : <PlayIcon className="ml-0.5 fill-current" />}
           </Button>
         )}
         {embedUrl && !embedOpen && (
@@ -83,24 +90,24 @@ export function PostCard({ post: initial, queue, embedOpenByDefault }: { post: P
             size="icon"
             aria-label="Abrir el reproductor"
             onClick={() => setEmbedOpen(true)}
-            className="absolute bottom-3 right-3 size-12 rounded-full shadow-lg opacity-90 transition group-hover:opacity-100"
+            className="absolute bottom-4 right-4 size-12 rounded-full shadow-[0_8px_24px_-6px_rgb(0_0_0/0.6)] transition group-hover/card:scale-105"
           >
-            <PlayIcon />
+            <PlayIcon className="ml-0.5 fill-current" />
           </Button>
         )}
       </div>
       {embedUrl && embedOpen && <EmbedPlayer url={embedUrl} title={post.song.title} postId={post.id} compact={!embedOpenByDefault} />}
 
-      <div className="space-y-3 p-3.5">
-        <div>
-          <Link href={`/song/${post.song.id}`} className="block font-semibold leading-tight hover:underline">
+      <div className="space-y-3.5 p-4">
+        <div className="space-y-0.5">
+          <Link href={`/song/${post.song.id}`} className="block text-[15px] font-bold leading-snug hover:underline">
             {post.song.title}
           </Link>
           <div className="text-sm text-muted-foreground">
             {post.song.artists.map((a, i) => (
               <span key={a.id}>
                 {i > 0 && ", "}
-                <Link href={`/artist/${a.id}`} className="hover:underline">
+                <Link href={`/artist/${a.id}`} className="hover:text-foreground">
                   {a.name}
                 </Link>
               </span>
@@ -109,44 +116,49 @@ export function PostCard({ post: initial, queue, embedOpenByDefault }: { post: P
         </div>
 
         {post.description && (
-          <div className="rounded-r-lg border-l-2 border-primary bg-muted px-2.5 py-2">
+          <div className="relative rounded-xl bg-bone/[0.04] py-2.5 pl-4 pr-3 text-[14px] leading-relaxed">
+            <span aria-hidden className="absolute bottom-2.5 left-0 top-2.5 w-[3px] rounded-full bg-primary" />
             <PostText post={post} />
           </div>
-        )}
-
-        {post.source && (
-          <p className="text-xs text-muted-foreground">
-            {mode === "embed"
-              ? post.source.provider === "itunes" ? "Reproductor de Apple Music · " : "Reproductor de Deezer · "
-              : post.source.provider === "itunes" ? "Vista previa cortesía de iTunes · " : "Vista previa de Deezer · "}
-            {post.source.url && (
-              <a href={post.source.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
-                {post.source.provider === "itunes" ? "Escuchar en Apple Music" : "Escuchar en Deezer"}
-              </a>
-            )}
-          </p>
         )}
 
         {post.song.genres.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {post.song.genres.slice(0, 3).map((g) => (
-              <Link key={g.id} href={`/?tab=explore&genre=${g.slug}`} className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground">
+              <Link
+                key={g.id}
+                href={`/?tab=explore&genre=${g.slug}`}
+                className="rounded-full border border-border px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground transition hover:border-bone/30 hover:text-foreground"
+              >
                 {g.name}
               </Link>
             ))}
           </div>
         )}
 
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        {post.source && (
+          <p className="font-mono text-[10.5px] leading-relaxed text-muted-foreground/80">
+            {mode === "embed"
+              ? post.source.provider === "itunes" ? "Reproductor de Apple Music · " : "Reproductor de Deezer · "
+              : post.source.provider === "itunes" ? "Vista previa cortesía de iTunes · " : "Vista previa de Deezer · "}
+            {post.source.url && (
+              <a href={post.source.url} target="_blank" rel="noopener noreferrer" className="underline decoration-bone/30 underline-offset-2 hover:text-foreground">
+                {post.source.provider === "itunes" ? "Escuchar en Apple Music" : "Escuchar en Deezer"}
+              </a>
+            )}
+          </p>
+        )}
+
+        <div className="flex items-center gap-1.5 border-t border-border/70 pt-3 text-sm text-muted-foreground">
           <Link href={`/u/${post.author.username}`} className="flex min-w-0 flex-1 items-center gap-2 hover:text-foreground">
-            <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} size={24} />
+            <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} size={26} />
             <span className="truncate">{post.author.displayName}</span>
           </Link>
           <button
             onClick={() => void toggle("like")}
             aria-pressed={post.viewer.liked}
             aria-label="Me gusta"
-            className={`flex items-center gap-1 rounded p-1 ${post.viewer.liked ? "text-primary" : "hover:text-foreground"}`}
+            className={`flex items-center gap-1 rounded-full px-1.5 py-1 font-mono text-xs transition ${post.viewer.liked ? "text-primary" : "hover:text-foreground"}`}
           >
             <HeartIcon className="size-4" fill={post.viewer.liked ? "currentColor" : "none"} />
             {post.stats.likes}
@@ -155,12 +167,12 @@ export function PostCard({ post: initial, queue, embedOpenByDefault }: { post: P
             onClick={() => void toggle("save")}
             aria-pressed={post.viewer.saved}
             aria-label="Guardar"
-            className={`rounded p-1 ${post.viewer.saved ? "text-primary" : "hover:text-foreground"}`}
+            className={`rounded-full p-1.5 transition ${post.viewer.saved ? "text-primary" : "hover:text-foreground"}`}
           >
             <BookmarkIcon className="size-4" fill={post.viewer.saved ? "currentColor" : "none"} />
           </button>
           <DropdownMenu>
-            <DropdownMenuTrigger className="rounded p-1 hover:text-foreground" aria-label="Más opciones">
+            <DropdownMenuTrigger className="rounded-full p-1.5 hover:text-foreground" aria-label="Más opciones">
               <MoreHorizontalIcon className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

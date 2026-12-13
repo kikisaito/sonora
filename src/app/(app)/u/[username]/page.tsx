@@ -76,15 +76,19 @@ function ProfilePageContent() {
   return (
     <div>
       <div
-        className="h-44 rounded-3xl bg-cover bg-center sm:h-56"
-        style={{ backgroundImage: p.bannerUrl ? `url(${p.bannerUrl})` : `linear-gradient(135deg, ${p.accentColor ?? "var(--brand)"}, #3a2bff)` }}
+        className={`h-44 rounded-[26px] bg-cover bg-center sm:h-60 ${p.bannerUrl ? "" : "surcos [--surcos-x:85%] [--surcos-y:110%]"}`}
+        style={
+          p.bannerUrl
+            ? { backgroundImage: `url(${p.bannerUrl})` }
+            : { backgroundColor: `color-mix(in oklab, ${p.accentColor ?? "var(--brand)"} 55%, #0f0e13)` }
+        }
       />
       <div className="-mt-16 flex flex-col items-center text-center">
         <UserAvatar name={p.displayName} url={p.avatarUrl} size={128} className="border-4 border-background" />
-        <h1 className="mt-3 flex items-center gap-2 text-3xl font-bold tracking-tight">
+        <h1 className="mt-4 flex items-center gap-2 font-serif text-5xl leading-none tracking-tight">
           {p.displayName} {p.isPrivate && <LockIcon className="size-5 text-muted-foreground" aria-label="Perfil privado" />}
         </h1>
-        <div className="text-muted-foreground">@{p.username}</div>
+        <div className="mt-1 font-mono text-sm text-muted-foreground">@{p.username}</div>
         {p.bio && <p className="mt-3 max-w-xl whitespace-pre-wrap">{p.bio}</p>}
         {p.location && (
           <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
@@ -93,7 +97,7 @@ function ProfilePageContent() {
         )}
         {p.anthem && (
           <p className="mt-1 text-sm text-muted-foreground">
-            🎧 La canción que me define:{" "}
+            <span className="cota mr-1">himno</span>{" "}
             <Link href={`/song/${p.anthem.id}`} className="font-medium text-foreground hover:underline">
               {p.anthem.title} — {p.anthem.artists.map((a) => a.name).join(", ")}
             </Link>
@@ -102,31 +106,34 @@ function ProfilePageContent() {
         {p.favoriteGenres.length > 0 && (
           <div className="mt-3 flex flex-wrap justify-center gap-1.5">
             {p.favoriteGenres.map((g) => (
-              <span key={g.id} className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
+              <span key={g.id} className="rounded-full border border-border px-2.5 py-0.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">
                 {g.name}
               </span>
             ))}
           </div>
         )}
-        <div className="mt-4 flex gap-6 text-sm">
-          <span>
-            <b className="block text-lg">{p.stats.posts}</b>publicaciones
+        <div className="mt-6 flex divide-x divide-border rounded-2xl ring-1 ring-border">
+          <span className="px-5 py-2.5">
+            <b className="block font-serif text-3xl font-normal leading-none">{p.stats.posts}</b>
+            <span className="cota">publicaciones</span>
           </span>
-          <button onClick={() => setPeople("followers")} className="hover:underline" disabled={!p.canViewFull}>
-            <b className="block text-lg">{p.stats.followers}</b>seguidores
+          <button onClick={() => setPeople("followers")} className="px-5 py-2.5 transition hover:bg-accent/50 disabled:hover:bg-transparent" disabled={!p.canViewFull}>
+            <b className="block font-serif text-3xl font-normal leading-none">{p.stats.followers}</b>
+            <span className="cota">seguidores</span>
           </button>
-          <button onClick={() => setPeople("following")} className="hover:underline" disabled={!p.canViewFull}>
-            <b className="block text-lg">{p.stats.following}</b>siguiendo
+          <button onClick={() => setPeople("following")} className="px-5 py-2.5 transition hover:bg-accent/50 disabled:hover:bg-transparent" disabled={!p.canViewFull}>
+            <b className="block font-serif text-3xl font-normal leading-none">{p.stats.following}</b>
+            <span className="cota">siguiendo</span>
           </button>
         </div>
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-5 flex items-center gap-2">
           {p.isMe ? (
             <Button asChild variant="secondary" className="rounded-full">
               <Link href="/settings">Editar perfil</Link>
             </Button>
           ) : (
             <>
-              <Button onClick={() => void toggleFollow()} variant={following === "none" ? "default" : "secondary"} className="rounded-full">
+              <Button onClick={() => void toggleFollow()} variant={following === "none" ? "default" : "secondary"} className="rounded-full px-6 font-bold">
                 {following === "accepted" ? "Siguiendo" : following === "pending" ? "Solicitud enviada" : p.relation?.followsYou ? "Seguir también" : "Seguir"}
               </Button>
               <DropdownMenu>
@@ -148,8 +155,8 @@ function ProfilePageContent() {
         {p.canViewFull ? (
           <PostFeed url={`/api/users/${username}/posts`} queryKey={["user-posts", username]} empty="Todavía no hay publicaciones." />
         ) : (
-          <div className="py-16 text-center text-muted-foreground">
-            <LockIcon className="mx-auto mb-2 size-8" />
+          <div className="surcos rounded-[26px] py-20 text-center text-muted-foreground ring-1 ring-bone/[0.05] [--surcos-y:50%]">
+            <LockIcon className="mx-auto mb-3 size-8 text-bone/70" />
             Este perfil es privado. Síguelo para ver lo que comparte.
           </div>
         )}

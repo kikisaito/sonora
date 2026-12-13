@@ -28,7 +28,7 @@ function PostPageContent() {
         </p>
       </div>
       <aside>
-        <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Le gusta a</h2>
+        <h2 className="cota mb-3">Le gusta a</h2>
         <ul className="space-y-2">
           {likers.data?.items.map((u) => (
             <li key={u.id}>

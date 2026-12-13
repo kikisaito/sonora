@@ -30,19 +30,19 @@ export function Suggestions() {
   }
 
   return (
-    <section aria-labelledby="pymk" className="mb-6">
-      <h2 id="pymk" className="mb-3 text-sm font-semibold text-muted-foreground">
+    <section aria-labelledby="pymk" className="mb-9">
+      <h2 id="pymk" className="cota mb-3">
         Personas que quizá conozcas
       </h2>
       <div className="flex gap-3 overflow-x-auto pb-2 [scrollbar-width:none]">
         {q.data.map((s) => (
-          <div key={s.user.id} className="relative flex w-44 shrink-0 flex-col items-center gap-2 rounded-2xl bg-card p-4 text-center">
+          <div key={s.user.id} className="relative flex w-44 shrink-0 flex-col items-center gap-2 rounded-[22px] bg-card p-4 text-center ring-1 ring-bone/[0.06]">
             <button onClick={() => void act(s, "dismiss")} className="absolute right-2 top-2 text-muted-foreground hover:text-foreground" aria-label={`Descartar a ${s.user.displayName}`}>
               <XIcon className="size-4" />
             </button>
             <Link href={`/u/${s.user.username}`} className="flex flex-col items-center gap-2">
               <UserAvatar name={s.user.displayName} url={s.user.avatarUrl} size={56} />
-              <span className="line-clamp-1 font-medium">{s.user.displayName}</span>
+              <span className="line-clamp-1 font-bold">{s.user.displayName}</span>
             </Link>
             <span className="line-clamp-2 text-xs text-muted-foreground">
               {s.mutualCount > 0
@@ -51,7 +51,7 @@ export function Suggestions() {
                   ? `También le gusta ${s.sharedGenres.map((g) => g.name).join(", ")}`
                   : "Gustos parecidos"}
             </span>
-            <Button size="sm" className="mt-auto w-full rounded-full" onClick={() => void act(s, "follow")}>
+            <Button size="sm" variant="outline" className="mt-auto w-full rounded-full border-bone/25 bg-transparent font-bold hover:border-primary hover:bg-primary hover:text-primary-foreground" onClick={() => void act(s, "follow")}>
               Seguir
             </Button>
           </div>

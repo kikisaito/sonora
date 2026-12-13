@@ -15,6 +15,10 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
+const CHIP = "shrink-0 rounded-full border px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] transition";
+const CHIP_ON = "border-primary bg-primary text-primary-foreground";
+const CHIP_OFF = "border-border text-muted-foreground hover:border-bone/30 hover:text-foreground";
+
 function Home() {
   const params = useSearchParams();
   const router = useRouter();
@@ -26,26 +30,33 @@ function Home() {
 
   return (
     <>
-      <Tabs value={tab} onValueChange={(v) => go(v as Tab)} className="mb-4">
-        <TabsList>
-          {TABS.map((t) => (
-            <TabsTrigger key={t.value} value={t.value}>
-              {t.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+        <Tabs value={tab} onValueChange={(v) => go(v as Tab)}>
+          <TabsList className="h-auto gap-1 bg-transparent p-0 sm:gap-3">
+            {TABS.map((t) => (
+              <TabsTrigger
+                key={t.value}
+                value={t.value}
+                className="relative h-auto rounded-none border-0 bg-transparent px-2 pb-2 pt-0 font-serif text-[2rem] font-normal leading-none text-muted-foreground/60 shadow-none transition hover:text-muted-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none data-[state=active]:after:absolute data-[state=active]:after:bottom-0 data-[state=active]:after:left-1/2 data-[state=active]:after:size-1.5 data-[state=active]:after:-translate-x-1/2 data-[state=active]:after:rounded-full data-[state=active]:after:bg-primary sm:text-[2.6rem] dark:data-[state=active]:bg-transparent dark:data-[state=active]:border-0"
+              >
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <span className="cota hidden pb-3 sm:block">{tab === "for-you" ? "fig. — hecho para ti" : tab === "following" ? "fig. — quienes sigues" : "fig. — todo el muro"}</span>
+      </div>
 
       {tab === "explore" && (
-        <div className="mb-5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Filtrar por género">
-          <button onClick={() => go("explore")} className={`shrink-0 rounded-full border px-3 py-1 text-sm ${!genre ? "border-foreground bg-foreground text-background" : "text-muted-foreground"}`}>
+        <div className="mb-7 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Filtrar por género">
+          <button onClick={() => go("explore")} className={`${CHIP} ${!genre ? CHIP_ON : CHIP_OFF}`}>
             Todos
           </button>
           {genres.data?.map((g) => (
             <button
               key={g.id}
               onClick={() => go("explore", g.slug)}
-              className={`shrink-0 rounded-full border px-3 py-1 text-sm ${genre === g.slug ? "border-foreground bg-foreground text-background" : "text-muted-foreground"}`}
+              className={`${CHIP} ${genre === g.slug ? CHIP_ON : CHIP_OFF}`}
             >
               {g.name}
             </button>

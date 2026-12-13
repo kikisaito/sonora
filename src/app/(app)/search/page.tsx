@@ -13,7 +13,7 @@ function Section({ title, children, show }: { title: string; children: React.Rea
   if (!show) return null;
   return (
     <section className="mb-8">
-      <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+      <h2 className="mb-4 font-serif text-3xl">{title}</h2>
       {children}
     </section>
   );
@@ -30,7 +30,7 @@ function Results() {
 
   return (
     <div>
-      <h1 className="mb-6 text-2xl font-bold">Resultados para “{q}”</h1>
+      <h1 className="mb-8 font-serif text-5xl tracking-tight">Resultados para “{q}”</h1>
       {nothing && <p className="text-muted-foreground">No encontramos nada. Prueba con otras palabras.</p>}
       <Section title="Personas" show={d.users.length > 0}>
         <div className="flex flex-wrap gap-3">

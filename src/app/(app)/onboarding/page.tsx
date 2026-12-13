@@ -61,7 +61,7 @@ export default function OnboardingPage() {
   return (
     <form onSubmit={(e) => void submit(e)} className="mx-auto max-w-2xl space-y-8">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Bienvenido a Sonora</h1>
+        <h1 className="font-serif text-5xl leading-[0.95] tracking-tight">Bienvenido a Sonora</h1>
         <p className="text-muted-foreground">Dos cosas y empezamos.</p>
       </div>
 

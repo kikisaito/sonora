@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { PlayerBar } from "./player-bar";
 import { UserAvatar } from "./user-avatar";
+import { Logo, LogoMark } from "@/components/brand/logo";
 
 /**
  * Protección de las páginas: sin sesión → /login; sin onboarding →
@@ -30,10 +31,16 @@ function AuthGate() {
   }, [me.isPending, me.data, pathname, router]);
   const ready = !!me.data && (me.data.onboarded || pathname === "/onboarding");
   if (ready) return null;
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-background text-muted-foreground">Cargando…</div>;
+  return <LoadingCover />;
 }
 
-const LoadingCover = () => <div className="fixed inset-0 z-50 grid place-items-center bg-background text-muted-foreground">Cargando…</div>;
+function LoadingCover() {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-background" role="status" aria-label="Cargando">
+      <LogoMark className="size-14 animate-[spin_3s_linear_infinite] text-bone/70" />
+    </div>
+  );
+}
 
 /** Estructura de la app con sesión: cabecera, contenido y reproductor. */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -61,11 +68,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Suspense fallback={<LoadingCover />}>
         <AuthGate />
       </Suspense>
-      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-          <Link href="/" className="flex items-center gap-2 text-xl font-extrabold tracking-tight">
-            <span className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground">♪</span>
-            <span className="hidden sm:inline">Sonora</span>
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-5">
+          <Link href="/" aria-label="Sonora, inicio" className="shrink-0">
+            <span className="hidden sm:block">
+              <Logo />
+            </span>
+            <span className="sm:hidden">
+              <Logo compact />
+            </span>
           </Link>
           <form
             className="relative max-w-xl flex-1"
@@ -76,9 +87,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }}
           >
             <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Canciones, artistas, personas, #hashtags…" className="rounded-full pl-9" aria-label="Buscar" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Canciones, artistas, personas, #hashtags…" className="h-10 rounded-full border-transparent bg-card pl-9 placeholder:text-muted-foreground/70 focus-visible:border-border" aria-label="Buscar" />
           </form>
-          <Button asChild className="rounded-full">
+          <Button asChild className="h-10 rounded-full px-4 font-bold">
             <Link href="/publish">
               <PlusIcon /> <span className="hidden sm:inline">Publicar</span>
             </Link>
@@ -120,12 +131,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </div>
         {account?.mustEnableMfa && (
-          <div className="bg-amber-500/15 px-4 py-2 text-center text-sm">
+          <div className="bg-ochre/15 px-4 py-2 text-center text-sm">
             Eres parte del staff: <Link href="/settings#seguridad" className="font-semibold underline">activa la verificación en dos pasos</Link> para usar las herramientas de moderación.
           </div>
         )}
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
       <PlayerBar />
     </div>
   );

@@ -82,7 +82,7 @@ export default function LibraryPage() {
   const [tab, setTab] = useState<"likes" | "saves" | "trash">("likes");
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold">Tu biblioteca</h1>
+      <h1 className="mb-6 font-serif text-5xl tracking-tight">Tu biblioteca</h1>
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mb-6">
         <TabsList>
           <TabsTrigger value="likes">Me gusta</TabsTrigger>

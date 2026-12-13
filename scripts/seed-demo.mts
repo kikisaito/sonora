@@ -40,41 +40,41 @@ interface Persona {
 }
 
 const PEOPLE: Persona[] = [
-  { username: "ana.vinilos", name: "Ana Vinilos", bio: "Coleccionista de vinilos y de canciones que nadie conoce (todavía).", location: "CDMX", accent: "#ff5c8a", genres: ["indie", "alternativo", "pop"], posts: [
+  { username: "ana.vinilos", name: "Ana Vinilos", bio: "Coleccionista de vinilos y de canciones que nadie conoce (todavía).", location: "CDMX", accent: "#ff5a36", genres: ["indie", "alternativo", "pop"], posts: [
     { q: "tame impala the less i know the better", text: "El bajo de esta canción es de los más reconocibles de la década. #indie #bajo" },
     { q: "arctic monkeys do i wanna know", text: "Ese riff empieza y ya sabes qué canción es. Perfecta para manejar de noche #nocturna" },
   ] },
-  { username: "mateo.beats", name: "Mateo Ríos", bio: "Productor de fin de semana. Si tiene sintes, me interesa.", location: "Guadalajara", accent: "#7c5cff", genres: ["electronica", "dance", "hip-hop"], posts: [
+  { username: "mateo.beats", name: "Mateo Ríos", bio: "Productor de fin de semana. Si tiene sintes, me interesa.", location: "Guadalajara", accent: "#b59cdb", genres: ["electronica", "dance", "hip-hop"], posts: [
     { q: "daft punk get lucky", text: "Nile Rodgers grabó la guitarra en una sola tarde. #funk #electronica" },
     { q: "disclosure latch", text: "Uno de los mejores drops vocales que existen. @ana.vinilos esta te va a gustar" },
   ] },
-  { username: "valen.salsa", name: "Valentina Ortiz", bio: "Bailo todo lo que tenga clave. 💃", location: "Cali", accent: "#ffb020", genres: ["salsa", "latina", "cumbia"], posts: [
+  { username: "valen.salsa", name: "Valentina Ortiz", bio: "Bailo todo lo que tenga clave. 💃", location: "Cali", accent: "#d9a441", genres: ["salsa", "latina", "cumbia"], posts: [
     { q: "hector lavoe el cantante", text: "Rubén Blades la escribió, pero Lavoe la hizo suya. #salsa #clasico" },
     { q: "celia cruz la vida es un carnaval", text: "Para los días difíciles. ¡Azúcar! #latina" },
   ] },
-  { username: "nico.lofi", name: "Nico Paz", bio: "Música para estudiar, leer y no pensar demasiado.", location: "Montevideo", accent: "#18c29c", genres: ["lo-fi", "jazz", "ambient"], posts: [
+  { username: "nico.lofi", name: "Nico Paz", bio: "Música para estudiar, leer y no pensar demasiado.", location: "Montevideo", accent: "#6fc2b4", genres: ["lo-fi", "jazz", "ambient"], posts: [
     { q: "nujabes aruarian dance", text: "Nujabes inventó medio género sin proponérselo. #lofi #jazz" },
     { q: "bill evans waltz for debby", text: "Grabada en vivo en el Village Vanguard; se oyen los vasos de fondo. #jazz" },
   ] },
-  { username: "carla.rock", name: "Carla Méndez", bio: "Guitarra, distorsión y conciertos en primera fila.", location: "Monterrey", accent: "#ff6b3d", genres: ["rock", "metal", "punk"], posts: [
+  { username: "carla.rock", name: "Carla Méndez", bio: "Guitarra, distorsión y conciertos en primera fila.", location: "Monterrey", accent: "#ff5a36", genres: ["rock", "metal", "punk"], posts: [
     { q: "soda stereo de musica ligera", text: "\"Gracias totales\" — el último concierto. #rock #rockenespañol" },
     { q: "the strokes last nite", text: "Grabada casi en directo, con todos tocando a la vez. #indie #rock" },
   ] },
-  { username: "dani.kpop", name: "Daniela Kim", bio: "Coreografías, fancams y mucho K-Pop.", location: "Bogotá", accent: "#e94cf0", genres: ["k-pop", "pop", "dance"], posts: [
+  { username: "dani.kpop", name: "Daniela Kim", bio: "Coreografías, fancams y mucho K-Pop.", location: "Bogotá", accent: "#e07a8f", genres: ["k-pop", "pop", "dance"], posts: [
     { q: "newjeans hype boy", text: "El video tiene 4 versiones distintas, una por cada perspectiva. #kpop" },
   ] },
-  { username: "leo.folk", name: "Leo Andrade", bio: "Canciones con historia y guitarra acústica.", location: "Quito", accent: "#a3e635", genres: ["folk", "cantautor", "indie"], isPrivate: true, posts: [
+  { username: "leo.folk", name: "Leo Andrade", bio: "Canciones con historia y guitarra acústica.", location: "Quito", accent: "#9cb48a", genres: ["folk", "cantautor", "indie"], isPrivate: true, posts: [
     { q: "mercedes sosa gracias a la vida", text: "Violeta Parra la escribió poco antes de morir. Pesa cada palabra.", visibility: "followers" },
   ] },
-  { username: "sofi.pop", name: "Sofía Luna", bio: "Pop sin culpa. Si es pegajosa, la comparto.", location: "Madrid", accent: "#2ea8ff", genres: ["pop", "rnb", "dance"], posts: [
+  { username: "sofi.pop", name: "Sofía Luna", bio: "Pop sin culpa. Si es pegajosa, la comparto.", location: "Madrid", accent: "#8fa3bc", genres: ["pop", "rnb", "dance"], posts: [
     { q: "dua lipa levitating", text: "La versión con DaBaby no, la original. #pop #disco" },
     { q: "rosalia despecha", text: "Mamiii. Nada más que decir #verano" },
   ] },
-  { username: "tomas.clasica", name: "Tomás Herrera", bio: "Música clásica para gente que cree que no le gusta la música clásica.", location: "Santiago", accent: "#7c5cff", genres: ["clasica", "bandas-sonoras", "ambient"], posts: [
+  { username: "tomas.clasica", name: "Tomás Herrera", bio: "Música clásica para gente que cree que no le gusta la música clásica.", location: "Santiago", accent: "#b59cdb", genres: ["clasica", "bandas-sonoras", "ambient"], posts: [
     { q: "debussy clair de lune", text: "Debussy la revisó durante 15 años antes de publicarla. #clasica #piano" },
     { q: "hans zimmer time inception", text: "Toda la pieza sale de cuatro acordes que se repiten. #bandasonora" },
   ] },
-  { username: "rafa.reggaeton", name: "Rafa Cruz", bio: "Perreo con fundamento histórico.", location: "San Juan", accent: "#ff5c8a", genres: ["reggaeton", "latina", "hip-hop"], posts: [
+  { username: "rafa.reggaeton", name: "Rafa Cruz", bio: "Perreo con fundamento histórico.", location: "San Juan", accent: "#e07a8f", genres: ["reggaeton", "latina", "hip-hop"], posts: [
     { q: "daddy yankee gasolina", text: "La que llevó el reggaetón a todo el mundo en 2004. #reggaeton #clasico" },
     { q: "bad bunny titi me pregunto", text: "Tiene como cuatro canciones en una. #reggaeton" },
   ] },

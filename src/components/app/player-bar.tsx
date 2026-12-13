@@ -8,7 +8,35 @@ import { Button } from "@/components/ui/button";
 
 const fmt = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
 
-/** Reproductor fijo abajo: sigue sonando al navegar (vive en el layout). */
+const BARS = 72;
+
+/**
+ * La onda de los 30 s (lámina de identidad, fig. 4): barras deterministas a
+ * partir del id del post (no es el audio real: es su firma visual). Lo ya
+ * escuchado en hueso, el cabezal en el color de acento.
+ */
+function Wave({ seed, progress, children }: { seed: string; progress: number; children: React.ReactNode }) {
+  let h = 0;
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const bars = Array.from({ length: BARS }, (_, k) => {
+    const t = k / (BARS - 1);
+    const env = Math.sin(Math.PI * t) ** 0.5;
+    const n = Math.abs(Math.sin(k * 0.37 + (h % 97)) * Math.cos(k * 0.091 + (h % 13)));
+    return Math.max(0.12, env * (0.35 + 0.65 * n));
+  });
+  const p = Math.min(Math.max(progress, 0), 1);
+  return (
+    <div className="relative flex h-8 flex-1 items-center gap-[2px]">
+      {bars.map((a, k) => (
+        <span key={k} className={`w-full rounded-full transition-colors ${k / BARS <= p ? "bg-bone" : "bg-bone/20"}`} style={{ height: `${a * 100}%` }} />
+      ))}
+      <span aria-hidden className="pointer-events-none absolute -bottom-0.5 -top-0.5 w-[2px] rounded-full bg-primary" style={{ left: `${p * 100}%` }} />
+      {children}
+    </div>
+  );
+}
+
+/** Reproductor flotante abajo: sigue sonando al navegar (vive en el layout). */
 export function PlayerBar() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const { current, playing, loading, error, toggle, next, prev, setAudio, setPlaying, addListened } = usePlayer();
@@ -57,29 +85,33 @@ export function PlayerBar() {
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
       />
       {current && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur" role="region" aria-label="Reproductor">
-          <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2.5">
-            <Link href={`/p/${current.id}`} className="flex min-w-0 flex-1 items-center gap-3 sm:w-72 sm:flex-none">
-              {current.imageUrl && <img src={current.imageUrl} alt="" className="size-12 rounded-lg object-cover" />}
+        <div className="fixed inset-x-2 bottom-2 z-40 sm:inset-x-4 sm:bottom-4" role="region" aria-label="Reproductor">
+          <div className="mx-auto flex max-w-5xl items-center gap-3 rounded-[22px] bg-popover/95 px-3 py-2.5 shadow-[0_20px_50px_-12px_rgb(0_0_0/0.7)] ring-1 ring-bone/[0.08] backdrop-blur-xl sm:gap-5 sm:px-4">
+            <Link href={`/p/${current.id}`} className="flex min-w-0 flex-1 items-center gap-3 sm:w-64 sm:flex-none">
+              {current.imageUrl ? (
+                <img src={current.imageUrl} alt="" className={`size-11 rounded-full object-cover ring-2 ring-bone/10 ${playing ? "animate-[spin_12s_linear_infinite]" : ""}`} />
+              ) : (
+                <span className="surcos size-11 rounded-full bg-slate" />
+              )}
               <div className="min-w-0">
-                <div className="truncate font-medium">{current.song.title}</div>
-                <div className="truncate text-sm text-muted-foreground">{error ?? current.song.artists.map((a) => a.name).join(", ")}</div>
+                <div className="truncate text-sm font-bold">{current.song.title}</div>
+                <div className="truncate text-xs text-muted-foreground">{error ?? current.song.artists.map((a) => a.name).join(", ")}</div>
               </div>
             </Link>
-            <div className="flex flex-col items-center gap-1 sm:flex-1">
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" size="icon" onClick={prev} aria-label="Anterior">
-                  <SkipBackIcon />
-                </Button>
-                <Button size="icon" className="rounded-full" onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"} disabled={!!error}>
-                  {loading ? <Loader2Icon className="animate-spin" /> : playing ? <PauseIcon /> : <PlayIcon />}
-                </Button>
-                <Button variant="ghost" size="icon" onClick={next} aria-label="Siguiente">
-                  <SkipForwardIcon />
-                </Button>
-              </div>
-              <div className="hidden w-full max-w-md items-center gap-2 text-xs text-muted-foreground sm:flex">
-                <span>{fmt(time)}</span>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="icon" onClick={prev} aria-label="Anterior" className="hidden rounded-full sm:inline-flex">
+                <SkipBackIcon className="fill-current" />
+              </Button>
+              <Button size="icon" className="size-11 rounded-full" onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"} disabled={!!error}>
+                {loading ? <Loader2Icon className="animate-spin" /> : playing ? <PauseIcon className="fill-current" /> : <PlayIcon className="ml-0.5 fill-current" />}
+              </Button>
+              <Button variant="ghost" size="icon" onClick={next} aria-label="Siguiente" className="rounded-full">
+                <SkipForwardIcon className="fill-current" />
+              </Button>
+            </div>
+            <div className="hidden min-w-0 flex-1 items-center gap-3 font-mono text-[11px] text-muted-foreground sm:flex">
+              <span className="w-9 text-right tabular-nums">{fmt(time)}</span>
+              <Wave seed={current.id} progress={duration ? time / duration : 0}>
                 <input
                   type="range"
                   min={0}
@@ -90,13 +122,13 @@ export function PlayerBar() {
                   onChange={(e) => {
                     if (audioRef.current) audioRef.current.currentTime = Number(e.target.value);
                   }}
-                  className="flex-1 accent-[var(--brand)]"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 />
-                <span>{fmt(duration)}</span>
-              </div>
+              </Wave>
+              <span className="w-9 tabular-nums">{fmt(duration)}</span>
             </div>
-            <label className="hidden w-32 items-center gap-2 text-muted-foreground md:flex">
-              <Volume2Icon className="size-4" />
+            <label className="hidden w-28 items-center gap-2 text-muted-foreground lg:flex">
+              <Volume2Icon className="size-4 shrink-0" />
               <input
                 type="range"
                 min={0}

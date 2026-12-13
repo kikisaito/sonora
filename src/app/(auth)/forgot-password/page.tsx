@@ -25,7 +25,7 @@ export default function ForgotPasswordPage() {
     return (
       <div className="space-y-3 text-center">
         <div className="text-4xl">📬</div>
-        <h1 className="text-xl font-bold">Revisa tu correo</h1>
+        <h1 className="font-serif text-4xl leading-tight">Revisa tu correo</h1>
         <p className="text-sm text-muted-foreground">Si hay una cuenta con ese email, te enviamos un enlace para elegir una contraseña nueva.</p>
         <Link href="/login" className="inline-block text-sm text-primary hover:underline">
           Volver a entrar
@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4">
-      <h1 className="text-xl font-bold">Recuperar contraseña</h1>
+      <h1 className="font-serif text-4xl leading-tight">Recuperar contraseña</h1>
       <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
         <Input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />

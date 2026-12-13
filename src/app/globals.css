@@ -7,9 +7,18 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
-  --font-heading: var(--font-sans);
+  /* Identidad «Surco Cartográfico» (docs/identidad/sonora-identidad.png) */
+  --font-sans: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif-face), Georgia, serif;
+  --font-mono: var(--font-mono-face), ui-monospace, Menlo, Consolas, monospace;
+  --font-heading: var(--font-serif);
+  --color-ink: #0f0e13;
+  --color-graphite: #1e1c24;
+  --color-bone: #ede6d8;
+  --color-verm: #ff5a36;
+  --color-ochre: #d9a441;
+  --color-slate: #5b6b7f;
+  --color-brand: var(--brand);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -84,25 +93,26 @@
 }
 
 .dark {
-  /* Tema de Sonora (oscuro, como el prototipo). --brand lo cambia cada usuario (color de acento). */
-  --brand: #ff5c8a;
-  --background: #0e0e12;
-  --foreground: #f1f1f4;
-  --card: #17171d;
-  --card-foreground: #f1f1f4;
-  --popover: #1f1f27;
-  --popover-foreground: #f1f1f4;
+  /* Paleta «Surco Cartográfico». --brand es el acento: bermellón por defecto,
+     cada persona puede cambiarlo en Ajustes. */
+  --brand: #ff5a36;
+  --background: #0f0e13; /* tinta */
+  --foreground: #ede6d8; /* hueso */
+  --card: #1e1c24; /* grafito */
+  --card-foreground: #ede6d8;
+  --popover: #24222b;
+  --popover-foreground: #ede6d8;
   --primary: var(--brand);
-  --primary-foreground: #ffffff;
-  --secondary: #1f1f27;
-  --secondary-foreground: #f1f1f4;
-  --muted: #1f1f27;
-  --muted-foreground: #9a9aa8;
-  --accent: #26262f;
-  --accent-foreground: #f1f1f4;
-  --destructive: #ff6b6b;
-  --border: #2a2a34;
-  --input: #2a2a34;
+  --primary-foreground: #0f0e13;
+  --secondary: #26232d;
+  --secondary-foreground: #ede6d8;
+  --muted: #1e1c24;
+  --muted-foreground: #a29d92;
+  --accent: #2a2731;
+  --accent-foreground: #ede6d8;
+  --destructive: #e5484d;
+  --border: #2c2932;
+  --input: #2c2932;
   --ring: var(--brand);
   --radius: 0.9rem;
 }
@@ -116,5 +126,23 @@
   }
   html {
     @apply font-sans;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--brand) 45%, transparent);
+  }
+}
+
+@layer components {
+  /* Surcos: anillos finos concéntricos, la textura de la identidad */
+  .surcos {
+    background-image: repeating-radial-gradient(
+      circle at var(--surcos-x, 50%) var(--surcos-y, 115%),
+      transparent 0 11px,
+      color-mix(in oklab, var(--color-bone) 7%, transparent) 11px 12px
+    );
+  }
+  /* Etiqueta clínica en monoespaciada (cotas, contadores, "fig.") */
+  .cota {
+    @apply font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground;
   }
 }
