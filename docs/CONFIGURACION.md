@@ -63,7 +63,18 @@ Mientras no haya respuesta, puedes lanzar con los **reproductores oficiales**: p
 - indicar quién es el responsable legal del tratamiento de datos;
 - si cambias algo importante, sube `TERMS_VERSION` en `src/server/modules/users/schemas.ts`: la app pedirá aceptarlos de nuevo.
 
-## 7. Al elegir alojamiento
+## 7. Entorno de pruebas desplegado (13/12/2026)
+
+| Pieza | Dónde |
+|-------|-------|
+| Web | Vercel, proyecto `sonora-musica`: https://sonora-musica-amber.vercel.app |
+| API, worker, Postgres, bucket `sonora-media` y correo `sonora-mail` | Railway, proyecto «ethicode» (renómbralo a «sonora» en su panel) |
+| Correo de pruebas (Mailpit) | https://sonora-mail-production.up.railway.app — usuario y contraseña en la variable `MP_UI_AUTH` del servicio `sonora-mail` |
+| Contraseña de las 10 cuentas demo (`<usuario-con-guiones>@demo.sonora.test`) | Variable `DEMO_PASSWORD` del servicio `sonora-worker` |
+
+Para que deje de sembrar datos demo, borra `SEED_ALLOW_REMOTE` del worker. El repositorio es **público** (Railway no tenía acceso al privado).
+
+## 8. Al elegir alojamiento
 
 Se despliegan **dos aplicaciones** (ver [ARQUITECTURA.md](ARQUITECTURA.md)):
 - **API** en `api.musica.kikisait0.me` (imagen `apps/api/Dockerfile`), con `API_URL` y `WEB_URL`, más el **worker** (`--target worker`).

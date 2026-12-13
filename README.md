@@ -24,6 +24,7 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 | [docs/REQUISITOS.md](docs/REQUISITOS.md) | Alcance del MVP, roles, historias de usuario y reglas de negocio |
 | [docs/DISENO_BD.md](docs/DISENO_BD.md) | Diseño de la base de datos (v0.2, tras la prueba de estrés) |
 | [docs/STACK.md](docs/STACK.md) | Stack tecnológico y alternativas descartadas |
+| [docs/DOCUMENTACION_TECNICA.md](docs/DOCUMENTACION_TECNICA.md) | **Documento único**: diagramas de la BD, arquitectura del back, cada módulo y estructura del front |
 | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Arquitectura limpia: paquetes, capas, frontera web/API, sesiones y CORS |
 | [docs/BACKEND.md](docs/BACKEND.md) | Arquitectura del backend, API de cada módulo y algoritmos |
 | [docs/SEGURIDAD.md](docs/SEGURIDAD.md) | Pruebas de estrés y seguridad, hardening OWASP y riesgos que quedan |

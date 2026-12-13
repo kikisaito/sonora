@@ -1,0 +1,584 @@
+# Sonora: documentación técnica
+
+> 13/12/2026. Base de datos, arquitectura del backend, qué hace cada módulo y cómo está organizado el frontend, en un solo documento. Los diagramas usan Mermaid: GitHub y la mayoría de editores los dibujan.
+
+## Índice
+
+1. [Visión general](#1-visión-general)
+2. [Base de datos](#2-base-de-datos)
+3. [Arquitectura del backend](#3-arquitectura-del-backend)
+4. [Módulos del backend](#4-módulos-del-backend)
+5. [Frontend](#5-frontend)
+6. [Despliegue](#6-despliegue)
+
+---
+
+## 1. Visión general
+
+Sonora es una red social para descubrir música. Cada publicación es una canción (con su preview de 30 s), una foto y un dato. Se explora en un lienzo infinito, se sigue a gente y cada persona arma su propio espacio en el perfil.
+
+El código es un **monorepo con tres paquetes**:
+
+| Paquete | Qué es | Tecnología |
+|---------|--------|------------|
+| `apps/api` | API HTTP y worker. **Único dueño de los datos** | Next.js (solo rutas `/api`), TypeScript, Kysely, Better Auth, pg-boss |
+| `apps/web` | Interfaz. Solo pantallas; los datos llegan por HTTP | Next.js, React, TanStack Query, Zustand, Tailwind, shadcn/ui |
+| `packages/contracts` | Contrato HTTP: solo tipos | TypeScript |
+
+```mermaid
+flowchart LR
+  U([Navegador]) -->|HTTPS| W[Web<br/>apps/web]
+  W -->|/api/* por HTTP| A[API<br/>apps/api]
+  A --> PG[(PostgreSQL 17)]
+  A --> S3[(Almacenamiento S3<br/>imágenes)]
+  A --> M[SMTP<br/>correos]
+  A --> DZ[Deezer / iTunes<br/>catálogo y previews]
+  K[Worker<br/>pg-boss] --> PG
+  K --> S3
+  U -.->|audio de la preview| CDN[CDN del proveedor]
+  C{{"@sonora/contracts<br/>(tipos)"}} -.-> W
+  C -.-> A
+```
+
+**Regla de dependencias:** la web y la API dependen del contrato; la web **nunca** importa nada de la API (lo impide ESLint) y la API comprueba en compilación que sus respuestas encajan con el contrato.
+
+---
+
+## 2. Base de datos
+
+PostgreSQL 17. **45 tablas** en 15 migraciones SQL (`apps/api/db/migrations`). Identificadores `uuid_v7` (ordenados en el tiempo). La **privacidad se decide en la base de datos**, con funciones SQL, no en el código de la aplicación.
+
+### 2.1 Mapa por dominios
+
+```mermaid
+flowchart TB
+  subgraph Catálogo
+    songs; artists; provider_tracks; genres
+  end
+  subgraph Personas
+    users; user_stats; sessions; user_identities
+  end
+  subgraph Social
+    follows; audience_groups
+  end
+  subgraph Publicaciones
+    posts; post_stats; hashtags
+  end
+  subgraph Interacciones
+    likes; saves; plays
+  end
+  subgraph Recomendaciones
+    user_genre_affinity; user_similarity; pymk_suggestions
+  end
+  subgraph Moderación
+    reports; moderation_log
+  end
+  subgraph Perfil
+    profile_tiles; profile_status
+  end
+  Personas --> Social --> Publicaciones
+  Catálogo --> Publicaciones --> Interacciones --> Recomendaciones
+  Personas --> Perfil
+  Catálogo --> Perfil
+  Publicaciones --> Moderación
+```
+
+### 2.2 Catálogo de música
+
+Una **canción canónica** (`songs`) puede venir de varios proveedores (`provider_tracks`): así la misma canción de Deezer y de iTunes es una sola. Se unen por ISRC y por nombre normalizado; si se detecta un duplicado tarde, `merged_into_id` apunta a la canción que sobrevive.
+
+```mermaid
+erDiagram
+  songs ||--o{ provider_tracks : "se escucha en"
+  songs ||--o{ song_artists : "la interpretan"
+  artists ||--o{ song_artists : "interpreta"
+  songs ||--o{ song_genres : "pertenece a"
+  genres ||--o{ song_genres : "agrupa"
+  genres ||--o{ genre_aliases : "nombres del proveedor"
+  artists ||--o{ artist_aliases : "ids del proveedor"
+  songs |o--o| songs : "merged_into_id"
+  artists |o--o| artists : "merged_into_id"
+
+  songs {
+    uuid id PK
+    text isrc
+    text title
+    text album_title
+    text cover_url
+    int duration_ms
+    int public_post_count
+    uuid merged_into_id FK
+  }
+  provider_tracks {
+    uuid id PK
+    uuid song_id FK
+    enum provider "deezer | itunes"
+    text provider_track_id
+    text preview_url
+    timestamptz preview_expires_at
+    enum availability
+  }
+  artists {
+    uuid id PK
+    text name
+    text normalized_name
+    text image_url
+    int public_post_count
+  }
+  song_artists {
+    uuid song_id FK
+    uuid artist_id FK
+    smallint position
+    boolean is_main
+  }
+  genres {
+    smallint id PK
+    text name
+    text slug
+  }
+```
+
+### 2.3 Personas, sesiones y seguridad de acceso
+
+```mermaid
+erDiagram
+  users ||--|| user_stats : "contadores"
+  users ||--o{ user_identities : "email/contraseña o Google"
+  users ||--o{ sessions : "sesiones"
+  users ||--o| two_factors : "MFA (TOTP)"
+  users ||--o{ passkeys : "passkeys"
+  users ||--o{ user_favorite_genres : "géneros favoritos"
+  genres ||--o{ user_favorite_genres : ""
+  users ||--o{ username_reservations : "@usuario reservado 30 días"
+  songs |o--o{ users : "anthem_song_id"
+
+  users {
+    uuid id PK
+    citext email
+    boolean email_verified
+    citext username
+    text display_name
+    text bio
+    text avatar_path
+    text banner_path
+    char accent_color
+    boolean is_private
+    enum role "user | admin | dev"
+    enum status "active | deactivated | suspended"
+    boolean two_factor_enabled
+    timestamptz onboarding_completed_at
+  }
+  user_identities {
+    uuid id PK
+    uuid user_id FK
+    text provider_id
+    text password_hash
+  }
+  sessions {
+    uuid id PK
+    uuid user_id FK
+    text token
+    timestamptz expires_at
+  }
+  two_factors {
+    uuid id PK
+    uuid user_id FK
+    text secret "cifrado"
+    text backup_codes "cifrados"
+    int failed_verification_count
+    timestamptz locked_until
+  }
+  passkeys {
+    uuid id PK
+    uuid user_id FK
+    text public_key
+    text credential_id
+    bigint counter
+  }
+```
+
+Tablas de apoyo: `verifications` (enlaces de correo), `auth_rate_limits` (límites del login) y `rate_limits` (límites por acción).
+
+### 2.4 Social y publicaciones
+
+Una publicación tiene **visibilidad**: pública, solo seguidores, un grupo (por ejemplo «Amigos cercanos») o personalizada (incluir o excluir a personas concretas).
+
+```mermaid
+erDiagram
+  users ||--o{ follows : "sigue (follower)"
+  users ||--o{ follows : "es seguido (followee)"
+  users ||--o{ audience_groups : "crea"
+  audience_groups ||--o{ audience_group_members : "contiene"
+  users ||--o{ audience_group_members : "es miembro"
+  users ||--o{ posts : "publica"
+  songs ||--o{ posts : "canción"
+  provider_tracks ||--o{ posts : "versión elegida"
+  audience_groups |o--o{ posts : "audiencia"
+  posts ||--|| post_stats : "contadores"
+  posts ||--o{ post_audience : "personas incluidas/excluidas"
+  posts ||--o{ post_hashtags : ""
+  hashtags ||--o{ post_hashtags : ""
+  posts ||--o{ post_mentions : "@menciones"
+
+  follows {
+    uuid follower_id FK
+    uuid followee_id FK
+    enum status "pending | accepted"
+  }
+  posts {
+    uuid id PK
+    uuid author_id FK
+    uuid song_id FK
+    uuid track_id FK
+    text image_path
+    text description
+    tsvector description_tsv
+    enum visibility "public | followers | group | custom"
+    uuid audience_group_id FK
+    enum audience_mode "include | exclude"
+    boolean is_discoverable
+    timestamptz hidden_at "moderación"
+    timestamptz deleted_at "papelera 30 días"
+  }
+  post_stats {
+    uuid post_id PK
+    int like_count
+    int save_count
+    int play_count
+  }
+```
+
+### 2.5 Interacciones, feed y recomendaciones
+
+`plays` está **particionada por mes** (una reproducción cuenta una vez por persona, post y día). «Para ti» guarda el ranking de cada sesión de scroll para que no cambie mientras bajas.
+
+```mermaid
+erDiagram
+  users ||--o{ likes : ""
+  posts ||--o{ likes : ""
+  users ||--o{ saves : ""
+  posts ||--o{ saves : ""
+  users ||--o{ plays : ""
+  posts ||--o{ plays : ""
+  users ||--o{ post_impressions : "ya visto"
+  users ||--o{ feed_sessions : "sesión de Para ti"
+  feed_sessions ||--o{ feed_session_items : "ranking fijo"
+  users ||--o{ user_genre_affinity : ""
+  users ||--o{ user_artist_affinity : ""
+  users ||--o{ user_similarity : "gustos parecidos"
+  users ||--o{ pymk_suggestions : "personas que quizá conozcas"
+  users ||--o{ pymk_dismissed : "descartadas"
+  users ||--o| reco_queue : "pendiente de recalcular"
+
+  plays {
+    uuid user_id FK
+    uuid post_id FK
+    date played_on "partición mensual"
+    int listened_ms
+  }
+  pymk_suggestions {
+    uuid user_id FK
+    uuid suggested_user_id FK
+    real score
+    int mutual_count
+    smallint_array shared_genre_ids
+  }
+```
+
+### 2.6 Moderación y Space del perfil
+
+```mermaid
+erDiagram
+  users ||--o{ reports : "reporta"
+  posts |o--o{ reports : "post reportado"
+  users |o--o{ reports : "persona reportada"
+  reports |o--o{ moderation_log : ""
+  users ||--o{ moderation_log : "actor (staff)"
+  users ||--o{ profile_tiles : "su Space"
+  songs |o--o{ profile_tiles : "canción o álbum"
+  artists |o--o{ profile_tiles : "artista"
+  users ||--o| profile_status : "estado 24 h"
+
+  reports {
+    uuid id PK
+    uuid reporter_id FK
+    uuid target_post_id FK
+    uuid target_user_id FK
+    enum reason "spam | offensive | impersonation"
+    enum status "pending | resolved | dismissed"
+  }
+  moderation_log {
+    bigint id PK
+    uuid actor_id FK
+    enum action
+    text note
+    timestamptz created_at "inmutable"
+  }
+  profile_tiles {
+    uuid id PK
+    uuid user_id FK
+    smallint position "0..23"
+    enum kind "song | album | artist | header | note"
+    uuid song_id FK
+    uuid artist_id FK
+    text text
+    enum size "square | wide"
+    enum theme "cover | glass | light | dark"
+  }
+  profile_status {
+    uuid user_id PK
+    text text
+    uuid song_id FK
+    timestamptz set_at
+  }
+```
+
+### 2.7 Reglas que viven en la base de datos
+
+| Regla | Qué hace |
+|-------|----------|
+| `can_view_post(viewer, post)` | Decide si alguien puede ver un post: visibilidad, seguidores, grupos, inclusiones y exclusiones, papelera, ocultos por moderación. El staff ve lo no público **solo si está reportado** y solo con MFA |
+| `can_view_profile(viewer, owner)` | Perfil privado: solo seguidores aceptados |
+| `can_moderate_user(actor, target)` | Jerarquía dev > admin > user; exige MFA |
+| `is_staff(user)` | Admin o dev **con MFA** activo |
+| `assert_active_actor` (trigger) | Una cuenta suspendida o desactivada no puede escribir: posts, likes, follows, Space… |
+| Triggers de contadores | `post_stats`, `user_stats`, `public_post_count` siempre al día |
+| `is_discoverable` | Si un post puede salir en Explorar |
+| `moderation_log` | Sin UPDATE ni DELETE para la app: registro inmutable |
+| Rol `sonora_app` | La API solo tiene DML (sin DROP, ALTER ni CREATE). Las migraciones usan el dueño |
+
+---
+
+## 3. Arquitectura del backend
+
+### 3.1 Capas
+
+Cada capa solo conoce a la de abajo.
+
+```mermaid
+flowchart TB
+  subgraph Entrada HTTP
+    P["proxy.ts<br/>CORS · tamaño del cuerpo · límite por IP · 404 fuera de /api"]
+    R["app/api/**/route.ts (55 rutas)<br/>una línea por ruta: route(acceso, caso de uso)"]
+  end
+  subgraph Transversal HTTP
+    RT["http/route.ts<br/>sesión → Viewer · CSRF (Origin) · errores seguros · no-store"]
+    CT["http/contract.ts<br/>verificación del contrato en compilación"]
+  end
+  subgraph Casos de uso y dominio
+    MOD["modules/&lt;módulo&gt;/index.ts<br/>auth · users · social · catalog · media · posts · interactions<br/>playback · feed · reco · search · moderation · space · mail"]
+  end
+  subgraph Infraestructura
+    CORE["core/<br/>env · db (Kysely + descarte de carga) · errores<br/>límites · logs · validación · salud"]
+    AD["adaptadores<br/>Deezer · iTunes · S3 · SMTP"]
+  end
+  DB[(PostgreSQL<br/>reglas de acceso, triggers)]
+  W["worker/<br/>tareas programadas (pg-boss)"]
+  P --> R --> RT --> MOD --> CORE --> DB
+  MOD --> AD
+  W --> MOD
+```
+
+### 3.2 Recorrido de una petición
+
+Ejemplo: abrir el feed «Para ti».
+
+```mermaid
+sequenceDiagram
+  participant N as Navegador
+  participant WEB as Web
+  participant PX as API: proxy.ts
+  participant RT as route()
+  participant AU as módulo auth
+  participant FD as módulo feed
+  participant DB as PostgreSQL
+  N->>WEB: GET /api/feed/for-you (cookie de sesión)
+  WEB->>PX: reenvía la petición
+  PX->>PX: ¿cuerpo grande? ¿demasiadas peticiones de esta IP?
+  PX->>RT: continúa
+  RT->>AU: getViewer(cabeceras)
+  AU->>DB: sesión + estado de la cuenta
+  AU-->>RT: Viewer (id, rol, MFA)
+  RT->>FD: forYou(viewer, cursor)
+  FD->>DB: ranking + can_view_post(viewer, post)
+  DB-->>FD: ids visibles
+  FD->>DB: hydratePosts (número fijo de consultas)
+  FD-->>RT: Page<PostView>
+  RT-->>N: 200 JSON (no-store)
+```
+
+### 3.3 Seguridad en el backend
+
+| Capa | Defensa |
+|------|---------|
+| Proxy | CORS solo para la web; 413 por cuerpo grande; 429/503 por IP y global (anti-DoS) |
+| `route()` | Sesión obligatoria según el acceso; CSRF por `Origin`; errores sin detalles internos |
+| Módulos | Zod en toda entrada; texto limpio de controles e invisibles; límites por acción; ids validados |
+| Base de datos | Privacidad en SQL; triggers de cuenta activa; rol de mínimo privilegio; SQL siempre parametrizado (auditado en pruebas) |
+| Auth | Email verificado; Google sin secuestro de cuentas; MFA obligatorio para staff; passkeys; bloqueo por cuenta; contraseñas filtradas (k-anonimato) |
+| Terceros | Tiempo límite, tamaño máximo y cortacircuitos (Deezer, iTunes) |
+
+Detalle completo en [SEGURIDAD.md](SEGURIDAD.md).
+
+### 3.4 Worker (tareas programadas)
+
+| Tarea | Cuándo | Qué hace |
+|-------|--------|----------|
+| `reco-recompute` | Cada pocos minutos | Recalcula afinidades, similitud y sugerencias de quien tuvo actividad |
+| `daily-purge` | 04:00 | Borra cuentas y posts en papelera de más de 30 días, registros sin verificar, reservas de @usuario, sesiones e impresiones vencidas, límites viejos y estados caducados |
+| `storage-cleanup` | Cada hora | Borra del almacenamiento las imágenes huérfanas |
+| `plays-partitions` | Mensual | Crea las particiones de `plays` y borra las de más de 90 días |
+| `catalog-availability` | Periódica | Comprueba qué previews siguen disponibles en el proveedor |
+
+---
+
+## 4. Módulos del backend
+
+Cada módulo vive en `apps/api/src/server/modules/<módulo>/`, expone su API pública en `index.ts` y es **el único que escribe en sus tablas**.
+
+```mermaid
+flowchart LR
+  auth --> users
+  users --> media
+  posts --> catalog
+  posts --> media
+  posts --> social
+  interactions --> posts
+  playback --> catalog
+  playback --> posts
+  feed --> posts
+  feed --> reco
+  reco --> catalog
+  search --> posts
+  search --> users
+  moderation --> posts
+  moderation --> users
+  space --> catalog
+  auth --> mail
+```
+
+| Módulo | Para qué sirve | Cómo funciona | Dueño de | Rutas HTTP |
+|--------|----------------|---------------|----------|------------|
+| **auth** | Cuentas y sesiones | Better Auth sobre tablas propias. Registro con email verificado, Google, sesiones de 30 días, MFA (TOTP con códigos de respaldo), passkeys, bloqueo por cuenta, contraseñas filtradas. `getViewer()` convierte la cookie en un `Viewer` | users (alta), user_identities, sessions, verifications, two_factors, passkeys | `/api/auth/*`, `/api/account/reactivate` |
+| **users** | Perfil y cuenta | Onboarding (@usuario, géneros, términos), editar perfil, privacidad, foto y portada, cambiar @usuario (reserva 30 días), desactivar y recuperar la cuenta | users (perfil), user_favorite_genres, username_reservations | `/api/me`, `/api/me/*`, `/api/users/:u` |
+| **social** | Relaciones | Seguir (con solicitud si el perfil es privado), aceptar o rechazar, quitar seguidores, grupos de audiencia («Amigos cercanos») | follows, audience_groups, audience_group_members | `/api/users/:u/follow`, `/followers`, `/following`, `/api/me/groups`, `/api/me/requests` |
+| **catalog** | Música | Busca en Deezer (o iTunes si falla), resuelve una pista a una canción canónica sin duplicados, guarda artistas y géneros, renueva previews caducadas, une duplicados. Construye la URL del reproductor oficial (modo embed) | genres, artists, songs, provider_tracks, song_artists, song_genres, aliases | `/api/catalog/search`, `/api/songs/:id`, `/api/artists/:id`, `/api/genres` |
+| **media** | Imágenes | Comprueba el tipo real del archivo, recorta y comprime con sharp, sube a S3 privado y sirve con URLs firmadas de 2 h | storage_deletions | (usado por users y posts) |
+| **posts** | Publicaciones | Publicar (canción + foto + dato + visibilidad), editar, papelera de 30 días, hashtags y @menciones, `hydratePosts` (convierte ids en tarjetas con un número fijo de consultas), listados por autor, canción, artista y hashtag | posts, post_stats, post_audience, hashtags, post_hashtags, post_mentions | `/api/posts`, `/api/posts/:id`, `/api/hashtags/:tag`, `/api/me/trash` |
+| **interactions** | Me gusta y guardados | Alternar me gusta y guardado; listas de lo que te gustó y guardaste | likes, saves | `/api/posts/:id/like`, `/save`, `/likers`, `/api/me/likes`, `/api/me/saves` |
+| **playback** | Escuchar | Entrega la URL de la preview (renovada si caducó) y cuenta la reproducción tras 5 s, una por persona, post y día | plays | `/api/posts/:id/play` |
+| **feed** | Los muros | Explorar (todo lo descubrible, por género), Siguiendo (cronológico) y Para ti (ranking por afinidad, similitud, frescura y popularidad, con sesiones de scroll estables) | feed_sessions, feed_session_items, post_impressions | `/api/feed/explore`, `/following`, `/for-you` |
+| **reco** | Recomendaciones | Afinidad por género y artista, similitud entre personas, «Personas que quizá conozcas» (en común y gustos). Se recalcula en el worker | user_*_affinity, user_similarity, pymk_*, reco_queue | `/api/suggestions` |
+| **search** | Búsqueda global | Canciones, artistas, personas, hashtags y publicaciones (texto completo en español y trigramas) | — | `/api/search` |
+| **moderation** | Reportes y staff | Reportar posts o personas; el staff (con MFA) ocultar, borrar, suspender, reactivar, cambiar roles y unir duplicados; registro inmutable | reports, moderation_log | `/api/reports`, `/api/staff/*` |
+| **space** | Space del perfil | Fichas de canción, álbum, artista, encabezado y nota, con tamaño y tema; máximo 24; guardar reemplaza todo. Estado de 24 h con canción opcional | profile_tiles, profile_status | `/api/users/:u/space`, `/api/me/space`, `/api/me/status` |
+| **mail** | Correos | Verificación, bienvenida con términos y privacidad, recuperar contraseña. SMTP (Mailpit en local y en pruebas, Resend en producción) | — | — |
+
+Más: `core` (configuración, conexión a la BD con descarte de carga, errores, límites, logs, paginación por cursor, validación, salud), `http` (`route()` y verificación del contrato) y `worker` (sección 3.4). Detalle de cada función en [BACKEND.md](BACKEND.md).
+
+---
+
+## 5. Frontend
+
+### 5.1 Estructura
+
+```
+apps/web/src/
+├── app/                    Rutas (Next.js App Router)
+│   ├── (auth)/             Acceso: login, register, check-email, mfa, forgot-password, reset-password
+│   ├── (app)/              La red social (con sesión): inicio, explorar, perfil, publicar…
+│   ├── (legal)/            Términos y privacidad (públicas)
+│   ├── layout.tsx          Layout raíz: fuente, tema oscuro, proveedores
+│   ├── fonts.ts            Bricolage Grotesque (autoalojada)
+│   ├── globals.css         Tokens de color, vidrio, aurora
+│   └── icon.svg            Icono
+├── components/
+│   ├── ui/                 Primitivas de shadcn/ui (botón, diálogo, menú…) en vidrio
+│   ├── app/                Estructura: cabecera, reproductor, sugerencias, avatar
+│   ├── brand/              Logotipo
+│   ├── explore/            Lienzo infinito y detalle en vidrio
+│   ├── post/               Tarjeta, muro con scroll infinito, editar, reportar, reproductor oficial
+│   └── space/              Space del perfil: ficha, editor, buscador de canciones, estado
+├── lib/                    api() y cliente de Better Auth (únicos que hablan con la API), hooks, tipos, CSP
+├── stores/                 Reproductor (Zustand)
+└── proxy.ts                CSP con nonce por petición
+```
+
+### 5.2 Pantallas
+
+| Ruta | Pantalla | Qué hace |
+|------|----------|----------|
+| `/` | Inicio | Pestañas «Para ti» (con personas sugeridas) y «Siguiendo»; muro de tarjetas con scroll infinito |
+| `/explorar` | Explorar | **Lienzo infinito** de portadas: arrastrar, zoom, filtro por género, buscador flotante y **modo sonido** (suena lo que queda en el centro). Al tocar, detalle en vidrio |
+| `/u/:usuario` | Perfil | Collage de stickers, aura, estado, cifras, seguir; pestañas **Space** (editable por su dueño) y Publicaciones |
+| `/p/:id` | Publicación | Tarjeta completa, reproductor oficial (modo embed) y quién le dio me gusta |
+| `/publish` | Publicar | Buscar canción, preview, foto opcional, dato y visibilidad |
+| `/search` | Búsqueda | Personas, canciones, artistas, hashtags y publicaciones |
+| `/song/:id`, `/artist/:id`, `/tag/:tag` | Fichas | Publicaciones de esa canción, artista o hashtag |
+| `/library` | Biblioteca | Me gusta y guardados |
+| `/settings` | Ajustes | Perfil, cuenta, solicitudes, grupos, seguridad (MFA, passkeys, contraseña), borrar cuenta |
+| `/onboarding` | Bienvenida | @usuario, 3 géneros y términos |
+| `/staff` | Moderación | Reportes y acciones (solo staff con MFA) |
+| `/login`, `/register`, `/mfa`… | Acceso | Entrar, crear cuenta, segundo factor, recuperar contraseña |
+| `/terminos`, `/privacidad` | Legales | Públicas |
+
+### 5.3 Cómo fluyen los datos
+
+```mermaid
+flowchart LR
+  P[Pantalla] --> H["hooks / useQuery<br/>(TanStack Query: caché)"]
+  H --> API["lib/api.ts<br/>fetch con cookie"]
+  P --> AC["lib/auth-client.ts<br/>Better Auth (login, MFA, passkeys)"]
+  API -->|"/api/*"| SRV[(API)]
+  AC -->|"/api/auth/*"| SRV
+  P --> ST["stores/player.ts<br/>(Zustand: canción actual, cola)"]
+  ST --> AU[["&lt;audio&gt; o reproductor oficial"]]
+  T{{"@sonora/contracts"}} -.->|tipos| H
+```
+
+- **Única puerta a los datos:** `lib/api.ts` (y el cliente de Better Auth). Ningún componente hace SQL ni importa código del servidor.
+- **Caché y paginación:** TanStack Query (`useInfiniteQuery` para los muros).
+- **Estado global mínimo:** solo el reproductor (Zustand). Sigue sonando al cambiar de pantalla.
+- **Sesión:** cookie `httpOnly` de Better Auth. `AuthGate` redirige a `/login` o `/onboarding` cuando hace falta.
+
+### 5.4 Componentes clave
+
+| Componente | Responsabilidad |
+|------------|-----------------|
+| `AppShell` | Cabecera de vidrio (Inicio, Explorar, buscar, publicar, menú), protección de pantallas y reproductor |
+| `PlayerBar` | Reproductor flotante: portada girando, onda de 30 s, siguiente/anterior, volumen; cuenta la reproducción |
+| `ExploreCanvas` | Lienzo infinito virtualizado: columnas de alturas distintas que se repiten sin fin, inercia, zoom, teclado, detección de la ficha central |
+| `PostSheet` | Detalle de un post en vidrio con la portada desenfocada de fondo |
+| `PostCard` / `PostFeed` | Tarjeta del muro y muro con scroll infinito |
+| `SpaceEditor` / `SpaceTileView` | Space del perfil: ver, agregar (tipo → canción → aspecto) y editar (mover, tamaño, tema, quitar) |
+| `StatusDialog` / `TrackPicker` | Estado de 24 h y buscador de canciones del proveedor |
+| `EmbedPlayer` | Reproductor oficial de Deezer o Apple Music (modo embed) |
+
+### 5.5 Diseño
+
+Identidad v2 «Vidrio»: blanco y negro, superficies de vidrio (`.glass`, `.glass-strong`), luces blancas de fondo y portadas desenfocadas detrás de los paneles; tipografía Bricolage Grotesque. Detalle en [identidad/README.md](identidad/README.md).
+
+### 5.6 Seguridad en el frontend
+
+- **CSP con nonce** por petición: ningún script sin nonce; `connect-src` solo la web y la API; iframes solo de los reproductores oficiales.
+- Sin datos propios: todo pasa por la API, que es quien decide qué puede ver cada persona.
+
+---
+
+## 6. Despliegue
+
+```mermaid
+flowchart LR
+  U([Navegador]) --> V["Vercel<br/>web (Next.js)"]
+  V -->|"/api/* reenviado"| RA["Railway: sonora-api"]
+  RW["Railway: sonora-worker<br/>migraciones + tareas"] --> PG
+  RA --> PG[("Railway: Postgres")]
+  RA --> B[("Railway: bucket sonora-media")]
+  RA --> ML["Railway: sonora-mail<br/>(Mailpit de pruebas)"]
+  RW --> B
+```
+
+- **Modo mismo origen:** la web reenvía `/api/*` a la API. El navegador solo ve un dominio, así que la cookie de sesión funciona aunque Vercel y Railway sean sitios distintos. Con un dominio propio (`musica.kikisait0.me` y `api.musica.kikisait0.me`) se puede usar el modo de dos orígenes con CORS.
+- **Worker:** antes de arrancar aplica las migraciones, crea el usuario de mínimo privilegio de la API y, en pruebas, siembra los datos demo.
+- **Correo de pruebas:** Mailpit con panel protegido por contraseña, para leer los correos de verificación mientras no haya Resend configurado.
+- Dónde está todo y cómo configurarlo: [CONFIGURACION.md](CONFIGURACION.md) y [ARQUITECTURA.md](ARQUITECTURA.md).
