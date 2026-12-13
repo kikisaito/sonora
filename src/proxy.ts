@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clientIp, ipGuard } from "./server/core/ip-guard";
+import { contentSecurityPolicy } from "./server/http/csp";
 
 /**
  * Proxy de Next.js: se ejecuta antes de cada ruta (salvo archivos estáticos).
@@ -33,7 +34,18 @@ export function proxy(request: NextRequest): NextResponse | undefined {
       ? reject(503, "El servicio está muy cargado; inténtalo en unos segundos", decision.retryAfterSec)
       : reject(429, "Demasiadas peticiones; espera un momento", decision.retryAfterSec);
   }
-  return undefined; // sigue a la ruta
+  if (path.startsWith("/api/")) return undefined; // la API no sirve HTML
+
+  // Páginas: CSP con un nonce nuevo por petición. Next lo lee de la cabecera
+  // de la petición y se lo pone a sus propios <script> (docs: guides/content-security-policy)
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = contentSecurityPolicy(nonce);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("content-security-policy", csp);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("content-security-policy", csp);
+  return response;
 }
 
 export const config = {

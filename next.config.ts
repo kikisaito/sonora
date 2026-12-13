@@ -1,38 +1,13 @@
 import type { NextConfig } from "next";
 
-const isDev = process.env.NODE_ENV === "development";
-const s3Origin = (() => {
-  try {
-    return new URL(process.env.S3_ENDPOINT ?? "").origin;
-  } catch {
-    return "";
-  }
-})();
-
 /**
- * Content-Security-Policy (OWASP A05). Imágenes y audio solo de nuestro
- * almacenamiento y de los proveedores conocidos; nada de iframes ni plugins.
- * 'unsafe-inline' en scripts lo exige Next.js sin nonces; 'unsafe-eval' solo
- * en desarrollo (recarga en caliente).
+ * La Content-Security-Policy de las PÁGINAS la genera src/proxy.ts con un
+ * nonce por petición (scripts sin 'unsafe-inline'). Aquí solo se fija una CSP
+ * mínima para la API (respuestas JSON, nada que ejecutar).
  */
-const csp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${s3Origin} https://*.dzcdn.net https://*.mzstatic.com https://*.googleusercontent.com`.trim(),
-  "media-src 'self' https://*.dzcdn.net https://*.apple.com",
-  "font-src 'self'",
-  `connect-src 'self'${isDev ? " ws:" : ""}`,
-  "frame-ancestors 'none'",
-  "frame-src 'none'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self' https://accounts.google.com",
-  ...(isDev ? [] : ["upgrade-insecure-requests"]),
-].join("; ");
+const apiCsp = "default-src 'none'; frame-ancestors 'none'";
 
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: csp },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -42,6 +17,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Servidor autocontenido para la imagen Docker (deploy/Dockerfile)
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false, // no anunciar el framework
@@ -51,7 +28,10 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "11mb",
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/api/:path*", headers: [{ key: "Content-Security-Policy", value: apiCsp }] },
+    ];
   },
   turbopack: {
     rules: {

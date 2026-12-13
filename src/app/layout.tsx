@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Providers } from "@/components/app/providers";
 import "./globals.css";
 
@@ -7,7 +8,15 @@ export const metadata: Metadata = {
   description: "Descubre música en un muro infinito: canciones, fotos y datos compartidos por la gente.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+/**
+ * Con CSP por nonce, el HTML se genera en cada petición (el nonce cambia
+ * siempre). Las páginas son de la app con sesión: no se pierde nada al no
+ * precompilarlas.
+ */
+export const instant = false;
+
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  await connection();
   return (
     <html lang="es" className="dark h-full antialiased">
       <body className="min-h-full bg-background font-sans text-foreground">
