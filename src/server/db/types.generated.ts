@@ -143,6 +143,20 @@ export interface ModerationLog {
   target_username: string | null;
 }
 
+export interface Passkeys {
+  aaguid: string | null;
+  backed_up: Generated<boolean>;
+  counter: Generated<Int8>;
+  created_at: Generated<Timestamp>;
+  credential_id: string;
+  device_type: string;
+  id: Generated<string>;
+  name: string | null;
+  public_key: string;
+  transports: string | null;
+  user_id: string;
+}
+
 export interface PgbossBam {
   command: string;
   completed_on: Timestamp | null;
@@ -608,6 +622,7 @@ export interface DB {
   hashtags: Hashtags;
   likes: Likes;
   moderation_log: ModerationLog;
+  passkeys: Passkeys;
   "pgboss.bam": PgbossBam;
   "pgboss.instance": PgbossInstance;
   "pgboss.job": PgbossJob;

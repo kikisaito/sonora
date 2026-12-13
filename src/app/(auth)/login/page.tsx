@@ -45,6 +45,13 @@ function LoginForm() {
     await afterLogin();
   }
 
+  async function signInWithPasskey() {
+    setError("");
+    const res = await authClient.signIn.passkey();
+    if (res?.error) return setError("code" in res.error && res.error.code === "AUTH_CANCELLED" ? "" : "No se pudo entrar con la passkey");
+    await afterLogin();
+  }
+
   async function reactivate() {
     try {
       await api("/api/account/reactivate", { method: "POST" });
@@ -105,6 +112,9 @@ function LoginForm() {
         onClick={() => void authClient.signIn.social({ provider: "google", callbackURL: next }).then(({ error }) => error && setError("El acceso con Google no está disponible ahora"))}
       >
         Continuar con Google
+      </Button>
+      <Button type="button" variant="ghost" className="w-full" onClick={() => void signInWithPasskey()}>
+        Entrar con passkey
       </Button>
       <p className="text-center text-sm text-muted-foreground">
         ¿No tienes cuenta?{" "}

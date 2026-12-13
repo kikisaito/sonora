@@ -392,6 +392,63 @@ function SecuritySection() {
   );
 }
 
+/** Passkeys: entrar con huella, cara o llave física (WebAuthn). */
+function PasskeysSection() {
+  const qc = useQueryClient();
+  const list = useQuery({
+    queryKey: ["passkeys"],
+    queryFn: async () => {
+      const { data, error } = await authClient.passkey.listUserPasskeys();
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+  });
+
+  async function add() {
+    const res = await authClient.passkey.addPasskey({ name: navigator.platform || "Mi dispositivo" });
+    if (res?.error) {
+      // Cancelar el diálogo del sistema no es un error
+      if ("code" in res.error && res.error.code === "AUTH_CANCELLED") return;
+      return toast.error(authErrorMessage(res.error));
+    }
+    toast.success("Passkey añadida");
+    await qc.invalidateQueries({ queryKey: ["passkeys"] });
+  }
+
+  async function remove(id: string) {
+    const { error } = await authClient.passkey.deletePasskey({ id });
+    if (error) return toast.error(authErrorMessage(error));
+    toast.success("Passkey eliminada");
+    await qc.invalidateQueries({ queryKey: ["passkeys"] });
+  }
+
+  return (
+    <Card title="Passkeys">
+      <p className="text-sm text-muted-foreground">
+        Entra sin contraseña con la huella, la cara o el PIN de tu dispositivo. No se pueden robar con una página falsa.
+      </p>
+      {list.data && list.data.length > 0 && (
+        <ul className="divide-y rounded-lg border">
+          {list.data.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span>
+                {p.name || "Passkey"}
+                <span className="ml-2 text-xs text-muted-foreground">desde {new Date(p.createdAt).toLocaleDateString("es")}</span>
+              </span>
+              <Button size="sm" variant="ghost" onClick={() => void remove(p.id)}>
+                Quitar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button variant="secondary" className="justify-self-start" onClick={() => void add()}>
+        Añadir passkey
+      </Button>
+    </Card>
+  );
+}
+
 function DangerSection() {
   const router = useRouter();
   return (
@@ -424,6 +481,7 @@ export default function SettingsPage() {
       <RequestsSection />
       <GroupsSection username={me.data.username} />
       <SecuritySection />
+      <PasskeysSection />
       <DangerSection />
     </div>
   );
