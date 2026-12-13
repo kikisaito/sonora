@@ -21,18 +21,28 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 Red social para descubrir música (feed tipo Pinterest con previews de canciones). Lee primero
 `docs/REQUISITOS.md`, `docs/DISENO_BD.md`, `docs/STACK.md` y `docs/BACKEND.md`.
 
+## Estructura y frontera (lee primero docs/ARQUITECTURA.md)
+
+Monorepo: `apps/api` (API + worker, único dueño de los datos), `apps/web` (solo pantallas) y `packages/contracts` (tipos del contrato HTTP).
+
+- **La web nunca importa de la API**: ni SQL, ni Kysely, ni `src/server`. Todo dato llega por `api()` (`apps/web/src/lib/api.ts`) y sus tipos de `@sonora/contracts`. ESLint lo impide.
+- **Un dato nuevo** = tipo en `packages/contracts` → caso de uso en el módulo dueño → ruta de una línea → comprobación en `apps/api/src/server/http/contract.ts` → llamada desde la web.
+- Salvo que se diga otra cosa, las rutas de este documento (`src/server/...`, `db/...`, `tests/...`) son de **`apps/api`**.
+
 ## Comandos
+
+Desde la raíz. Los de la API llevan `-w @sonora/api`.
 
 | Comando | Para qué |
 |---------|----------|
 | `npm run infra:up` | Levanta Postgres (5442), Postgres de pruebas (5443), RustFS/S3 (9000) y Mailpit (8025) |
-| `npm run db:migrate` / `npm run db:test:migrate` | Aplica migraciones a la BD de desarrollo / de pruebas |
-| `npm run db:new <nombre>` | Crea una migración SQL (dbmate) |
-| `npm run db:types` | Regenera `src/server/db/types.generated.ts` tras cambiar el esquema |
-| `npm test` | Migra la BD de pruebas y ejecuta Vitest (funcionales + seguridad) |
-| `npm run test:stress` | Concurrencia y carga (10 000 posts); ~1 min |
-| `npm run typecheck` | Comprueba tipos |
-| `npm run worker` | Proceso de tareas en segundo plano (pg-boss) |
+| `npm run dev:api` / `npm run dev:web` | API en :4000 / web en :3000 |
+| `npm run typecheck` · `npm run lint` · `npm test` | Tipos (incluido el contrato), lint (incluida la frontera) y pruebas de los tres paquetes |
+| `npm run db:migrate -w @sonora/api` / `db:test:migrate` | Migraciones de la BD de desarrollo / de pruebas |
+| `npm run db:new <nombre> -w @sonora/api` | Crea una migración SQL (dbmate) |
+| `npm run db:types -w @sonora/api` | Regenera `src/server/db/types.generated.ts` tras cambiar el esquema |
+| `npm run test:stress -w @sonora/api` | Concurrencia y carga (10 000 posts); ~1 min |
+| `npm run worker -w @sonora/api` | Proceso de tareas en segundo plano (pg-boss) |
 
 ## Reglas de arquitectura (obligatorias)
 
@@ -67,11 +77,11 @@ Red social para descubrir música (feed tipo Pinterest con previews de canciones
 11. **SQL**: prohibidos `sql.raw`, `sql.lit`, `sql.id`, `sql.ref`, nombres de tabla interpolados y SQL concatenado. La auditoría de `tests/security/sql-injection.test.ts` falla si aparecen; una excepción justificada se marca con `// sql-safe: <motivo>`.
 12. **Mínimo privilegio**: la app solo tiene DML (rol `sonora_app`). Si algo necesita DDL en tiempo de ejecución, va en una función `SECURITY DEFINER` con `search_path` fijo y sin parámetros de texto.
 13. **Staff = MFA**: cualquier poder nuevo del staff pasa por `requireStaff` y por una regla SQL que exija `two_factor_enabled`.
-14. **CSP con nonce** (`src/server/http/csp.ts`): nada de `<script>` en línea propio sin nonce ni `'unsafe-inline'` en `script-src`. Un origen nuevo de imágenes o audio se añade ahí.
+14. **CSP con nonce** (`apps/web/src/lib/csp.ts`; la API usa `default-src 'none'`): nada de `<script>` en línea propio sin nonce ni `'unsafe-inline'` en `script-src`. Un origen nuevo de imágenes o audio se añade ahí.
 15. **Hooks de Better Auth**: un solo `before` y un solo `after` en `auth/auth.ts`; cada medida (bloqueo por cuenta, contraseñas filtradas) es una función en su archivo que esos hooks llaman.
 16. **Atribución del proveedor**: todo lo que reproduce una preview muestra de dónde viene y enlaza a la canción completa (ver `docs/PROVEEDORES.md`).
 17. **Dos modos de reproducción** (`PLAYER_MODE`, `catalog/embed.ts`): cualquier pantalla nueva que suene debe funcionar en los dos. En `embed` ninguna URL de preview sale del servidor y las URLs de iframe solo se construyen con `embedUrl()`.
-18. **Identidad visual** (`docs/identidad`): usa los tokens (`bg-card`, `text-primary`, `bg-ochre`, `bg-slate`, `text-bone`…) y las clases `.cota` (etiqueta monoespaciada) y `.surcos` (textura de anillos); títulos con `font-serif`. Nada de colores sueltos (hex o paletas de Tailwind) en los componentes. Las fuentes se sirven desde `src/app/fonts` (OFL), nunca desde Google.
+18. **Identidad visual** (`docs/identidad`): usa los tokens (`bg-card`, `text-primary`, `bg-ochre`, `bg-slate`, `text-bone`…) y las clases `.cota` (rótulo discreto en minúscula de oración) y `.surcos` (textura de anillos); títulos con `font-serif`. La monoespaciada solo para datos (tiempos, códigos). Sin etiquetas en MAYÚSCULAS, separadores «·» ni rótulos «fig. —»: son tics de diseño genérico (skill frontend-design). Nada de colores sueltos (hex o paletas de Tailwind) en los componentes. Las fuentes se sirven desde `apps/web/src/app/fonts` (OFL), nunca desde Google.
 
 ## Mapa de módulos (`src/server/modules/`)
 
@@ -101,7 +111,7 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **`moderation_log.id` es `bigint`:** Kysely lo tipa como `string`.
 - **pg-boss 12 es solo ESM** y exporta `{ PgBoss }` (no default). El worker no debe usar `await` de nivel superior.
 - **Scripts sueltos con tsx:** el proyecto es CommonJS; usa extensión `.mts` si necesitas `await` de nivel superior.
-- **PowerShell estropea UTF-8** al redirigir archivos a `psql`: usa Bash para `< db/tests/rules_smoke.sql`.
+- **PowerShell estropea UTF-8** al redirigir archivos a `psql`: usa Bash para `< apps/api/db/tests/rules_smoke.sql`.
 - **`mockFetch` solo afecta a `fetch`:** el cliente S3 usa su propio HTTP, así que las pruebas de imágenes van contra RustFS real aunque fetch esté simulado.
 - **Lematizador de español:** "atardeceres" y "atardecer" no comparten raíz; no escribas pruebas que dependan de eso.
 - **Las pruebas usan un usuario de mínimo privilegio**: `resetDb`, `ownerQuery` y el setup global usan la conexión de dueño (`OWNER_DATABASE_URL`); nada más debería necesitarla.
@@ -113,7 +123,9 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **`next build` se ejecuta en modo producción**: no evalúes `env()` ni `auth()` al importar un módulo de `src/app`; hazlo dentro del handler (ver `api/auth/[...all]/route.ts`).
 - **La BD de pruebas vive en memoria (tmpfs)**: si Docker se reinicia se vacía; `npm test` la vuelve a migrar.
 - **Datos de prueba de proveedores**: usa dominios reales (`*.dzcdn.net`, `*.mzstatic.com`); otros se descartan a propósito.
-- **La instancia de Better Auth vive en `globalThis`** y sobrevive al recargado en caliente: tras cambiar `auth/auth.ts`, **reinicia `npm run dev`** o probarás el código viejo.
+- **Monorepo y Next**: cada app tiene su `next.config.ts` con `outputFileTracingRoot` en la raíz; la imagen standalone deja el servidor en `apps/<app>/server.js`. Las variables `NEXT_PUBLIC_*` de la web se fijan **al compilar**.
+- **Los retornos de Better Auth deben ser absolutos** (`webUrl("/onboarding")`): uno relativo se resolvería contra la API.
+- **La instancia de Better Auth vive en `globalThis`** y sobrevive al recargado en caliente: tras cambiar `auth/auth.ts`, **reinicia `npm run dev:api`** o probarás el código viejo.
 - **Un error lanzado en un hook `before` de Better Auth** se lanza (no se devuelve) en las llamadas internas `auth().api.*`, aunque pidas `asResponse`; por HTTP sí llega como respuesta. En pruebas, captúralo con `isAPIError`.
 - **CSP con nonce exige HTML por petición**: el layout raíz llama a `connection()`. No vuelvas a precompilar páginas o los scripts perderán el nonce.
 - **Tipos globales de Next (`LayoutProps`, `PageProps`)** solo existen después de `next build`/`next typegen`; en CI el typecheck va antes, así que tipa las props a mano.
@@ -129,8 +141,9 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - Las llamadas a Deezer/iTunes se simulan con `vi.stubGlobal("fetch", ...)`; nunca dependas de la red.
 - `db/tests/rules_smoke.sql` prueba las reglas SQL directamente (ver README).
 - Ayudas: `tests/helpers/posts.ts` (`mockDeezerCatalog`, `publish`), `mailpit.ts` (leer correos), `images.ts` (imágenes de prueba).
-- Antes de hacer commit: `npm run typecheck`, `npx eslint src tests scripts` y `npm test` deben pasar. El CI (`.github/workflows/ci.yml`) repite todo eso más las reglas SQL y el build en cada push.
-- `npm run seed:demo` llena la BD **local** con 10 personas y 18 publicaciones reales (contraseña: `DEMO_PASSWORD` de `.env`).
+- Antes de hacer commit, desde la raíz: `npm run typecheck`, `npm run lint` y `npm test` deben pasar. El CI (`.github/workflows/ci.yml`) repite todo eso más las reglas SQL y los dos builds en cada push.
+- La web tiene sus propias pruebas (`apps/web/tests`, sin BD): la CSP.
+- `npm run seed:demo -w @sonora/api` llena la BD **local** con 10 personas y 18 publicaciones reales (contraseña: `DEMO_PASSWORD` de `apps/api/.env`).
 
 ## Commits
 

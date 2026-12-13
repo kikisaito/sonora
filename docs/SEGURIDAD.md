@@ -1,5 +1,6 @@
 # Sonora — Seguridad
 
+> Versión 1.4 · 13/12/2026 · Web y API separadas: CORS, CSRF por origen de la web, CSP propia de cada app (§13)
 > Versión 1.3 · 13/12/2026 · CSP con nonce, bloqueo por cuenta, contraseñas filtradas y passkeys (§11); nginx y MFA verificados en real
 > Versión 1.2 · 12/12/2026 · Anti-DoS (§7), inyección SQL en profundidad y mínimo privilegio (§8), MFA (§9)
 > Pruebas de estrés y de seguridad por módulo, hardening según **OWASP Top 10 (2021)** y ASVS 4.0, y resultado tras repetir las pruebas.
@@ -15,7 +16,8 @@
 | Inyección SQL y mínimo privilegio (`sql-injection.test.ts`, 7) — v1.2 | 4 ✅ · **3 ❌** | **7 ✅** |
 | MFA (`mfa.test.ts`, 12) — v1.2 | no existía | **12 ✅** |
 | CSP, bloqueo por cuenta, contraseñas filtradas, passkeys (18) — v1.3 | no existían | **18 ✅** |
-| Total | — | **228 / 228** (209 en `npm test` + 19 de estrés; incluye las 17 de los reproductores oficiales) |
+| Separación web/API: CORS (5) y CSP de la web (4) — v1.4 | no existían | **9 ✅** |
+| Total | — | **233 / 233** (210 de la API + 4 de la web en `npm test`, más 19 de estrés) |
 
 Desde la v1.2, **toda la batería se ejecuta con un usuario de base de datos de mínimo privilegio**, el mismo modelo que en producción.
 | `npm audit` (dependencias de producción) | 0 vulnerabilidades | 0 vulnerabilidades |
@@ -83,7 +85,7 @@ Además, el estrés destapó **un fallo que no estaba previsto en ninguna prueba
 | Hallazgo | Corrección |
 |----------|------------|
 | La app arrancaría en producción con el secreto de ejemplo y sin https | `checkProductionEnv`: en producción exige un secreto de 32 o más caracteres que no sea el de ejemplo, URLs https, SSL en la BD y SMTP no local; si no, **no arranca** |
-| Cookies | `httpOnly`, `SameSite=Lax` y `Secure` cuando la app va por https; orígenes de confianza = `APP_URL` (CSRF) |
+| Cookies | `httpOnly`, `SameSite=Lax` y `Secure` cuando la app va por https; orígenes de confianza = la web (`WEB_URL`), para CSRF y para los retornos de correos y Google |
 
 ### A07 · Fallos de identificación y autenticación
 | Hallazgo | Corrección |
@@ -158,9 +160,9 @@ Se añadió en la v1.1. La protección tiene **dos niveles**, y el código solo 
 
 | Capa | Dónde | Qué hace | Coste de rechazar |
 |------|-------|----------|-------------------|
-| 1. Límite por IP | `src/proxy.ts` + `core/ip-guard.ts` | Cubo de fichas por IP: API 120 de ráfaga y 10/s; login 10 y 1 cada 5 s; registro 5. IPv6 agrupada por /64. Tabla acotada (100 000 IPs, LRU) | Microsegundos, sin BD |
+| 1. Límite por IP | `apps/api/src/proxy.ts` + `core/ip-guard.ts` | Cubo de fichas por IP: API 120 de ráfaga y 10/s; login 10 y 1 cada 5 s; registro 5. IPv6 agrupada por /64. Tabla acotada (100 000 IPs, LRU) | Microsegundos, sin BD |
 | 2. Límite global del proceso | `core/ip-guard.ts` | 5 000 de ráfaga y 1 500/s en total: con muchas IPs a la vez responde **503** en vez de colapsar | Microsegundos |
-| 3. Tamaño del cuerpo | `src/proxy.ts` + `proxyClientMaxBodySize` | 413 si el cuerpo pasa de 1 MB (11 MB en subidas) | Sin leer el cuerpo |
+| 3. Tamaño del cuerpo | `apps/api/src/proxy.ts` + `proxyClientMaxBodySize` | 413 si el cuerpo pasa de 1 MB (11 MB en subidas) | Sin leer el cuerpo |
 | 4. Límites por usuario | `core/rate-limit.ts` | Por acción (§3). **Una vez superado, el rechazo sale de memoria**: una inundación no escribe en Postgres | Memoria |
 | 5. Descarte de carga | `core/db.ts` | Si la **espera estimada** por una conexión (cola × duración media ÷ conexiones) pasa de 1 s, responde **503** al instante. Consultas de 5 s como máximo; 3 s como máximo esperando conexión | Sin consulta |
 | 6. Operaciones caras | `modules/feed` | El ranking de "Para ti" (~300 ms) se reutiliza durante 1 minuto, las aperturas simultáneas comparten un cálculo y hay como máximo 6 por minuto. Antes, una sola cuenta podía pedir 240 por minuto | — |
@@ -205,7 +207,7 @@ Se añadió en la v1.1. La protección tiene **dos niveles**, y el código solo 
 **Resultado de la línea base:** las 27 técnicas fallaron en los 10 puntos de entrada. Todas las consultas usan parámetros (Kysely y `sql``` con `${}`).
 
 ### Auditoría estática (`sql-injection.test.ts`)
-Recorre `src/` y falla si encuentra `sql.raw`, `sql.lit`, `sql.id`, `sql.ref`, consultas a mano (`pool.query` con plantillas), nombres de tabla interpolados o SQL concatenado con `+`. La única excepción posible es una línea marcada con `// sql-safe: <motivo>`.
+Recorre `apps/api/src/` y falla si encuentra `sql.raw`, `sql.lit`, `sql.id`, `sql.ref`, consultas a mano (`pool.query` con plantillas), nombres de tabla interpolados o SQL concatenado con `+`. La única excepción posible es una línea marcada con `// sql-safe: <motivo>`.
 - **Hallazgo:** `interactions` construía el nombre de la tabla (`likes`/`saves`) con interpolación. Era seguro por el tipo, pero es el patrón que acaba rompiéndose. Ahora se elige entre dos literales fijos.
 
 ### Mínimo privilegio en la BD (`..._least_privilege_role.sql`)
@@ -224,7 +226,7 @@ En producción:
 ```sql
 CREATE ROLE sonora_web LOGIN PASSWORD '<aleatoria>' IN ROLE sonora_app;
 ```
-`DATABASE_URL` de la app y del worker usa `sonora_web`. Las migraciones se ejecutan aparte con la credencial del dueño, por ejemplo `DATABASE_URL=<dueño> npm run db:migrate`.
+`DATABASE_URL` de la app y del worker usa `sonora_web`. Las migraciones se ejecutan aparte con la credencial del dueño, por ejemplo `DATABASE_URL=<dueño> npm run db:migrate -w @sonora/api`.
 
 ## 9. Verificación en dos pasos (MFA)
 
@@ -255,17 +257,32 @@ Endpoints (Better Auth): `/api/auth/two-factor/enable`, `/verify-totp`, `/verify
 
 | Medida | Implementación | Pruebas |
 |--------|----------------|---------|
-| **CSP con nonce** | `src/proxy.ts` genera un nonce por petición de página; Next lo aplica a sus `<script>`. `script-src 'self' 'nonce-…' 'strict-dynamic'`, sin `'unsafe-inline'`. La API recibe `default-src 'none'`. El HTML ya no se precompila (requisito de los nonces) | `csp.test.ts` (3) |
+| **CSP con nonce** | `apps/web/src/proxy.ts` genera un nonce por petición de página; Next lo aplica a sus `<script>`. `script-src 'self' 'nonce-…' 'strict-dynamic'`, sin `'unsafe-inline'`. La API recibe `default-src 'none'`. El HTML ya no se precompila (requisito de los nonces) | `apps/web/tests/csp.test.ts` (4) |
 | **Bloqueo por cuenta** | 10 contraseñas fallidas en 15 min bloquean ese email 15 min, vengan de las IP que vengan. Cuenta también emails que no existen (no revela qué cuentas hay) y guarda el email como hash. Un login correcto reinicia el contador | `lockout.test.ts` (5) |
 | **Contraseñas filtradas** | Al registrarse, cambiar o restablecer: consulta a Have I Been Pwned por rangos (k-anonimato: solo sale el prefijo de 5 caracteres del SHA-1, con relleno). **Falla abierto** (2 s de límite): un tercero caído no impide registrarse. `PASSWORD_BREACH_CHECK`, activo por defecto solo en producción | `breach.test.ts` (5) |
-| **Passkeys** | Plugin oficial `@better-auth/passkey`. Registrar exige sesión reciente; dominio y origen salen de `APP_URL`. La app no puede cambiar el dueño de una passkey; se borran con la cuenta | `passkeys.test.ts` (5) |
+| **Passkeys** | Plugin oficial `@better-auth/passkey`. Registrar exige sesión reciente; dominio y origen salen de `WEB_URL` (la ceremonia ocurre en la web). La app no puede cambiar el dueño de una passkey; se borran con la cuenta | `passkeys.test.ts` (5) |
+
+## 13. Separación web/API (v1.4)
+
+La web y la API son aplicaciones distintas en orígenes distintos (ver [ARQUITECTURA.md](ARQUITECTURA.md) §4).
+
+| Medida | Implementación | Pruebas |
+|--------|----------------|---------|
+| **CORS** | `apps/api/src/proxy.ts`: `Access-Control-Allow-Origin` solo para `WEB_URL` exacto, con credenciales; nunca `*`. Preflight respondida en el proxy. Otro origen no recibe cabeceras y el navegador bloquea la lectura | `apps/api/tests/security/cors.test.ts` (5) |
+| **CSRF** | Además de CORS, toda petición que cambia datos debe traer `Origin` = `WEB_URL`; si no, 403 «Origen no permitido» | `tests/api/api.test.ts` |
+| **La API no sirve pantallas** | Fuera de `/api`, 404. CSP `default-src 'none'` en todas sus respuestas | `cors.test.ts`, `platform.test.ts` |
+| **La web no toca datos** | ESLint prohíbe en la web `kysely`, `pg`, `pg-boss`, `sharp`, `nodemailer` y cualquier import de `apps/api` o `server/` | `npm run lint` (CI) |
+| **Contrato** | La API comprueba en compilación que sus respuestas encajan con `@sonora/contracts` | `npm run typecheck` (CI) |
+| **CSP de la web** | `connect-src 'self' <API>`; imágenes del almacenamiento (`MEDIA_ORIGIN`) y de los proveedores; iframes solo de los reproductores oficiales | `apps/web/tests/csp.test.ts` (4) |
+
+**Verificado en el navegador** (web en :3000, API en :4000): sesión por cookie entre orígenes, muro, me gusta (POST con preflight 204), reproducción y registro completo (el correo lleva a la API, verifica, abre sesión y vuelve a `/onboarding` de la web). Con `curl` desde un origen ajeno: preflight sin cabeceras CORS y POST con 403. Imágenes Docker de producción de las dos apps: API 404 fuera de `/api`, CORS solo para la web, web con CSP apuntando a la API, procesos sin root.
 
 ## 12. Cómo repetir las pruebas
 
 ```bash
 npm run infra:up
-npm test               # funcionales + seguridad + API (209), con usuario de mínimo privilegio
-npm run test:stress    # concurrencia + carga (19; ~1 min)
+npm test                               # API (210, usuario de mínimo privilegio) y web (4)
+npm run test:stress -w @sonora/api     # concurrencia + carga (19; ~1 min)
 npm audit --omit=dev
-docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < db/tests/rules_smoke.sql
+docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < apps/api/db/tests/rules_smoke.sql
 ```

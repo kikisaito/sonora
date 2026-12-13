@@ -6,12 +6,13 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 
 | Parte | Estado |
 |-------|--------|
+| Arquitectura: API, web y contrato separados, con la frontera vigilada por ESLint y el typecheck | ✅ [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) |
 | Base de datos (14 migraciones, reglas de privacidad, triggers, rol de mínimo privilegio) | ✅ Hecha y probada |
 | Backend: 13 módulos + worker | ✅ Hecho y probado |
 | API HTTP (49 rutas en `src/app/api`) | ✅ Hecha y probada |
 | Frontend: feed (Para ti, Siguiendo, Explorar), publicar, perfiles, búsqueda, ajustes, staff, login con MFA y passkeys | ✅ Hecho y verificado en el navegador, con la identidad «Surco Cartográfico» ([docs/identidad](docs/identidad/)) |
 | Páginas legales (`/terminos`, `/privacidad`) | ✅ Borrador: **falta revisión legal** |
-| Seguridad (OWASP Top 10), anti-DoS, inyección SQL, MFA, CSP con nonce, passkeys | ✅ 228 pruebas en verde con un usuario de BD de mínimo privilegio ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
+| Seguridad (OWASP Top 10), anti-DoS, inyección SQL, MFA, CSP con nonce, passkeys | ✅ 233 pruebas en verde (210 de la API, 4 de la web y 19 de estrés) con un usuario de BD de mínimo privilegio ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
 | CI (GitHub Actions), imagen Docker, copias de seguridad, nginx probado | ✅ Listos ([deploy/](deploy/)) |
 | Proveedores de música | ⚠️ El uso actual **choca con sus términos**: ver [docs/PROVEEDORES.md](docs/PROVEEDORES.md). Plan B listo: reproductores oficiales con `PLAYER_MODE=embed` |
 | Configuración que te toca a ti (Google, Resend, dominio, alojamiento) | ⏳ Guía paso a paso en [docs/CONFIGURACION.md](docs/CONFIGURACION.md) |
@@ -23,6 +24,7 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 | [docs/REQUISITOS.md](docs/REQUISITOS.md) | Alcance del MVP, roles, historias de usuario y reglas de negocio |
 | [docs/DISENO_BD.md](docs/DISENO_BD.md) | Diseño de la base de datos (v0.2, tras la prueba de estrés) |
 | [docs/STACK.md](docs/STACK.md) | Stack tecnológico y alternativas descartadas |
+| [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) | Arquitectura limpia: paquetes, capas, frontera web/API, sesiones y CORS |
 | [docs/BACKEND.md](docs/BACKEND.md) | Arquitectura del backend, API de cada módulo y algoritmos |
 | [docs/SEGURIDAD.md](docs/SEGURIDAD.md) | Pruebas de estrés y seguridad, hardening OWASP y riesgos que quedan |
 | [docs/PROVEEDORES.md](docs/PROVEEDORES.md) | Términos de Deezer e iTunes frente al uso de Sonora, y opciones |
@@ -35,89 +37,113 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 
 Next.js 16 + TypeScript · PostgreSQL 17 (migraciones SQL con dbmate, consultas con Kysely) · Better Auth (email verificado y Google) · pg-boss (tareas) · S3 (imágenes, con sharp) · SMTP (Nodemailer) · Deezer e iTunes (previews) · Vitest.
 
+## Arquitectura
+
+Monorepo con tres paquetes que se despliegan por separado. Detalle y reglas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
+| Paquete | Qué es | Puerto local |
+|---------|--------|--------------|
+| [apps/api](apps/api) (`@sonora/api`) | API HTTP + worker: módulos de negocio, base de datos, migraciones. **Único dueño de los datos** | 4000 |
+| [apps/web](apps/web) (`@sonora/web`) | Web: solo pantallas. Habla con la API por HTTP; **sin SQL ni código del servidor** (lo impide ESLint) | 3000 |
+| [packages/contracts](packages/contracts) (`@sonora/contracts`) | Contrato HTTP: solo tipos. La API comprueba en compilación que lo cumple | — |
+
 ## Puesta en marcha (local)
 
 Requisitos: Node 24 y Docker Desktop.
 
 ```bash
-cp .env.example .env
-npm install
-npm run infra:up          # Postgres, Postgres de pruebas, RustFS (S3) y Mailpit
-npm run db:migrate        # aplica db/migrations a la BD de desarrollo
-npm test                  # migra la BD de pruebas y ejecuta 164 pruebas (funcionales + seguridad), como usuario de mínimo privilegio
-npm run test:stress       # concurrencia y carga con 10 000 posts (~1 min)
-npm run dev               # app en http://localhost:3000
-npm run worker            # tareas en segundo plano (en otra terminal)
+npm install                              # los tres paquetes (workspaces)
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
+npm run infra:up                         # Postgres, Postgres de pruebas, RustFS (S3) y Mailpit
+npm run db:migrate -w @sonora/api        # migraciones de la BD de desarrollo
+npm test                                 # pruebas de la API (contra la BD de pruebas) y de la web
+npm run dev:api                          # API en http://localhost:4000
+npm run dev:web                          # web en http://localhost:3000 (otra terminal)
+npm run worker -w @sonora/api            # tareas en segundo plano (otra terminal)
 ```
 
 ### Servicios locales
 
 | Servicio | Dirección | Notas |
 |----------|-----------|-------|
-| App | http://localhost:3000 | |
+| Web | http://localhost:3000 | |
+| API | http://localhost:4000/api/… | solo JSON; fuera de `/api` responde 404 |
 | Postgres (desarrollo) | `localhost:5442` | usuario y contraseña `sonora` |
 | Postgres (pruebas) | `localhost:5443` | se vacía al reiniciar el contenedor |
-| RustFS (S3) | http://localhost:9000 · consola http://localhost:9001 | `sonora` / `sonora-dev-secret` |
+| RustFS (S3) | http://localhost:9000 (consola en :9001) | `sonora` / `sonora-dev-secret` |
 | Mailpit | http://localhost:8025 | aquí llegan los correos de verificación y bienvenida |
 
 Los puertos de Postgres no son los estándar (5432) para no chocar con un Postgres instalado en el equipo.
 
 ### Comandos
 
+Desde la raíz. Los de la API llevan `-w @sonora/api`.
+
 | Comando | Qué hace |
 |---------|----------|
-| `npm run db:new <nombre>` | Crea una migración SQL nueva |
-| `npm run db:rollback` | Deshace la última migración |
-| `npm run db:types` | Regenera los tipos de Kysely desde la BD |
-| `npm run typecheck` | Comprueba los tipos de TypeScript |
-| `npm run lint` | ESLint |
-| `npm run seed:demo` | Crea 10 personas, 18 publicaciones con canciones reales de Deezer, follows y me gusta (**solo BD local**; contraseña: `DEMO_PASSWORD` de tu `.env`) |
-| `npm run worker -- --once <tarea>` | Ejecuta una tarea una vez: `reco-recompute`, `daily-purge`, `storage-cleanup`, `plays-partitions`, `catalog-availability` |
+| `npm run typecheck` · `npm run lint` · `npm test` | Tipos, lint y pruebas de los tres paquetes (igual que el CI) |
+| `npm run build` | Builds de producción de la API y la web |
+| `npm run test:stress -w @sonora/api` | Concurrencia y carga con 10 000 posts (~1 min) |
+| `npm run db:new <nombre> -w @sonora/api` | Crea una migración SQL nueva |
+| `npm run db:rollback -w @sonora/api` | Deshace la última migración |
+| `npm run db:types -w @sonora/api` | Regenera los tipos de Kysely desde la BD |
+| `npm run seed:demo -w @sonora/api` | 10 personas y 18 publicaciones con canciones reales de Deezer (**solo BD local**; contraseña: `DEMO_PASSWORD` de `apps/api/.env`) |
+| `npm run worker -w @sonora/api -- --once <tarea>` | Ejecuta una tarea una vez: `reco-recompute`, `daily-purge`, `storage-cleanup`, `plays-partitions`, `catalog-availability` |
 
 Prueba directa de las reglas SQL:
 
 ```bash
-docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < db/tests/rules_smoke.sql
+docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < apps/api/db/tests/rules_smoke.sql
 ```
 
 ### Login con Google
 
-Opcional en local. Pasos en [docs/CONFIGURACION.md](docs/CONFIGURACION.md) §1. Sin `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, el login con Google simplemente no se activa.
+Opcional en local. Pasos en [docs/CONFIGURACION.md](docs/CONFIGURACION.md) §1. Sin `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `apps/api/.env`, el login con Google simplemente no se activa.
 
 ## Estructura
 
 ```
-db/migrations/            Esquema (fuente de verdad), en SQL puro
-db/tests/                 Prueba de humo de las reglas SQL
-src/app/                  Páginas: (auth) login/registro/MFA, (app) la red social, (legal), api/ (49 rutas)
-src/components/           UI: shadcn/ui en ui/, piezas de la app en app/ y post/
-src/lib/, src/stores/     Cliente de la API y de Better Auth, hooks, reproductor (Zustand)
-src/proxy.ts              Anti-DoS (límite por IP, tamaño del cuerpo) y CSP con nonce
-scripts/seed-demo.mts     Contenido de demostración
+apps/api/
+  src/app/api/            Entrada HTTP: 49 rutas delgadas (route(access, fn) → un caso de uso)
+  src/proxy.ts            CORS (solo la web), anti-DoS (límite por IP, tamaño del cuerpo), 404 fuera de /api
+  src/server/http/        route() (sesión, CSRF, errores seguros) y comprobación del contrato
+  src/server/modules/     Un módulo por área: casos de uso + acceso a sus tablas; API pública en index.ts
+  src/server/core/        env, db, errores, Viewer, paginación, límites, logs, salud
+  src/worker/             Tareas programadas (pg-boss)
+  db/migrations/          Esquema (fuente de verdad), en SQL puro
+  tests/                  Vitest contra la BD de pruebas (usuario de mínimo privilegio)
+  scripts/seed-demo.mts   Contenido de demostración
+  Dockerfile              Imagen de la API (por defecto) y del worker (--target worker)
+apps/web/
+  src/app/                Pantallas: (auth), (app) la red social, (legal)
+  src/components/         UI: shadcn/ui en ui/, piezas en app/, post/, brand/
+  src/lib/                Cliente de la API y de Better Auth, hooks, CSP
+  src/stores/             Reproductor (Zustand)
+  src/proxy.ts            CSP con nonce por petición
+  Dockerfile              Imagen de la web
+packages/contracts/       Tipos del contrato HTTP
 deploy/                   nginx de ejemplo (probado) y copias de seguridad
-Dockerfile                Imagen de la app (por defecto) y del worker (--target worker)
-.github/workflows/ci.yml  CI: tipos, lint, audit, migraciones, pruebas y build
-src/server/core/          env, db, errores, Viewer, paginación, validación
-src/server/modules/       Un módulo por área; API pública en su index.ts
-src/worker/               Tareas programadas (jobs.ts) y arranque de pg-boss
-tests/                    Pruebas con Vitest contra la BD de pruebas
-docs/                     Requisitos, diseño, stack y arquitectura
+docs/                     Requisitos, diseño, arquitectura, seguridad, identidad…
+.github/workflows/ci.yml  CI del monorepo
 ```
 
-## Cómo usa el frontend el backend
-
-Toda petición sigue el mismo patrón: obtener el `Viewer` de la sesión y llamar al módulo.
+## Cómo habla la web con la API
 
 ```ts
-import { getViewer } from "@/server/modules/auth";
-import { requireViewer } from "@/server/core/viewer";
-import { forYou } from "@/server/modules/feed";
+// apps/web: el único acceso a datos es HTTP; los tipos vienen del contrato
+import { api } from "@/lib/api";
+import type { FeedPage } from "@/lib/types"; // = @sonora/contracts
 
-const viewer = requireViewer(await getViewer(request.headers));
-const page = await forYou(viewer, { sessionId, cursor });
+const page = await api<FeedPage>("/api/feed/for-you");
 ```
 
-Los módulos lanzan `AppError` con un `code` (`NOT_FOUND`, `FORBIDDEN`, `VALIDATION`, `RATE_LIMITED`…) y su `status` HTTP; los mensajes ya están en español para mostrarlos al usuario. En la capa HTTP usa siempre `toHttpError(err)`: nunca devuelve detalles internos.
+```ts
+// apps/api: cada ruta es una línea que llama a un caso de uso
+export const GET = route("user", (req, { viewer, url }) => forYou(viewer!, { cursor: url.searchParams.get("cursor") }));
+```
+
+Los errores llegan como `{ error, message }` (`ApiErrorBody` del contrato) con el mensaje ya en español.
 
 ## Seguridad en producción
 

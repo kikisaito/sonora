@@ -1,5 +1,8 @@
 # Proxy inverso para Sonora: frena lo que Next.js no puede frenar solo.
 # Copiar a /etc/nginx/conf.d/sonora.conf y ajustar server_name y certificados.
+# Este bloque protege la API (api.musica.kikisait0.me → :4000), que es donde
+# están los datos y lo caro. La web (musica.kikisait0.me → :3000) usa otro
+# server {} igual pero más simple: sin límites de login y con cuerpo pequeño.
 # Detalle y motivo de cada valor: docs/SEGURIDAD.md §7.
 
 # ── Anti-DoS: límites por IP (antes de llegar a Node) ──
@@ -8,14 +11,14 @@ limit_req_zone  $binary_remote_addr zone=sonora_auth:10m rate=10r/m;
 limit_conn_zone $binary_remote_addr zone=sonora_conn:10m;
 
 upstream sonora_app {
-    server 127.0.0.1:3000;
+    server 127.0.0.1:4000;
     keepalive 32;
 }
 
 server {
     listen 443 ssl;
     http2 on;
-    server_name musica.kikisait0.me;
+    server_name api.musica.kikisait0.me;
 
     # ssl_certificate     /etc/letsencrypt/live/musica.kikisait0.me/fullchain.pem;
     # ssl_certificate_key /etc/letsencrypt/live/musica.kikisait0.me/privkey.pem;

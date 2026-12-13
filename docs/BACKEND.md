@@ -2,6 +2,8 @@
 
 > Versión 0.2 · 12/12/2026 · Todos los módulos del backend implementados y probados (91 pruebas)
 > Complementa [REQUISITOS.md](REQUISITOS.md), [DISENO_BD.md](DISENO_BD.md) y [STACK.md](STACK.md).
+>
+> **13/12/2026:** el backend es ahora la app `apps/api` del monorepo; todas las rutas de este documento (`src/...`, `db/...`, `tests/...`) son relativas a `apps/api`. La web es una app aparte que solo usa HTTP. Visión completa y reglas de capas: [ARQUITECTURA.md](ARQUITECTURA.md).
 
 ## 1. Capas
 

@@ -11,14 +11,14 @@
    - Dominios autorizados: `kikisait0.me`.
    - Enlaces: `https://musica.kikisait0.me/privacidad` y `https://musica.kikisait0.me/terminos`.
 3. **Clients → Create client → Web application**:
-   - Orígenes autorizados: `http://localhost:3000` y `https://musica.kikisait0.me`.
-   - URI de redirección: `http://localhost:3000/api/auth/callback/google` y `https://musica.kikisait0.me/api/auth/callback/google`.
-4. Copia el ID y el secreto en `.env`:
+   - Orígenes autorizados (la web): `http://localhost:3000` y `https://musica.kikisait0.me`.
+   - URI de redirección (la **API**, que es quien recibe a Google): `http://localhost:4000/api/auth/callback/google` y `https://api.musica.kikisait0.me/api/auth/callback/google`.
+4. Copia el ID y el secreto en `apps/api/.env`:
    ```
    GOOGLE_CLIENT_ID=...
    GOOGLE_CLIENT_SECRET=...
    ```
-5. Reinicia `npm run dev`. El botón "Continuar con Google" empezará a funcionar.
+5. Reinicia `npm run dev:api`. El botón "Continuar con Google" empezará a funcionar.
 
 ## 2. Secretos
 
@@ -64,6 +64,12 @@ Mientras no haya respuesta, puedes lanzar con los **reproductores oficiales**: p
 - si cambias algo importante, sube `TERMS_VERSION` en `src/server/modules/users/schemas.ts`: la app pedirá aceptarlos de nuevo.
 
 ## 7. Al elegir alojamiento
+
+Se despliegan **dos aplicaciones** (ver [ARQUITECTURA.md](ARQUITECTURA.md)):
+- **API** en `api.musica.kikisait0.me` (imagen `apps/api/Dockerfile`), con `API_URL` y `WEB_URL`, más el **worker** (`--target worker`).
+- **Web** en `musica.kikisait0.me` (imagen `apps/web/Dockerfile`), compilada con `--build-arg NEXT_PUBLIC_API_URL=https://api.musica.kikisait0.me` y con `MEDIA_ORIGIN` apuntando al almacenamiento.
+- Las dos en el **mismo dominio registrable** (subdominios de `kikisait0.me`): así la cookie de sesión funciona sin `SameSite=None`.
+
 
 Ver [SEGURIDAD.md](SEGURIDAD.md) §7 y §8 y la carpeta `deploy/`:
 - CDN/WAF delante y nginx con `deploy/nginx.conf.example`;
