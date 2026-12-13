@@ -15,7 +15,7 @@ export const metadata: Metadata = {
  */
 export const instant = false;
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection();
   return (
     <html lang="es" className="dark h-full antialiased">

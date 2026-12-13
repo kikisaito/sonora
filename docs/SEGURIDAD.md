@@ -1,5 +1,6 @@
 # Sonora — Seguridad
 
+> Versión 1.3 · 13/12/2026 · CSP con nonce, bloqueo por cuenta, contraseñas filtradas y passkeys (§11); nginx y MFA verificados en real
 > Versión 1.2 · 12/12/2026 · Anti-DoS (§7), inyección SQL en profundidad y mínimo privilegio (§8), MFA (§9)
 > Pruebas de estrés y de seguridad por módulo, hardening según **OWASP Top 10 (2021)** y ASVS 4.0, y resultado tras repetir las pruebas.
 
@@ -13,7 +14,8 @@
 | Anti-DoS (`tests/security/dos.test.ts`, 16) — v1.1 | **0 ✅ · 16 ❌** | **16 ✅** |
 | Inyección SQL y mínimo privilegio (`sql-injection.test.ts`, 7) — v1.2 | 4 ✅ · **3 ❌** | **7 ✅** |
 | MFA (`mfa.test.ts`, 12) — v1.2 | no existía | **12 ✅** |
-| Total | — | **183 / 183** (164 en `npm test` + 19 de estrés) |
+| CSP, bloqueo por cuenta, contraseñas filtradas, passkeys (18) — v1.3 | no existían | **18 ✅** |
+| Total | — | **211 / 211** (192 en `npm test` + 19 de estrés) |
 
 Desde la v1.2, **toda la batería se ejecuta con un usuario de base de datos de mínimo privilegio**, el mismo modelo que en producción.
 | `npm audit` (dependencias de producción) | 0 vulnerabilidades | 0 vulnerabilidades |
@@ -126,16 +128,19 @@ El hardening añade una consulta por acción (límite de frecuencia) y la firma 
 
 | Riesgo | Por qué queda | Qué haría |
 |--------|---------------|-----------|
-| La CSP permite `'unsafe-inline'` en scripts | Next.js lo necesita si no se usan *nonces* | Añadir un middleware con nonce por petición cuando exista el frontend |
+| ~~La CSP permite `'unsafe-inline'` en scripts~~ | ✅ **Resuelto en v1.3**: nonce por petición (§11) | — |
+| La CSP permite `'unsafe-inline'` en **estilos** | Las librerías de UI inyectan estilos en tiempo de ejecución | Aceptado: inyectar CSS es mucho menos grave que inyectar JS |
 | Los límites de login van por IP de `x-forwarded-for` | Depende de que el proxy de producción fije esa cabecera | Configurar el proxy para sobrescribirla; si no hay proxy, desactivar esa cabecera en Better Auth |
-| Sin bloqueo por cuenta en el paso de la **contraseña** (solo por IP; con MFA sí hay bloqueo del segundo factor) | Better Auth no lo trae | Contador de fallos por email con espera progresiva |
+| ~~Sin bloqueo por cuenta en el paso de la contraseña~~ | ✅ **Resuelto en v1.3** (§11) | — |
+| Alguien puede bloquear 15 min la cuenta de otra persona fallando a propósito | Es el coste de cualquier bloqueo por cuenta | Aceptado: sigue pudiendo entrar con passkey o Google, o restablecer la contraseña |
 | MFA opcional para usuarios normales | Decisión de producto (fricción) | Animar a activarlo o exigirlo a cuentas con muchos seguidores |
-| Sin WebAuthn/passkeys | Fuera del MVP | Plugin `passkey` de Better Auth (resiste el phishing mejor que TOTP) |
-| No se comprueban contraseñas filtradas | Requiere un servicio externo | Plugin `haveIBeenPwned` (k-anonimato) |
+| ~~Sin passkeys~~ / ~~sin comprobar contraseñas filtradas~~ | ✅ **Resueltos en v1.3** (§11) | — |
+| La ceremonia completa de passkey (huella/cara) no está automatizada | Necesita un autenticador real o virtual | Probarla a mano en Chrome con un dispositivo real antes de lanzar |
+| Un staff que entra con passkey no pasa por el TOTP | La passkey ya es un factor fuerte (dispositivo + huella/PIN) | Aceptado; sus poderes siguen exigiendo `two_factor_enabled` en la BD |
 | Una URL firmada sigue valiendo hasta 2 h aunque el autor restrinja el post | Es el precio de poder cachear | Bajar el TTL o firmar al vuelo si hace falta revocación inmediata |
 | Slowloris y ataques volumétricos | No se pueden frenar desde Next.js | Requisitos de despliegue de §7: CDN/WAF y nginx |
 | Los límites por IP son por instancia | Están en memoria para que rechazar sea barato | Con varias instancias, el límite global lo pone nginx/CDN |
-| Los logs solo salen por consola | No hay alojamiento elegido | Enviarlos a un recolector con alertas para `rate_limited` y `unhandled_error` |
+| Los logs solo salen por consola (JSON, una línea por evento) | No hay alojamiento elegido | Enviarlos a un recolector con alertas para `rate_limited` y `unhandled_error` |
 | El limitador de iTunes es por proceso | Suficiente con una instancia | Pasarlo a Postgres si hay varias instancias |
 | Recalcular recomendaciones cuesta unos 100 ms por usuario | Bien para menos de 10 000 usuarios | Lotes más grandes o cálculo incremental si crece |
 
@@ -236,11 +241,30 @@ CREATE ROLE sonora_web LOGIN PASSWORD '<aleatoria>' IN ROLE sonora_app;
 
 Endpoints (Better Auth): `/api/auth/two-factor/enable`, `/verify-totp`, `/verify-backup-code`, `/generate-backup-codes` y `/disable`.
 
-## 10. Cómo repetir las pruebas
+## 10. Verificación con el flujo real (v1.3)
+
+| Qué | Cómo | Resultado |
+|-----|------|-----------|
+| MFA de punta a punta | En el navegador: Ajustes → activar (QR, 10 códigos de respaldo) → cerrar sesión → login → `/mfa` con el código TOTP | ✅ Sin código no hay sesión (`/api/me` → 401); con el código, sesión y `mfaEnabled: true` |
+| nginx (`deploy/nginx.conf.example`) | nginx real en Docker delante de la app | ✅ Configuración válida. Slowloris (cuerpo anunciado que no llega): **cortado a los 10 s**. Cuerpo de 20 MB: **413 en 3 ms**. 200 peticiones de golpe desde una IP: 178 × 200 y 22 × 429. 30 logins: 25 × 429. `X-Forwarded-For` sobrescrito con la IP real |
+| Bloqueo por cuenta | 11 logins fallidos por HTTP, cada uno desde una IP distinta | ✅ Los 10 primeros 401; el 11.º **429** |
+| CSP en producción | Imagen Docker en modo producción | ✅ Nonce distinto en cada petición, **0 scripts sin nonce**, sin `'unsafe-eval'`, proceso como usuario sin privilegios |
+| Copia de seguridad | `deploy/backup.sh` contra la BD local | ✅ 212 KB, `pg_restore --list` la lee (56 tablas con datos) |
+
+## 11. Endurecimiento v1.3
+
+| Medida | Implementación | Pruebas |
+|--------|----------------|---------|
+| **CSP con nonce** | `src/proxy.ts` genera un nonce por petición de página; Next lo aplica a sus `<script>`. `script-src 'self' 'nonce-…' 'strict-dynamic'`, sin `'unsafe-inline'`. La API recibe `default-src 'none'`. El HTML ya no se precompila (requisito de los nonces) | `csp.test.ts` (3) |
+| **Bloqueo por cuenta** | 10 contraseñas fallidas en 15 min bloquean ese email 15 min, vengan de las IP que vengan. Cuenta también emails que no existen (no revela qué cuentas hay) y guarda el email como hash. Un login correcto reinicia el contador | `lockout.test.ts` (5) |
+| **Contraseñas filtradas** | Al registrarse, cambiar o restablecer: consulta a Have I Been Pwned por rangos (k-anonimato: solo sale el prefijo de 5 caracteres del SHA-1, con relleno). **Falla abierto** (2 s de límite): un tercero caído no impide registrarse. `PASSWORD_BREACH_CHECK`, activo por defecto solo en producción | `breach.test.ts` (5) |
+| **Passkeys** | Plugin oficial `@better-auth/passkey`. Registrar exige sesión reciente; dominio y origen salen de `APP_URL`. La app no puede cambiar el dueño de una passkey; se borran con la cuenta | `passkeys.test.ts` (5) |
+
+## 12. Cómo repetir las pruebas
 
 ```bash
 npm run infra:up
-npm test               # funcionales + seguridad + anti-DoS + SQLi + MFA (164), con usuario de mínimo privilegio
+npm test               # funcionales + seguridad + API (192), con usuario de mínimo privilegio
 npm run test:stress    # concurrencia + carga (19; ~1 min)
 npm audit --omit=dev
 docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < db/tests/rules_smoke.sql

@@ -39,7 +39,7 @@
 | # | Módulo | Requisitos | Tablas de las que es dueño | Depende de |
 |---|--------|-----------|----------------------------|------------|
 | 0 | `core` ✅ | — | — | — |
-| 1 | `auth` ✅ | M1 | `users` (alta), `user_identities`, `sessions`, `verifications` | core, mail |
+| 1 | `auth` ✅ | M1 | `users` (alta), `user_identities`, `sessions`, `verifications`, `two_factors`, `passkeys` | core, mail |
 | 2 | `users` ✅ | M2 | `users` (perfil), `user_favorite_genres`, `username_reservations` | core, media, catalog |
 | 3 | `social` ✅ | M3 | `follows`, `audience_groups`, `audience_group_members` | core, users |
 | 4 | `catalog` ✅ | M4 (parte) | `genres`, `genre_aliases`, `artists`, `artist_aliases`, `songs`, `provider_tracks`, `song_artists`, `song_genres` | core |
@@ -61,6 +61,8 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 
 ### 1. `auth` ✅: cuentas y sesiones
 **API (`index.ts`):** `auth()` (instancia de Better Auth), `getViewer(headers)`, `purgeUnverifiedUser`, `purgeStaleUnverifiedUsers`, `purgeExpiredAuthData`, `sendWelcomeIfNeeded`, `revokeUserSessions`. Rutas HTTP en `src/app/api/auth/[...all]/route.ts`.
+
+**v1.3:** passkeys (plugin `@better-auth/passkey`, tabla `passkeys`), bloqueo por cuenta tras 10 contraseñas fallidas (`lockout.ts`) y rechazo de contraseñas filtradas (`breach.ts`, Have I Been Pwned por rangos, falla abierto). Los dos últimos van en los hooks `before`/`after` de Better Auth. Ver SEGURIDAD.md §11.
 
 **MFA (v1.2):** plugin `twoFactor` (TOTP + 10 códigos de respaldo cifrados, bloqueo de la cuenta tras 10 fallos). `Viewer.mfa` indica si está activo; `requireStaff` y la BD exigen MFA al staff. Ver SEGURIDAD.md §9.
 

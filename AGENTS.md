@@ -67,12 +67,15 @@ Red social para descubrir música (feed tipo Pinterest con previews de canciones
 11. **SQL**: prohibidos `sql.raw`, `sql.lit`, `sql.id`, `sql.ref`, nombres de tabla interpolados y SQL concatenado. La auditoría de `tests/security/sql-injection.test.ts` falla si aparecen; una excepción justificada se marca con `// sql-safe: <motivo>`.
 12. **Mínimo privilegio**: la app solo tiene DML (rol `sonora_app`). Si algo necesita DDL en tiempo de ejecución, va en una función `SECURITY DEFINER` con `search_path` fijo y sin parámetros de texto.
 13. **Staff = MFA**: cualquier poder nuevo del staff pasa por `requireStaff` y por una regla SQL que exija `two_factor_enabled`.
+14. **CSP con nonce** (`src/server/http/csp.ts`): nada de `<script>` en línea propio sin nonce ni `'unsafe-inline'` en `script-src`. Un origen nuevo de imágenes o audio se añade ahí.
+15. **Hooks de Better Auth**: un solo `before` y un solo `after` en `auth/auth.ts`; cada medida (bloqueo por cuenta, contraseñas filtradas) es una función en su archivo que esos hooks llaman.
+16. **Atribución del proveedor**: todo lo que reproduce una preview muestra de dónde viene y enlaza a la canción completa (ver `docs/PROVEEDORES.md`).
 
 ## Mapa de módulos (`src/server/modules/`)
 
 | Módulo | Para qué | Dueño de |
 |--------|----------|----------|
-| `auth` | Better Auth, `getViewer(headers)`, sesiones, bienvenida | users (alta), user_identities, sessions, verifications |
+| `auth` | Better Auth, `getViewer(headers)`, sesiones, bienvenida, MFA, passkeys, bloqueo por cuenta (`lockout.ts`), contraseñas filtradas (`breach.ts`) | users (alta), user_identities, sessions, verifications, two_factors, passkeys |
 | `users` | Onboarding, perfil, @usuario, privacidad, fotos, borrar/recuperar cuenta | users (perfil), user_favorite_genres, username_reservations |
 | `social` | Seguir, solicitudes, listas, grupos de audiencia | follows, audience_groups, audience_group_members |
 | `catalog` | Deezer/iTunes, canciones y artistas canónicos, previews | genres, *_aliases, artists, songs, provider_tracks, song_* |
@@ -108,6 +111,12 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **`next build` se ejecuta en modo producción**: no evalúes `env()` ni `auth()` al importar un módulo de `src/app`; hazlo dentro del handler (ver `api/auth/[...all]/route.ts`).
 - **La BD de pruebas vive en memoria (tmpfs)**: si Docker se reinicia se vacía; `npm test` la vuelve a migrar.
 - **Datos de prueba de proveedores**: usa dominios reales (`*.dzcdn.net`, `*.mzstatic.com`); otros se descartan a propósito.
+- **La instancia de Better Auth vive en `globalThis`** y sobrevive al recargado en caliente: tras cambiar `auth/auth.ts`, **reinicia `npm run dev`** o probarás el código viejo.
+- **Un error lanzado en un hook `before` de Better Auth** se lanza (no se devuelve) en las llamadas internas `auth().api.*`, aunque pidas `asResponse`; por HTTP sí llega como respuesta. En pruebas, captúralo con `isAPIError`.
+- **CSP con nonce exige HTML por petición**: el layout raíz llama a `connection()`. No vuelvas a precompilar páginas o los scripts perderán el nonce.
+- **Tipos globales de Next (`LayoutProps`, `PageProps`)** solo existen después de `next build`/`next typegen`; en CI el typecheck va antes, así que tipa las props a mano.
+- **Docker construye la ÚLTIMA etapa** por defecto: la de la app debe ir al final del Dockerfile.
+- **`env()` se guarda en caché**: para probar otra configuración usa `vi.stubEnv` + `resetEnvCache()`.
 - **Better Auth 1.7** ya impide unir Google a una cuenta sin verificar (`requireLocalEmailVerified`); la limpieza de esa cuenta se hace en `mapProfileToUser` de Google (`auth/auth.ts`).
 
 ## Pruebas
@@ -118,7 +127,8 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - Las llamadas a Deezer/iTunes se simulan con `vi.stubGlobal("fetch", ...)`; nunca dependas de la red.
 - `db/tests/rules_smoke.sql` prueba las reglas SQL directamente (ver README).
 - Ayudas: `tests/helpers/posts.ts` (`mockDeezerCatalog`, `publish`), `mailpit.ts` (leer correos), `images.ts` (imágenes de prueba).
-- Antes de hacer commit: `npm run typecheck`, `npx eslint src tests` y `npm test` deben pasar.
+- Antes de hacer commit: `npm run typecheck`, `npx eslint src tests scripts` y `npm test` deben pasar. El CI (`.github/workflows/ci.yml`) repite todo eso más las reglas SQL y el build en cada push.
+- `npm run seed:demo` llena la BD **local** con 10 personas y 18 publicaciones reales (contraseña: `DEMO_PASSWORD` de `.env`).
 
 ## Commits
 
