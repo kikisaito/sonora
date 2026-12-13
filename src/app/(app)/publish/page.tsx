@@ -7,6 +7,8 @@ import { ImageIcon, Loader2Icon, PauseIcon, PlayIcon, SearchIcon, XIcon } from "
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import type { PostView, TrackSearchResult } from "@/lib/types";
+import { usePlayerMode } from "@/lib/hooks";
+import { EmbedPlayer } from "@/components/post/embed-player";
 import { audiencePayload, VisibilityPicker, type Audience } from "@/components/post/visibility-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +29,7 @@ export default function PublishPage() {
   const [busy, setBusy] = useState(false);
   const [previewing, setPreviewing] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
+  const mode = usePlayerMode();
 
   const query = q.trim();
   useEffect(() => {
@@ -100,9 +103,11 @@ export default function PublishPage() {
                   <div className="truncate font-medium">{r.title}</div>
                   <div className="truncate text-sm text-muted-foreground">{r.artistNames.join(", ")}</div>
                 </div>
-                <Button type="button" size="icon" variant="ghost" onClick={() => preview(r)} aria-label="Escuchar la preview">
-                  {previewing === r.providerTrackId ? <PauseIcon /> : <PlayIcon />}
-                </Button>
+                {r.previewUrl && (
+                  <Button type="button" size="icon" variant="ghost" onClick={() => preview(r)} aria-label="Escuchar la preview">
+                    {previewing === r.providerTrackId ? <PauseIcon /> : <PlayIcon />}
+                  </Button>
+                )}
                 <Button type="button" size="sm" onClick={() => setTrack(r)}>
                   Elegir
                 </Button>
@@ -110,7 +115,9 @@ export default function PublishPage() {
             ))}
             {!shownResults.length && query.length >= 2 && !searching && <li className="p-6 text-center text-sm text-muted-foreground">Sin resultados</li>}
           </ul>
-          <p className="text-xs text-muted-foreground">Previews de 30 s de Deezer e iTunes. No se suben archivos de audio.</p>
+          <p className="text-xs text-muted-foreground">
+            {mode === "embed" ? "Al elegir una canción podrás escucharla con el reproductor de Deezer o Apple Music." : "Previews de 30 s de Deezer e iTunes."} No se suben archivos de audio.
+          </p>
         </div>
       ) : (
         <div className="flex items-center gap-3 rounded-xl border p-3">
@@ -122,6 +129,11 @@ export default function PublishPage() {
           <Button type="button" variant="ghost" size="icon" onClick={() => setTrack(null)} aria-label="Cambiar de canción">
             <XIcon />
           </Button>
+        </div>
+      )}
+      {track && mode === "embed" && track.embedUrl && (
+        <div className="overflow-hidden rounded-xl">
+          <EmbedPlayer url={track.embedUrl} title={track.title} compact />
         </div>
       )}
 

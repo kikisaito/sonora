@@ -7,6 +7,7 @@ import { genreKey, normalizeName, slugify } from "./normalize";
 import { deezer } from "./providers/deezer";
 import { itunes } from "./providers/itunes";
 import type { MusicProvider, ProviderName, ProviderTrack } from "./providers/types";
+import { embedUrl, playerMode } from "./embed";
 
 const PROVIDERS: Record<ProviderName, MusicProvider> = { deezer, itunes };
 /** Orden de preferencia: Deezer principal, iTunes respaldo. */
@@ -22,7 +23,10 @@ export interface TrackSearchResult {
   albumTitle: string | null;
   coverUrl: string | null;
   durationMs: number | null;
+  /** null en modo "embed": las previews solo suenan en el reproductor oficial. */
   previewUrl: string | null;
+  /** Reproductor oficial del proveedor (siempre que se pueda construir). */
+  embedUrl: string | null;
 }
 
 const SEARCH_TTL_MS = 5 * 60_000;
@@ -43,7 +47,8 @@ function toResult(t: ProviderTrack): TrackSearchResult {
     albumTitle: t.albumTitle,
     coverUrl: t.coverUrl,
     durationMs: t.durationMs,
-    previewUrl: t.previewUrl,
+    previewUrl: playerMode() === "preview" ? t.previewUrl : null,
+    embedUrl: embedUrl(t.provider, t.providerTrackId, t.providerUrl),
   };
 }
 

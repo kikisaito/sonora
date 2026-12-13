@@ -27,6 +27,9 @@ const schema = z.object({
 
   /** Comprobar contraseñas filtradas (Have I Been Pwned). Por defecto: on en producción. */
   PASSWORD_BREACH_CHECK: z.enum(["on", "off"]).optional(),
+
+  /** "preview": nuestro reproductor; "embed": reproductores oficiales (docs/PROVEEDORES.md). */
+  PLAYER_MODE: z.enum(["preview", "embed"]).default("preview"),
 });
 
 export type Env = z.infer<typeof schema>;

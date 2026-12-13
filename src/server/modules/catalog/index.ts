@@ -22,3 +22,4 @@ export {
   type ArtistInfo,
 } from "./service";
 export type { ProviderName } from "./providers/types";
+export { embedUrl, playerMode, EMBED_ORIGINS, type PlayerMode } from "./embed";

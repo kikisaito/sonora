@@ -21,7 +21,7 @@ function PostPageContent() {
   return (
     <div className="mx-auto grid max-w-4xl gap-8 md:grid-cols-[minmax(0,1fr)_260px]">
       <div className="max-w-md">
-        <PostCard post={p} queue={[p]} />
+        <PostCard post={p} queue={[p]} embedOpenByDefault />
         <p className="text-xs text-muted-foreground">
           {p.stats.plays} reproducciones · publicado el {new Date(p.createdAt).toLocaleDateString("es")}
           {p.editedAt && " · editado"}

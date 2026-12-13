@@ -6,7 +6,8 @@ import { sql } from "kysely";
 import { db } from "../../core/db";
 import { rateLimit } from "../../core/rate-limit";
 import type { Viewer } from "../../core/viewer";
-import { getPlayable as catalogPlayable, type Playable } from "../catalog";
+import { AppError } from "../../core/errors";
+import { getPlayable as catalogPlayable, playerMode, type Playable } from "../catalog";
 import { getVisiblePostRef } from "../posts";
 
 /** Segundos mínimos de escucha para contar una reproducción. */
@@ -15,6 +16,8 @@ export const MIN_LISTEN_MS = 5000;
 /** Preview del post. `null` = "Audio no disponible" (ninguna versión de la canción funciona). */
 export async function getPlayable(viewer: Viewer, postId: string): Promise<Playable | null> {
   const ref = await getVisiblePostRef(viewer, postId);
+  // Modo embed: la URL de la preview no sale del servidor (términos de los proveedores)
+  if (playerMode() === "embed") throw new AppError("FORBIDDEN", "Escucha esta canción con el reproductor del proveedor");
   return catalogPlayable(ref.songId, ref.trackId);
 }
 

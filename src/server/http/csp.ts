@@ -1,3 +1,5 @@
+import { EMBED_ORIGINS, playerMode } from "../modules/catalog/embed";
+
 /**
  * Content-Security-Policy de las páginas (OWASP A05/A03).
  * - Scripts: solo los que llevan el nonce de esta petición ('strict-dynamic'
@@ -5,8 +7,10 @@
  * - Estilos: 'unsafe-inline' (concesión: las librerías de UI inyectan estilos
  *   en tiempo de ejecución; inyectar CSS es mucho menos grave que inyectar JS).
  * - Imágenes y audio: solo nuestro almacenamiento y los proveedores conocidos.
- * - Sin iframes, plugins ni envío de formularios a terceros (salvo Google).
+ * - Iframes: ninguno, salvo los reproductores oficiales en PLAYER_MODE=embed.
+ * - Sin plugins ni envío de formularios a terceros (salvo Google).
  */
+
 export function contentSecurityPolicy(nonce: string): string {
   const isDev = process.env.NODE_ENV === "development";
   let s3 = "";
@@ -24,7 +28,7 @@ export function contentSecurityPolicy(nonce: string): string {
     "font-src 'self'",
     `connect-src 'self'${isDev ? " ws:" : ""}`,
     "frame-ancestors 'none'",
-    "frame-src 'none'",
+    playerMode() === "embed" ? `frame-src ${EMBED_ORIGINS.join(" ")}` : "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://accounts.google.com",

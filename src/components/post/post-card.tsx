@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import type { PostView } from "@/lib/types";
 import { usePlayer } from "@/stores/player";
+import { usePlayerMode } from "@/lib/hooks";
+import { EmbedPlayer } from "./embed-player";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/app/user-avatar";
@@ -16,13 +18,18 @@ import { ReportDialog } from "./report-dialog";
 import { EditPostDialog } from "./edit-post-dialog";
 
 /** Tarjeta de publicación del muro (masonry). */
-export function PostCard({ post: initial, queue }: { post: PostView; queue?: PostView[] }) {
+export function PostCard({ post: initial, queue, embedOpenByDefault }: { post: PostView; queue?: PostView[]; embedOpenByDefault?: boolean }) {
   const [post, setPost] = useState(initial);
   const [reporting, setReporting] = useState(false);
   const [editing, setEditing] = useState(false);
   const qc = useQueryClient();
   const { current, playing, loading, play } = usePlayer();
   const isCurrent = current?.id === post.id;
+  const mode = usePlayerMode();
+  // Modo embed: el iframe solo se crea al pulsar (un muro con decenas de
+  // iframes sería lentísimo y avisaría al proveedor de cada visita)
+  const [embedOpen, setEmbedOpen] = useState(embedOpenByDefault ?? false);
+  const embedUrl = mode === "embed" ? (post.source?.embedUrl ?? null) : null;
 
   async function toggle(kind: "like" | "save") {
     const on = kind === "like" ? post.viewer.liked : post.viewer.saved;
@@ -61,15 +68,28 @@ export function PostCard({ post: initial, queue }: { post: PostView; queue?: Pos
             <div className="grid aspect-square place-items-center bg-gradient-to-br from-primary/80 to-indigo-900 text-5xl">🎶</div>
           )}
         </Link>
-        <Button
-          size="icon"
-          aria-label={isCurrent && playing ? "Pausar" : "Reproducir"}
-          onClick={() => void play(post, queue)}
-          className="absolute bottom-3 right-3 size-12 rounded-full shadow-lg opacity-90 transition group-hover:opacity-100"
-        >
-          {isCurrent && loading ? <Loader2Icon className="animate-spin" /> : isCurrent && playing ? <PauseIcon /> : <PlayIcon />}
-        </Button>
+        {mode === "preview" && (
+          <Button
+            size="icon"
+            aria-label={isCurrent && playing ? "Pausar" : "Reproducir"}
+            onClick={() => void play(post, queue)}
+            className="absolute bottom-3 right-3 size-12 rounded-full shadow-lg opacity-90 transition group-hover:opacity-100"
+          >
+            {isCurrent && loading ? <Loader2Icon className="animate-spin" /> : isCurrent && playing ? <PauseIcon /> : <PlayIcon />}
+          </Button>
+        )}
+        {embedUrl && !embedOpen && (
+          <Button
+            size="icon"
+            aria-label="Abrir el reproductor"
+            onClick={() => setEmbedOpen(true)}
+            className="absolute bottom-3 right-3 size-12 rounded-full shadow-lg opacity-90 transition group-hover:opacity-100"
+          >
+            <PlayIcon />
+          </Button>
+        )}
       </div>
+      {embedUrl && embedOpen && <EmbedPlayer url={embedUrl} title={post.song.title} postId={post.id} compact={!embedOpenByDefault} />}
 
       <div className="space-y-3 p-3.5">
         <div>
@@ -96,7 +116,9 @@ export function PostCard({ post: initial, queue }: { post: PostView; queue?: Pos
 
         {post.source && (
           <p className="text-xs text-muted-foreground">
-            {post.source.provider === "itunes" ? "Vista previa cortesía de iTunes · " : "Vista previa de Deezer · "}
+            {mode === "embed"
+              ? post.source.provider === "itunes" ? "Reproductor de Apple Music · " : "Reproductor de Deezer · "
+              : post.source.provider === "itunes" ? "Vista previa cortesía de iTunes · " : "Vista previa de Deezer · "}
             {post.source.url && (
               <a href={post.source.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
                 {post.source.provider === "itunes" ? "Escuchar en Apple Music" : "Escuchar en Deezer"}
