@@ -39,22 +39,17 @@ Los botones de Google solo aparecen cuando la API tiene las dos variables (`/api
   ```
   Si lo cambias, las sesiones abiertas se cierran y **los MFA activados dejan de funcionar**, porque su clave está cifrada con él. Elige el definitivo antes de lanzar.
 
-## 3. Correo (Resend + dominio)
+## 3. Correo (Resend + dominio, por API)
 
-1. Crea una cuenta en <https://resend.com> y añade el dominio `kikisait0.me` (o el subdominio `send.kikisait0.me`).
-2. Resend te dará 3 o 4 registros DNS. Añádelos en **Namecheap → Domain List → kikisait0.me → Advanced DNS**:
-   - `MX` y `TXT` (SPF) en `send`;
-   - `TXT` (DKIM) en `resend._domainkey`;
-   - recomendado: `TXT` en `_dmarc` con `v=DMARC1; p=quarantine; rua=mailto:postmaster@kikisait0.me`.
-3. Cuando Resend los marque como verificados, configura en producción:
-   ```
-   SMTP_HOST=smtp.resend.com
-   SMTP_PORT=465
-   SMTP_USER=resend
-   SMTP_PASSWORD=<tu API key de Resend>
-   MAIL_FROM="Sonora <notificaciones@kikisait0.me>"
-   ```
-4. Crea los buzones o reenvíos para las direcciones que aparecen en las políticas: `soporte@` y `privacidad@kikisait0.me`.
+Railway **bloquea el SMTP** en los planes Free, Trial y Hobby (solo lo permite en Pro). Por eso, en producción los correos salen por la **API HTTPS de Resend**: basta con definir `RESEND_API_KEY` en el servicio `sonora-api` (módulo `mail`, `resend.ts`). Sin esa variable se usa SMTP (Mailpit en local y en las pruebas).
+
+1. Crea una cuenta en <https://resend.com> y añade el dominio `kikisait0.me` (región us-east-1).
+2. Copia en **Namecheap → Domain List → kikisait0.me → Advanced DNS** los registros que muestra Resend (TXT de DKIM en `resend._domainkey`, MX y TXT de SPF en `send`) y, recomendado, `TXT` en `_dmarc` con `v=DMARC1; p=none; rua=mailto:privacidad@kikisait0.me`.
+3. Cuando Resend marque el dominio como **Verified**, crea una API key con permiso **Sending access** solo para `kikisait0.me`.
+4. En Railway → `sonora-api` → Variables: `RESEND_API_KEY=<la clave>` y `MAIL_FROM=Sonora <notificaciones@kikisait0.me>`. Despliega.
+5. Prueba: regístrate con un correo real; el de verificación debe llegar en segundos (revisa spam la primera vez).
+
+Límites del plan gratuito: 100 correos al día y 3 000 al mes. Si la clave se filtra, revócala en Resend y crea otra.
 
 ## 4. Dominio
 

@@ -37,6 +37,15 @@ const schema = z.object({
   SMTP_USER: z.string().default(""),
   SMTP_PASSWORD: z.string().default(""),
   MAIL_FROM: z.string().min(1),
+  /**
+   * Clave de la API de Resend (re_…). Si está, los correos salen por HTTPS
+   * (api.resend.com) y no por SMTP: Railway bloquea el SMTP salvo en el plan Pro.
+   */
+  RESEND_API_KEY: z
+    .string()
+    .regex(/^re_[A-Za-z0-9_]{10,}$/, "RESEND_API_KEY no tiene el formato de Resend (re_…)")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
 
   /** Comprobar contraseñas filtradas (Have I Been Pwned). Por defecto: on en producción. */
   PASSWORD_BREACH_CHECK: z.enum(["on", "off"]).optional(),
@@ -65,7 +74,7 @@ export function checkProductionEnv(e: Partial<Record<keyof Env, string | number>
   if (e.S3_ENDPOINT && !String(e.S3_ENDPOINT).startsWith("https://")) problems.push("S3_ENDPOINT debe usar https://");
   if (PLACEHOLDERS.some((p) => String(e.S3_SECRET_KEY ?? "").includes(p))) problems.push("S3_SECRET_KEY es un valor de ejemplo");
   if (/sslmode=disable/.test(String(e.DATABASE_URL ?? ""))) problems.push("DATABASE_URL no debe desactivar SSL en producción");
-  if (/^(localhost|127\.)/.test(String(e.SMTP_HOST ?? ""))) problems.push("SMTP_HOST apunta a un servidor local");
+  if (!e.RESEND_API_KEY && /^(localhost|127\.)/.test(String(e.SMTP_HOST ?? ""))) problems.push("SMTP_HOST apunta a un servidor local");
   return problems;
 }
 

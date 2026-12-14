@@ -1,9 +1,11 @@
 /**
- * Módulo mail: correos de la app por SMTP (Mailpit en local, Resend u otro
- * en producción; solo cambian las variables SMTP_*).
+ * Módulo mail: correos de la app.
+ * - Con RESEND_API_KEY: API HTTPS de Resend (producción; Railway bloquea el SMTP salvo en Pro).
+ * - Sin ella: SMTP (Mailpit en local y en las pruebas).
  */
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "../../core/env";
+import { sendWithResend } from "./resend";
 import { passwordResetEmail, verificationEmail, welcomeEmail, type MailContent } from "./templates";
 
 let transporter: Transporter | undefined;
@@ -23,7 +25,9 @@ function transport(): Transporter {
 }
 
 async function send(to: string, content: MailContent): Promise<void> {
-  await transport().sendMail({ from: env().MAIL_FROM, to, ...content });
+  const e = env();
+  if (e.RESEND_API_KEY) return sendWithResend(e.RESEND_API_KEY, { from: e.MAIL_FROM, to, ...content });
+  await transport().sendMail({ from: e.MAIL_FROM, to, ...content });
 }
 
 export function sendVerificationEmail(to: string, name: string, url: string): Promise<void> {
