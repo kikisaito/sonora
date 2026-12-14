@@ -1,0 +1,5 @@
+# Reporte responsable de vulnerabilidades (RFC 9116)
+Contact: mailto:soporte@kikisait0.me
+Expires: 2027-12-14T00:00:00.000Z
+Preferred-Languages: es, en
+Policy: https://sonora-musica-amber.vercel.app/terminos

@@ -1,0 +1,27 @@
+# DAST: escaneo pasivo con OWASP ZAP (baseline) contra el entorno de pruebas
+# PROPIO. Solo se lanza a mano: nunca escanees sitios sin autorización.
+name: OWASP ZAP (baseline)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "URL del entorno de pruebas de Sonora"
+        required: true
+        default: "https://sonora-musica-amber.vercel.app"
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZAP baseline (pasivo, sin ataques)
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ github.event.inputs.target }}
+          allow_issue_writing: false
+          fail_action: false

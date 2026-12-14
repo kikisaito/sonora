@@ -21,7 +21,10 @@ export default function OnboardingPage() {
   const [username, setUsername] = useState("");
   const [available, setAvailable] = useState<boolean | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
+  // Casillas separadas y nunca premarcadas (LFPDPPP): dos obligatorias y una opcional
   const [accept, setAccept] = useState(false);
+  const [adult, setAdult] = useState(false);
+  const [secondaryEmail, setSecondaryEmail] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -46,7 +49,7 @@ export default function OnboardingPage() {
     setBusy(true);
     setError("");
     try {
-      await api("/api/me/onboarding", { method: "POST", body: { username, genreIds: selected, acceptTerms: accept } });
+      await api("/api/me/onboarding", { method: "POST", body: { username, genreIds: selected, acceptTerms: accept, ageConfirmed: adult, secondaryEmail } });
       await qc.invalidateQueries({ queryKey: ["me"] });
       router.replace("/");
     } catch (e) {
@@ -97,20 +100,49 @@ export default function OnboardingPage() {
         <p className="text-xs text-muted-foreground">{selected.length} elegidos</p>
       </div>
 
-      <label className="flex items-start gap-3 text-sm">
-        <Checkbox checked={accept} onCheckedChange={(v) => setAccept(v === true)} className="mt-0.5" />
-        <span>
-          Acepto los <Link href="/terminos" target="_blank" className="text-primary underline">Términos de uso</Link> y la{" "}
-          <Link href="/privacidad" target="_blank" className="text-primary underline">Política de privacidad</Link>.
-        </span>
-      </label>
+      <fieldset className="space-y-3 rounded-2xl bg-white/[0.04] p-4">
+        <legend className="sr-only">Consentimiento</legend>
+        <p className="text-sm text-white/70">
+          Sonora usa tu correo, tu perfil y tu actividad para darte el servicio y recomendarte música. Los detalles, tus derechos ARCO y cómo ejercerlos están en el{" "}
+          <Link href="/privacidad" target="_blank" className="text-primary underline">
+            Aviso de privacidad
+          </Link>
+          .
+        </p>
+        <label className="flex items-start gap-3 text-sm">
+          <Checkbox checked={accept} onCheckedChange={(v) => setAccept(v === true)} className="mt-0.5" aria-required="true" />
+          <span>
+            He leído y acepto los{" "}
+            <Link href="/terminos" target="_blank" className="text-primary underline">
+              Términos de uso
+            </Link>{" "}
+            y el{" "}
+            <Link href="/privacidad" target="_blank" className="text-primary underline">
+              Aviso de privacidad
+            </Link>
+            . <span className="text-white/60">(obligatorio)</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3 text-sm">
+          <Checkbox checked={adult} onCheckedChange={(v) => setAdult(v === true)} className="mt-0.5" aria-required="true" />
+          <span>
+            Confirmo que tengo 18 años o más. <span className="text-white/60">(obligatorio)</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-3 text-sm">
+          <Checkbox checked={secondaryEmail} onCheckedChange={(v) => setSecondaryEmail(v === true)} className="mt-0.5" />
+          <span>
+            Quiero recibir por correo novedades de Sonora. <span className="text-white/60">(opcional; puedes cambiarlo cuando quieras en Ajustes)</span>
+          </span>
+        </label>
+      </fieldset>
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-      <Button type="submit" size="lg" className="w-full rounded-full" disabled={busy || selected.length < 3 || !accept || availability === false}>
+      <Button type="submit" size="lg" className="w-full rounded-full" disabled={busy || selected.length < 3 || !accept || !adult || availability === false}>
         Empezar a descubrir
       </Button>
     </form>

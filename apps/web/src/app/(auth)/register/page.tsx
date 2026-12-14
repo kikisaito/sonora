@@ -13,12 +13,15 @@ import { Label } from "@/components/ui/label";
 export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
+  // Sin premarcar: no se recoge ningún dato sin haber leído el aviso (LFPDPPP)
+  const [accept, setAccept] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const google = useGoogleSignIn();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!accept) return setError("Debes aceptar los Términos de uso y el Aviso de privacidad");
     if (form.password.length < 12) return setError("La contraseña debe tener al menos 12 caracteres");
     setBusy(true);
     setError("");
@@ -52,7 +55,21 @@ export default function RegisterPage() {
           {error}
         </p>
       )}
-      <Button type="submit" className="w-full" disabled={busy}>
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} required className="mt-1 size-4 accent-white" />
+        <span>
+          He leído y acepto los{" "}
+          <Link href="/terminos" target="_blank" className="underline">
+            Términos de uso
+          </Link>{" "}
+          y el{" "}
+          <Link href="/privacidad" target="_blank" className="underline">
+            Aviso de privacidad
+          </Link>
+          .
+        </span>
+      </label>
+      <Button type="submit" className="w-full" disabled={busy || !accept}>
         {busy ? "Creando…" : "Crear cuenta"}
       </Button>
       {google && (
@@ -60,13 +77,21 @@ export default function RegisterPage() {
           type="button"
           variant="secondary"
           className="w-full"
+          disabled={!accept}
           onClick={() => void authClient.signIn.social({ provider: "google", callbackURL: webUrl("/"), newUserCallbackURL: webUrl("/onboarding"), errorCallbackURL: webUrl("/register") }).then(({ error }) => error && setError("El registro con Google no está disponible ahora"))}
         >
           Registrarme con Google
         </Button>
       )}
-      <p className="text-center text-xs text-muted-foreground">
-        Al registrarte aceptas los <Link href="/terminos" className="underline">Términos de uso</Link> y la <Link href="/privacidad" className="underline">Política de privacidad</Link>.
+      {/* Aviso de privacidad simplificado, en el punto de recogida de los datos */}
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        <strong>Aviso de privacidad simplificado.</strong> El responsable de Sonora usa tu nombre, correo y contraseña (guardada solo como huella cifrada) para crear tu
+        cuenta y darte el servicio. Al terminar el registro podrás aceptar, de forma opcional, recibir novedades por correo. Puedes ejercer tus derechos ARCO desde Ajustes o
+        en privacidad@kikisait0.me. Consulta el{" "}
+        <Link href="/privacidad" className="underline">
+          Aviso de privacidad integral
+        </Link>
+        .
       </p>
       <p className="text-center text-sm text-muted-foreground">
         ¿Ya tienes cuenta?{" "}

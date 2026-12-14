@@ -1,5 +1,6 @@
 # Sonora — Seguridad
 
+> Versión 1.6 · 14/12/2026 · Cumplimiento LFPDPPP (consentimiento trazable, ARCO, cifrado AES-256), SAST/DAST, estrés de los módulos nuevos y optimización (§15)
 > Versión 1.5 · 14/12/2026 · Hardening de API, web y Docker; subidas de fotos, GIFs y vídeos (§14)
 > Versión 1.4 · 13/12/2026 · Web y API separadas: CORS, CSRF por origen de la web, CSP propia de cada app (§13)
 > Versión 1.3 · 13/12/2026 · CSP con nonce, bloqueo por cuenta, contraseñas filtradas y passkeys (§11); nginx y MFA verificados en real
@@ -326,8 +327,51 @@ Revisión de todos los módulos al añadir fotos, GIFs y vídeos al Space y esti
 
 ```bash
 npm run infra:up
-npm test                               # API (257, usuario de mínimo privilegio) y web (6)
+npm test                               # API (274, usuario de mínimo privilegio) y web (6)
 npm run test:stress -w @sonora/api     # concurrencia + carga (19; ~1 min)
 npm audit --omit=dev
 docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < apps/api/db/tests/rules_smoke.sql
 ```
+
+## 15. v1.6: privacidad, SAST/DAST, estrés y optimización
+
+Aplicación del material de **Ética y Legislación en TI** y **Seguridad Informática**. Matriz completa en [CUMPLIMIENTO.md](CUMPLIMIENTO.md).
+
+### Medidas nuevas
+
+| Medida | Implementación | Pruebas |
+|--------|----------------|---------|
+| Consentimiento expreso y trazable | Casillas separadas y desmarcadas; `consent_records` con versión, IP cifrada, navegador y `clock_timestamp()`; no se puede modificar | `privacy.test.ts` |
+| Cifrado en reposo | AES-256-GCM (`core/crypto.ts`), IV aleatorio, detección de alteraciones. Clave: `DATA_ENCRYPTION_KEY` o derivada con HKDF de `BETTER_AUTH_SECRET` | `privacy.test.ts` |
+| Derechos ARCO | Exportación JSON (5/h), solicitudes cifradas con plazo de 20 días hábiles (hora de México), máximo 5 abiertas por persona, panel del staff con MFA | `privacy.test.ts` |
+| Oposición al perfilado | Sin afinidades ni similitud; nadie usa sus datos para perfilar a otros; «Para ti» sin personalizar | `privacy.test.ts` |
+| Reaceptación al cambiar los documentos | Diálogo que no se puede cerrar; registro del consentimiento | navegador |
+| SAST / DAST | CodeQL (security-extended) en cada push; OWASP ZAP baseline manual | `.github/workflows` |
+| Divulgación responsable | `/.well-known/security.txt`, `robots.txt`, `LICENSE` | — |
+| Anti-phishing | Aviso en todos los correos | — |
+| WCAG AA | Contraste ≥ 4.5:1, «Saltar al contenido», casillas con etiqueta | navegador |
+
+### Fallos encontrados por las pruebas de estrés (y corregidos)
+
+| # | Escenario | Problema | Corrección |
+|---|-----------|----------|------------|
+| 1 | 10 solicitudes ARCO simultáneas | El tope de 5 abiertas se comprobaba y se insertaba por separado: se podía superar | Bloqueo por persona (`pg_advisory_xact_lock`) en la misma transacción |
+| 2 | Oponerse al perfilado mientras el worker recalcula | Podían quedar afinidades calculadas después de oponerse | El cálculo bloquea la fila de preferencias (`FOR SHARE`) y comprueba dentro de la transacción |
+| 3 | 20 cambios de preferencias simultáneos | El historial salía desordenado: `now()` es la hora de inicio de la transacción | `clock_timestamp()` y orden por `id` (migración 0020) |
+| 4 | 60 000 me gusta en una sentencia | El trigger de descubrimientos repetía la comprobación de cuenta activa: se pasaba del tiempo máximo | Se quitó el trigger redundante (likes ya lo comprueba) |
+| 5 | Diálogo de reaceptación (navegador) | El botón «Aceptar» quedaba oculto por la regla que ocultaba la X | Corregido |
+| 6 | Plazo ARCO mostrado en domingo | Se contaba en UTC y se mostraba en hora de México | Vence al final del día hábil en hora de México |
+
+### Estrés nuevo (`npm run test:stress`, 25 casos, todos en verde)
+
+50 me gusta simultáneos al mismo post (50 descubrimientos), 10 posts de la misma canción con me gusta simultáneos (1 descubrimiento), 20 cambios de preferencias a la vez, 10 solicitudes ARCO a la vez, oposición durante el recálculo. Carga con 1 000 solicitudes ARCO y 60 000 me gusta.
+
+### Optimización de consultas (10 000 posts, 60 000 me gusta)
+
+| Consulta | Antes | Después | Cambio |
+|----------|------:|--------:|--------|
+| Para ti: ranking | 310 ms | 134 ms | `is_discoverable` antes de `can_view_post` (la función solo corre para lo no público) y las 5 señales calculadas una vez con joins en vez de 5 subconsultas por candidato |
+| Recalcular 50 usuarios | 5 854 ms | 4 217 ms | La similitud solo lee interacciones con mis canciones y de quienes coinciden (antes, todas las de todo el mundo) |
+| Nuevos descubrimientos | — | 7 ms | Índice `(user_id, discovered_at DESC, song_id DESC)` |
+| Exportar mis datos | — | 7 ms | Consultas por `user_id` con índices existentes, en paralelo |
+| Panel ARCO (1 000) | — | 1 ms | Índice parcial de abiertas por vencimiento |

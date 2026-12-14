@@ -46,7 +46,7 @@ flowchart LR
 
 ## 2. Base de datos
 
-PostgreSQL 17. **47 tablas** en 18 migraciones SQL (`apps/api/db/migrations`). Identificadores `uuid_v7` (ordenados en el tiempo). La **privacidad se decide en la base de datos**, con funciones SQL, no en el código de la aplicación.
+PostgreSQL 17. **50 tablas** en 20 migraciones SQL (`apps/api/db/migrations`). Identificadores `uuid_v7` (ordenados en el tiempo). La **privacidad se decide en la base de datos**, con funciones SQL, no en el código de la aplicación.
 
 ### 2.1 Mapa por dominios
 
@@ -387,7 +387,7 @@ Cada capa solo conoce a la de abajo.
 flowchart TB
   subgraph Entrada HTTP
     P["proxy.ts<br/>CORS · tamaño del cuerpo · límite por IP · 404 fuera de /api"]
-    R["app/api/**/route.ts (56 rutas)<br/>una línea por ruta: route(acceso, caso de uso)"]
+    R["app/api/**/route.ts (61 rutas)<br/>una línea por ruta: route(acceso, caso de uso)"]
   end
   subgraph Transversal HTTP
     RT["http/route.ts<br/>sesión → Viewer · CSRF (Origin) · errores seguros · no-store"]

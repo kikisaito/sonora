@@ -1,7 +1,7 @@
 import { acceptTerms } from "@/server/modules/users";
-import { route } from "@/server/http/route";
+import { requestMeta, route } from "@/server/http/route";
 
-export const POST = route("session", async (_req, { viewer }) => {
-  await acceptTerms(viewer!);
+export const POST = route("session", async (req, { viewer }) => {
+  await acceptTerms(viewer!, requestMeta(req));
   return { ok: true };
 });

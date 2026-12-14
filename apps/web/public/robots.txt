@@ -1,0 +1,5 @@
+# Sonora exige iniciar sesión: solo las páginas legales son públicas.
+User-agent: *
+Allow: /terminos
+Allow: /privacidad
+Disallow: /

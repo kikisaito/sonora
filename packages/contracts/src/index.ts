@@ -316,3 +316,40 @@ export interface PublicConfig {
   /** Hay credenciales de Google configuradas: la web muestra «Continuar con Google». */
   googleSignIn: boolean;
 }
+
+// ───────────────────────── Privacidad (LFPDPPP) ─────────────────────────
+
+export type ConsentPurpose = "terms_privacy" | "age" | "secondary_email" | "personalization";
+
+/** GET y PUT /api/me/privacy */
+export interface PrivacySettings {
+  /** Finalidad secundaria: recibir novedades por correo (opt-in). */
+  secondaryEmail: boolean;
+  /** false = me opongo a las recomendaciones personalizadas. */
+  personalization: boolean;
+  documentVersion: string;
+  /** Historial de consentimientos dados y retirados. */
+  consents: { purpose: ConsentPurpose; granted: boolean; documentVersion: string; createdAt: IsoDate }[];
+}
+
+export type ArcoRight = "access" | "rectification" | "cancellation" | "opposition" | "revocation";
+export type ArcoStatus = "pending" | "in_progress" | "resolved" | "rejected";
+
+/** POST y GET /api/me/arco */
+export interface ArcoRequest {
+  id: string;
+  right: ArcoRight;
+  details: string;
+  status: ArcoStatus;
+  response: string | null;
+  createdAt: IsoDate;
+  /** Plazo legal: 20 días hábiles. */
+  dueAt: IsoDate;
+  resolvedAt: IsoDate | null;
+}
+
+/** GET /api/staff/arco */
+export interface StaffArcoRequest extends ArcoRequest {
+  user: { id: string; username: string | null; email: string };
+  overdue: boolean;
+}

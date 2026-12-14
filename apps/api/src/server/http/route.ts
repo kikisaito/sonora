@@ -12,7 +12,9 @@ import { env } from "../core/env";
 import { AppError, toHttpError } from "../core/errors";
 import { validate } from "../core/validate";
 import { requireStaff, requireViewer, type Viewer } from "../core/viewer";
+import { clientIp } from "../core/ip-guard";
 import { getViewer } from "../modules/auth";
+import type { RequestMeta } from "../modules/privacy";
 
 export type Access =
   | "public" //  sin sesión (salud, géneros)
@@ -71,6 +73,12 @@ export function route<P extends Record<string, string> = Record<string, never>>(
       return json(body, status, extra);
     }
   };
+}
+
+/** IP y navegador de la petición, para la trazabilidad del consentimiento (LFPDPPP). */
+export function requestMeta(req: Request): RequestMeta {
+  const ip = clientIp(req.headers);
+  return { ip: ip && ip !== "unknown" ? ip : null, userAgent: req.headers.get("user-agent") };
 }
 
 /** Lee y valida un cuerpo JSON (el proxy ya limita el tamaño a 1 MB). */

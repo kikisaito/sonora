@@ -54,6 +54,7 @@
 | 11 | `search` ✅ | M5 | — (solo lee) | core |
 | 12 | `moderation` ✅ | M8, M9 | `reports`, `moderation_log`, `users` (suspensión y roles), `posts` (ocultar) | core, users, posts |
 | 13 | `mail` ✅ | M1 | — | core |
+| 15 | `privacy` ✅ | LFPDPPP | `consent_records`, `privacy_preferences`, `arco_requests` | core |
 | — | `worker` ✅ | — | — (orquesta tareas) | reco, media, catalog, auth, moderation |
 
 ### 0. `core` ✅ (hecho)
@@ -294,3 +295,13 @@ Niveles de acceso: `public` (sin sesión), `session` (con sesión, aunque falte 
 | `/api/auth/*` | Better Auth | auth (login, registro, MFA) |
 
 Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato de errores.
+
+### 15. `privacy` ✅: consentimiento y derechos ARCO
+**API:** `recordConsents`, `getPrivacySettings`, `updatePrivacyPreferences`, `allowsPersonalization`, `exportMyData`, `createArcoRequest`, `listMyArcoRequests`, `listArcoRequests`, `updateArcoRequest`, `arcoDueDate`, `PRIVACY_DOCS_VERSION`.
+
+- **Consentimiento:** `users.completeOnboarding` y `acceptTerms` registran en la misma transacción términos+aviso, mayoría de edad y finalidad secundaria con la IP (cifrada) y el navegador que les pasa la capa HTTP (`requestMeta`).
+- **Preferencias:** dar o retirar consentimiento solo registra los cambios reales; bloqueo de fila contra cambios simultáneos.
+- **Oposición:** `reco` no calcula nada para quien se opone ni lo usa como «usuario parecido»; `rankForYou` pone a 0 los pesos personales.
+- **ARCO:** textos cifrados, plazo calculado en hora de México, máximo 5 abiertas (bloqueo por persona), staff con MFA.
+- **Exportación:** todas las tablas personales del usuario en un JSON; las IP y los textos se devuelven descifrados solo a su dueño.
+- Rutas: `GET`/`PUT /api/me/consents`, `GET /api/me/export`, `GET`/`POST /api/me/arco`, `GET /api/staff/arco`, `PATCH /api/staff/arco/:id`.

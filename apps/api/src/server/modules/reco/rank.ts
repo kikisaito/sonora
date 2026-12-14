@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 import { db } from "../../core/db";
 import type { Viewer } from "../../core/viewer";
+import { allowsPersonalization } from "../privacy";
 import { getUserCards, type UserCard } from "../users";
 
 /** Ventana de candidatos y de posts ya vistos. */
@@ -29,6 +30,8 @@ const REWIND_LIMIT = 100;
  * puedes ver, incluido lo que te gustó: el muro nunca queda vacío si hay posts.
  */
 export async function rankForYou(viewer: Viewer, limit = 500): Promise<string[]> {
+  // Oposición al perfilado: mismo muro, pero solo por popularidad y frescura
+  const p = (await allowsPersonalization(viewer.id)) ? 1 : 0;
   const { rows } = await sql<{ id: string; author_id: string }>`
     with gmax as (select greatest(max(score), 1e-6) as m from user_genre_affinity where user_id = ${viewer.id}),
          amax as (select greatest(max(score), 1e-6) as m from user_artist_affinity where user_id = ${viewer.id}),
@@ -41,25 +44,36 @@ export async function rankForYou(viewer: Viewer, limit = 500): Promise<string[]>
          and not exists (select 1 from likes l where l.user_id = ${viewer.id} and l.post_id = p.id)
          and not exists (select 1 from post_impressions i where i.user_id = ${viewer.id} and i.post_id = p.id
                            and i.last_seen_at > now() - make_interval(days => ${SEEN_DAYS}))
-         and can_view_post(${viewer.id}, p.id)
+         -- is_discoverable (columna precalculada) ya garantiza que cualquiera lo ve:
+         -- can_view_post solo se evalúa para lo no público (antes: para cada post)
+         and (p.is_discoverable or can_view_post(${viewer.id}, p.id))
     ),
+    -- Cada señal se calcula UNA vez (antes: 5 subconsultas por cada candidato)
+    g as (select sg.song_id, sum(ga.score) as s from user_genre_affinity ga
+            join song_genres sg on sg.genre_id = ga.genre_id
+           where ga.user_id = ${viewer.id} group by sg.song_id),
+    ar as (select sa.song_id, sum(aa.score) as s from user_artist_affinity aa
+             join song_artists sa on sa.artist_id = aa.artist_id
+            where aa.user_id = ${viewer.id} group by sa.song_id),
+    simlikes as (select l.post_id, sum(us.score) as s from user_similarity us
+                   join likes l on l.user_id = us.similar_user_id
+                  where us.user_id = ${viewer.id} group by l.post_id),
+    fol as (select followee_id from follows where follower_id = ${viewer.id} and status = 'accepted'),
     scored as (
       select c.id, c.author_id,
         (1
-         + 2 * coalesce((select sum(ga.score) from song_genres sg join user_genre_affinity ga
-                          on ga.genre_id = sg.genre_id and ga.user_id = ${viewer.id}
-                          where sg.song_id = c.song_id), 0) / (select m from gmax)
-         + 2 * least(coalesce((select sum(aa.score) from song_artists sa join user_artist_affinity aa
-                          on aa.artist_id = sa.artist_id and aa.user_id = ${viewer.id}
-                          where sa.song_id = c.song_id), 0) / (select m from amax), 1)
-         + 3 * coalesce((select sum(us.score) from likes l join user_similarity us
-                          on us.similar_user_id = l.user_id and us.user_id = ${viewer.id}
-                          where l.post_id = c.id), 0)
-         + 1.5 * (exists (select 1 from follows f where f.follower_id = ${viewer.id}
-                          and f.followee_id = c.author_id and f.status = 'accepted'))::int
+         + ${p} * 2 * coalesce(g.s, 0) / (select m from gmax)
+         + ${p} * 2 * least(coalesce(ar.s, 0) / (select m from amax), 1)
+         + ${p} * 3 * coalesce(sl.s, 0)
+         + ${p} * 1.5 * (f.followee_id is not null)::int
          + 0.3 * ln(1 + st.like_count + st.play_count / 5.0)
         ) * (0.3 + 0.7 * exp(-extract(epoch from now() - c.created_at) / 3600 / 72)) as score
-        from cand c join post_stats st on st.post_id = c.id
+        from cand c
+        join post_stats st on st.post_id = c.id
+        left join g on g.song_id = c.song_id
+        left join ar on ar.song_id = c.song_id
+        left join simlikes sl on sl.post_id = c.id
+        left join fol f on f.followee_id = c.author_id
     )
     select id, author_id from scored order by score desc, id desc limit ${limit * 2}`.execute(db());
 
@@ -101,7 +115,7 @@ export async function rankForYou(viewer: Viewer, limit = 500): Promise<string[]>
       .select("p.id")
       .where("p.deleted_at", "is", null)
       .where("p.author_id", "<>", viewer.id)
-      .where((eb) => eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("p.id")]))
+      .where((eb) => eb.or([eb("p.is_discoverable", "=", true), eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("p.id")])]))
       .orderBy("p.created_at", "desc")
       .orderBy("p.id", "desc")
       .limit(Math.min(limit, REWIND_LIMIT))

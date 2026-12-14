@@ -1,0 +1,28 @@
+Sonora
+Copyright (c) 2026 Equipo desarrollador de Sonora. Todos los derechos reservados.
+
+Licencia propietaria.
+
+El código fuente, la interfaz, la identidad visual (nombre, logotipo y diseño),
+la documentación y demás material original de este repositorio están protegidos
+por la Ley Federal del Derecho de Autor y la Ley Federal de Protección a la
+Propiedad Industrial de los Estados Unidos Mexicanos.
+
+Este repositorio es visible con fines académicos y de evaluación (Universidad
+Politécnica de Chiapas). Que el código sea visible no concede ninguna licencia.
+Sin autorización previa y por escrito de los titulares queda prohibido:
+
+  1. Copiar, modificar, distribuir, publicar, sublicenciar o vender el software
+     o cualquier parte de él.
+  2. Usarlo con fines comerciales.
+  3. Hacer ingeniería inversa, descompilar o desensamblar el software desplegado.
+
+Se permite consultarlo para evaluación académica, revisión de seguridad y
+reporte responsable de vulnerabilidades (ver /.well-known/security.txt).
+
+Las vistas previas, portadas y datos de canciones pertenecen a sus titulares
+(Deezer, Apple y los sellos y artistas correspondientes) y se usan según sus
+condiciones. Las dependencias de terceros conservan sus propias licencias
+(ver package-lock.json).
+
+EL SOFTWARE SE PROPORCIONA «TAL CUAL», SIN GARANTÍA DE NINGÚN TIPO.

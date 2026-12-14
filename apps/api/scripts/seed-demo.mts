@@ -95,7 +95,7 @@ async function ensureUser(p: Persona): Promise<Viewer> {
   const viewer: Viewer = { id: row.id, role: row.role, onboarded: true };
   if (!row.onboarding_completed_at) {
     const genres = await db().selectFrom("genres").select("id").where("slug", "in", p.genres).execute();
-    await completeOnboarding(viewer, { username: p.username, genreIds: genres.map((g) => g.id), acceptTerms: true });
+    await completeOnboarding(viewer, { username: p.username, genreIds: genres.map((g) => g.id), acceptTerms: true, ageConfirmed: true });
     await updateProfile(viewer, { bio: p.bio, location: p.location, accentColor: p.accent });
     if (p.isPrivate) await db().updateTable("users").set({ is_private: true }).where("id", "=", row.id).execute();
     log(`cuenta @${p.username}`);

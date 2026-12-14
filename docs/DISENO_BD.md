@@ -452,3 +452,15 @@ La paginación siempre es por cursor, nunca con `OFFSET`.
 | 16 | Posts borrados en "Mis me gusta" | Los borrados desaparecen; los restringidos muestran "no disponible" | Decisión 18, A9 |
 | 17 | Significado de "Todos excepto…" | Público: cualquiera excepto la lista; privado: seguidores excepto la lista | §5.2 |
 | 18 | Alcance y jerarquía del staff | Dev > Admin > Usuario; el staff ve lo no público solo si fue reportado | §5.2, §5.3 |
+
+## 11. Privacidad (migraciones 0019 y 0020, LFPDPPP)
+
+Dueño: módulo `privacy`. Detalle y justificación en [CUMPLIMIENTO.md](CUMPLIMIENTO.md).
+
+| Tabla | Columnas clave | Reglas |
+|-------|----------------|--------|
+| `consent_records` | `user_id`, `purpose` (`terms_privacy`, `age`, `secondary_email`, `personalization`), `granted`, `document_version`, `ip_encrypted` (AES-256-GCM), `user_agent`, `created_at` (`clock_timestamp()`) | Solo inserciones (trigger que impide UPDATE); se borra con la cuenta; índice `(user_id, created_at DESC)` |
+| `privacy_preferences` | `user_id` PK, `secondary_email` (por defecto false), `personalization` (por defecto true) | Se crea con un trigger al crear el usuario. Al pasar `personalization` a false, un trigger borra afinidades, similitud, sugerencias y sesiones de feed |
+| `arco_requests` | `right_type`, `details_encrypted`, `status`, `due_at` (20 días hábiles), `response`, `resolved_by`, `resolved_at` | CHECK de coherencia estado/fecha; índices: abiertas por vencimiento (parcial) y del usuario por fecha |
+
+`discoveries` (migración 0017) sin el trigger `assert_active_actor` desde la 0020: solo la llena el trigger de `likes`, que ya lo comprueba.

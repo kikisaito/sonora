@@ -14,7 +14,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
       <p className="mt-10 text-sm text-muted-foreground">
         <span className="flex gap-5">
           <Link href="/terminos" className="hover:underline">Términos de uso</Link>
-          <Link href="/privacidad" className="hover:underline">Política de privacidad</Link>
+          <Link href="/privacidad" className="hover:underline">Aviso de privacidad</Link>
         </span>
       </p>
     </div>

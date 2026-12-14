@@ -9,6 +9,7 @@ import { api, errorMessage } from "@/lib/api";
 import { authClient, authErrorMessage } from "@/lib/auth-client";
 import { useGenres, useMe } from "@/lib/hooks";
 import type { AudienceGroup, FollowRequest, Page, Profile, UserCard } from "@/lib/types";
+import { PrivacySection } from "@/components/app/privacy-settings";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -489,6 +490,7 @@ export default function SettingsPage() {
       <GroupsSection username={me.data.username} />
       <SecuritySection />
       <PasskeysSection />
+      <PrivacySection />
       <DangerSection />
     </div>
   );

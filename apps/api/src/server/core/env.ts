@@ -13,6 +13,14 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
 
   BETTER_AUTH_SECRET: z.string().min(16),
+  /**
+   * Clave AES-256 (32 bytes en base64) para cifrar datos personales en reposo.
+   * Opcional: sin ella se deriva de BETTER_AUTH_SECRET con HKDF (core/crypto.ts).
+   */
+  DATA_ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "DATA_ENCRYPTION_KEY debe ser 32 bytes en base64")
+    .optional(),
   GOOGLE_CLIENT_ID: z.string().default(""),
   GOOGLE_CLIENT_SECRET: z.string().default(""),
 

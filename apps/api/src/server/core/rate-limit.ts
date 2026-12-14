@@ -23,6 +23,10 @@ export const LIMITS = {
   "feed": { max: 240, windowSec: 60 },
   /** Calcular el ranking de "Para ti" es lo más caro: muy pocas veces por minuto. */
   "feed.rank": { max: 6, windowSec: 60 },
+  /** Privacidad: cambiar preferencias, exportar datos (caro) y solicitudes ARCO. */
+  "privacy": { max: 30, windowSec: 3600 },
+  "privacy.export": { max: 5, windowSec: 3600 },
+  "privacy.arco": { max: 5, windowSec: 86400 },
 } as const;
 
 export type LimitName = keyof typeof LIMITS;

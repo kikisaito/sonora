@@ -1,0 +1,108 @@
+# Sonora — Especificación de la API HTTP
+
+> Generada a partir de `apps/api/src/app/api/**/route.ts` (14/12/2026). Los tipos de cada respuesta están en `packages/contracts/src/index.ts` y la API comprueba en compilación que los cumple (`apps/api/src/server/http/contract.ts`).
+
+## Convenciones
+
+| Tema | Regla |
+|------|-------|
+| Autenticación | Cookie de sesión `HttpOnly`, `Secure` y `SameSite=Lax` emitida por Better Auth (`/api/auth/*`). No se usan tokens en `localStorage` |
+| CSRF | Toda petición que cambia datos debe traer `Origin` igual a la web; si no, `403` |
+| CORS | Solo el origen de la web, con credenciales; nunca `*` |
+| Formato | JSON UTF-8, `cache-control: no-store`. Errores: `{ "error": "CODIGO", "message": "texto en español" }` |
+| Códigos | `400/422` validación, `401` sin sesión, `403` sin permiso u origen, `404` no existe o no se puede ver (no se distinguen a propósito), `409` conflicto, `411/413` cuerpo, `429` límite (con `Retry-After`), `503` sobrecarga |
+| Paginación | Por cursor: `?cursor=…&limit=…` → `{ items, nextCursor }` |
+| Niveles de acceso | **No**: pública · **Sesión**: con sesión aunque falte el onboarding · **Sesión + onboarding** · **Staff con MFA**: admin o dev con verificación en dos pasos |
+
+## Endpoints
+
+| Método | Ruta | Requiere autenticación |
+|--------|------|------------------------|
+| POST | `/api/account/reactivate` | No |
+| GET | `/api/artists/:id` | Sesión + onboarding |
+| GET | `/api/artists/:id/posts` | Sesión + onboarding |
+| GET/POST | `/api/auth/*` | Según la operación |
+| GET | `/api/catalog/search` | Sesión + onboarding |
+| GET | `/api/config` | No |
+| GET | `/api/feed/explore` | Sesión + onboarding |
+| GET | `/api/feed/following` | Sesión + onboarding |
+| GET | `/api/feed/for-you` | Sesión + onboarding |
+| GET | `/api/genres` | No |
+| GET | `/api/hashtags/:tag` | Sesión + onboarding |
+| GET | `/api/health` | No |
+| DELETE | `/api/me` | Sesión + onboarding |
+| GET | `/api/me` | Sesión (cookie) |
+| PATCH | `/api/me` | Sesión + onboarding |
+| GET | `/api/me/arco` | Sesión + onboarding |
+| POST | `/api/me/arco` | Sesión + onboarding |
+| DELETE | `/api/me/avatar` | Sesión + onboarding |
+| POST | `/api/me/avatar` | Sesión + onboarding |
+| DELETE | `/api/me/banner` | Sesión + onboarding |
+| POST | `/api/me/banner` | Sesión + onboarding |
+| GET | `/api/me/discoveries` | Sesión + onboarding |
+| DELETE | `/api/me/discoveries/:songId` | Sesión + onboarding |
+| GET | `/api/me/consents` | Sesión + onboarding |
+| PUT | `/api/me/consents` | Sesión + onboarding |
+| GET | `/api/me/export` | Sesión + onboarding |
+| DELETE | `/api/me/followers/:userId` | Sesión + onboarding |
+| GET | `/api/me/groups` | Sesión + onboarding |
+| POST | `/api/me/groups` | Sesión + onboarding |
+| DELETE | `/api/me/groups/:groupId` | Sesión + onboarding |
+| PATCH | `/api/me/groups/:groupId` | Sesión + onboarding |
+| GET | `/api/me/groups/:groupId/members` | Sesión + onboarding |
+| POST | `/api/me/groups/:groupId/members` | Sesión + onboarding |
+| DELETE | `/api/me/groups/:groupId/members/:userId` | Sesión + onboarding |
+| GET | `/api/me/likes` | Sesión + onboarding |
+| POST | `/api/me/onboarding` | Sesión (cookie) |
+| PUT | `/api/me/privacy` | Sesión + onboarding |
+| GET | `/api/me/requests` | Sesión + onboarding |
+| POST | `/api/me/requests/:userId` | Sesión + onboarding |
+| GET | `/api/me/saves` | Sesión + onboarding |
+| PUT | `/api/me/space` | Sesión + onboarding |
+| POST | `/api/me/space/media` | Sesión + onboarding |
+| DELETE | `/api/me/status` | Sesión + onboarding |
+| PUT | `/api/me/status` | Sesión + onboarding |
+| POST | `/api/me/terms` | Sesión (cookie) |
+| GET | `/api/me/trash` | Sesión + onboarding |
+| GET | `/api/me/username` | Sesión (cookie) |
+| PUT | `/api/me/username` | Sesión + onboarding |
+| POST | `/api/posts` | Sesión + onboarding |
+| DELETE | `/api/posts/:id` | Sesión + onboarding |
+| GET | `/api/posts/:id` | Sesión + onboarding |
+| PATCH | `/api/posts/:id` | Sesión + onboarding |
+| DELETE | `/api/posts/:id/like` | Sesión + onboarding |
+| POST | `/api/posts/:id/like` | Sesión + onboarding |
+| GET | `/api/posts/:id/likers` | Sesión + onboarding |
+| GET | `/api/posts/:id/play` | Sesión + onboarding |
+| POST | `/api/posts/:id/play` | Sesión + onboarding |
+| POST | `/api/posts/:id/restore` | Sesión + onboarding |
+| DELETE | `/api/posts/:id/save` | Sesión + onboarding |
+| POST | `/api/posts/:id/save` | Sesión + onboarding |
+| POST | `/api/reports` | Sesión + onboarding |
+| GET | `/api/search` | Sesión + onboarding |
+| GET | `/api/songs/:id` | Sesión + onboarding |
+| GET | `/api/songs/:id/posts` | Sesión + onboarding |
+| POST | `/api/staff/actions` | Staff con MFA |
+| GET | `/api/staff/arco` | Staff con MFA |
+| PATCH | `/api/staff/arco/:id` | Staff con MFA |
+| GET | `/api/staff/log` | Staff con MFA |
+| GET | `/api/staff/reports` | Staff con MFA |
+| GET | `/api/suggestions` | Sesión + onboarding |
+| DELETE | `/api/suggestions/:userId` | Sesión + onboarding |
+| GET | `/api/users/:username` | Sesión + onboarding |
+| DELETE | `/api/users/:username/follow` | Sesión + onboarding |
+| POST | `/api/users/:username/follow` | Sesión + onboarding |
+| GET | `/api/users/:username/followers` | Sesión + onboarding |
+| GET | `/api/users/:username/following` | Sesión + onboarding |
+| GET | `/api/users/:username/posts` | Sesión + onboarding |
+| GET | `/api/users/:username/space` | Sesión + onboarding |
+
+## Endpoints de privacidad (LFPDPPP)
+
+| Método y ruta | Qué hace |
+|---------------|----------|
+| `GET /api/me/consents` | Preferencias (novedades por correo, personalización) e historial de consentimientos |
+| `PUT /api/me/consents` | `{ secondaryEmail?, personalization? }`: dar o revocar consentimiento; queda registrado con fecha, IP cifrada y versión |
+| `GET /api/me/export` | Derecho de Acceso: descarga JSON de todos mis datos (5 por hora) |
+| `GET` · `POST /api/me/arco` | Mis solicitudes ARCO / crear una `{ right, details }` (plazo: 20 días hábiles) |
+| `GET /api/staff/arco` · `PATCH /api/staff/arco/:id` | Panel del staff: abiertas por vencimiento; `{ status, response }` |

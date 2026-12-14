@@ -40,7 +40,7 @@ function SearchBox({ initial }: { initial: string }) {
         onChange={(e) => setValue(e.target.value)}
         placeholder="Canciones, artistas, personas o #hashtags"
         aria-label="Buscar"
-        className="glass h-14 w-full rounded-full pl-14 pr-5 text-lg outline-none placeholder:text-white/45 focus-visible:ring-2 focus-visible:ring-white/50"
+        className="glass h-14 w-full rounded-full pl-14 pr-5 text-lg outline-none placeholder:text-white/55 focus-visible:ring-2 focus-visible:ring-white/50"
       />
     </form>
   );

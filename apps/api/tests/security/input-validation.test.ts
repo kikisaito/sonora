@@ -140,7 +140,7 @@ describe("tamaños fuera de rango", () => {
       ["VALIDATION"],
     );
     await expectAppError(
-      completeOnboarding(u, { username: "valido", genreIds: Array.from({ length: 50 }, (_, i) => i + 1), acceptTerms: true }),
+      completeOnboarding(u, { username: "valido", genreIds: Array.from({ length: 50 }, (_, i) => i + 1), acceptTerms: true, ageConfirmed: true }),
       ["VALIDATION"],
     );
     await expectAppError(publish(u, { providerTrackId: "1".repeat(500) }), ["VALIDATION"]);

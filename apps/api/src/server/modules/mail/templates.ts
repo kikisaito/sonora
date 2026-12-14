@@ -17,7 +17,7 @@ function layout(title: string, body: string): string {
 <div style="font-size:22px;font-weight:800;margin-bottom:20px">♪ Sonora</div>
 <h1 style="font-size:20px;margin:0 0 16px">${esc(title)}</h1>
 ${body}
-<p style="color:#9a9aa8;font-size:12px;margin-top:32px">Recibes este correo porque tienes una cuenta en Sonora.</p>
+<p style="color:#9a9aa8;font-size:12px;margin-top:32px">Recibes este correo porque tienes una cuenta en Sonora. Sonora nunca te pedirá tu contraseña ni códigos de verificación por correo: si alguien lo hace, es un intento de suplantación (phishing). Dudas sobre tus datos: privacidad@kikisait0.me</p>
 </td></tr></table></td></tr></table></body></html>`;
 }
 
@@ -43,7 +43,7 @@ export function welcomeEmail(name: string, appUrl: string): MailContent {
       `<p>Ya puedes compartir las canciones que te mueven y descubrir lo que escucha la gente.</p>
 ${button(appUrl, "Abrir Sonora")}
 <p>Al usar Sonora aceptas nuestros documentos:</p>
-<ul><li><a href="${esc(terms)}" style="color:#ff5c8a">Términos de uso</a></li><li><a href="${esc(privacy)}" style="color:#ff5c8a">Política de privacidad</a></li></ul>`,
+<ul><li><a href="${esc(terms)}" style="color:#ff5c8a">Términos de uso</a></li><li><a href="${esc(privacy)}" style="color:#ff5c8a">Aviso de privacidad</a></li></ul>`,
     ),
     text: `¡Bienvenido a Sonora, ${name}!\n\nAbre la app: ${appUrl}\n\nTérminos de uso: ${terms}\nPolítica de privacidad: ${privacy}`,
   };

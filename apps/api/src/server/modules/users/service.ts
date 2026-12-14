@@ -8,6 +8,7 @@ import type { Viewer } from "../../core/viewer";
 import { revokeUserSessions } from "../auth";
 import { getSong, type SongInfo } from "../catalog";
 import { discardUpload, publicUrl, publicUrls, uploadImage } from "../media";
+import { recordConsents, type RequestMeta } from "../privacy";
 import { onboardingSchema, profileUpdateSchema, TERMS_VERSION, usernameSchema, type OnboardingInput, type ProfileUpdateInput } from "./schemas";
 
 const RECOVERY_DAYS = 30;
@@ -205,7 +206,7 @@ async function replaceFavoriteGenres(tx: Parameters<Parameters<typeof withTx>[0]
 }
 
 /** Último paso del registro: @usuario, al menos 3 géneros y aceptar las políticas. */
-export async function completeOnboarding(viewer: Pick<Viewer, "id">, input: OnboardingInput): Promise<void> {
+export async function completeOnboarding(viewer: Pick<Viewer, "id">, input: OnboardingInput, meta: RequestMeta = { ip: null, userAgent: null }): Promise<void> {
   const data = validate(onboardingSchema, input);
   await rateLimit("profile", viewer.id);
   await assertGenresExist(data.genreIds);
@@ -225,6 +226,13 @@ export async function completeOnboarding(viewer: Pick<Viewer, "id">, input: Onbo
         .where("id", "=", viewer.id)
         .execute();
       await replaceFavoriteGenres(tx, viewer.id, data.genreIds);
+      await tx.updateTable("privacy_preferences").set({ secondary_email: data.secondaryEmail, updated_at: new Date() }).where("user_id", "=", viewer.id).execute();
+      // Trazabilidad: fecha, IP cifrada, navegador y versión de cada consentimiento
+      await recordConsents(tx, viewer.id, meta, [
+        { purpose: "terms_privacy", granted: true },
+        { purpose: "age", granted: true },
+        { purpose: "secondary_email", granted: data.secondaryEmail },
+      ]);
     });
   } catch (e) {
     throw fromDbError(e);
@@ -232,8 +240,11 @@ export async function completeOnboarding(viewer: Pick<Viewer, "id">, input: Onbo
 }
 
 /** Acepta una versión nueva de las políticas. */
-export async function acceptTerms(viewer: Pick<Viewer, "id">): Promise<void> {
-  await db().updateTable("users").set({ terms_version: TERMS_VERSION, terms_accepted_at: new Date() }).where("id", "=", viewer.id).execute();
+export async function acceptTerms(viewer: Pick<Viewer, "id">, meta: RequestMeta = { ip: null, userAgent: null }): Promise<void> {
+  await withTx(async (tx) => {
+    await tx.updateTable("users").set({ terms_version: TERMS_VERSION, terms_accepted_at: new Date() }).where("id", "=", viewer.id).execute();
+    await recordConsents(tx, viewer.id, meta, [{ purpose: "terms_privacy", granted: true }]);
+  });
 }
 
 export async function updateProfile(viewer: Viewer, input: ProfileUpdateInput): Promise<void> {

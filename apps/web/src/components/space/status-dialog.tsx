@@ -56,7 +56,7 @@ export function StatusDialog({ open, onClose, username }: { open: boolean; onClo
               onChange={(e) => setText(e.target.value)}
               maxLength={80}
               placeholder="Por ejemplo: cocinando con salsa de fondo"
-              className="h-12 w-full rounded-2xl bg-white/[0.07] px-4 outline-none placeholder:text-white/40 focus-visible:ring-2 focus-visible:ring-white/50"
+              className="h-12 w-full rounded-2xl bg-white/[0.07] px-4 outline-none placeholder:text-white/55 focus-visible:ring-2 focus-visible:ring-white/50"
             />
             {song ? (
               <div className="flex items-center gap-3 rounded-2xl bg-white/[0.06] p-2">

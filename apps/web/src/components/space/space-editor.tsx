@@ -261,7 +261,7 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
             maxLength={kind === "header" ? 40 : isMedia ? 80 : 140}
             rows={kind === "header" || isMedia ? 1 : 3}
             placeholder={kind === "header" ? "Por ejemplo: Para correr" : isMedia ? "Pie (opcional)" : "Escribe algo sobre tu música"}
-            className="w-full resize-none rounded-2xl bg-white/[0.07] p-4 text-lg outline-none placeholder:text-white/40 focus-visible:ring-2 focus-visible:ring-white/50"
+            className="w-full resize-none rounded-2xl bg-white/[0.07] p-4 text-lg outline-none placeholder:text-white/55 focus-visible:ring-2 focus-visible:ring-white/50"
           />
         )}
 

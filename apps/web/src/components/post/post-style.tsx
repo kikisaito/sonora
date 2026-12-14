@@ -128,7 +128,7 @@ export function PostStylePicker({ value, onChange }: { value: PostStyle; onChang
             maxLength={16}
             value={value.sticker && !STICKERS.includes(value.sticker) ? value.sticker : ""}
             onChange={(e) => set({ sticker: e.target.value.trim() || null })}
-            className="h-10 w-20 rounded-full bg-white/[0.05] px-3 text-center text-lg ring-1 ring-white/10 outline-none placeholder:text-sm placeholder:text-white/40 focus-visible:ring-white/50"
+            className="h-10 w-20 rounded-full bg-white/[0.05] px-3 text-center text-lg ring-1 ring-white/10 outline-none placeholder:text-sm placeholder:text-white/55 focus-visible:ring-white/50"
           />
         </div>
       </fieldset>

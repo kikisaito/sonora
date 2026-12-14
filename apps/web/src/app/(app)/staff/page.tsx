@@ -6,7 +6,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { isStaff, useMe } from "@/lib/hooks";
-import type { LogEntry, Page, ReportItem } from "@/lib/types";
+import type { LogEntry, Page, ReportItem, StaffArcoRequest } from "@/lib/types";
+import { ARCO_LABELS, ARCO_STATUS } from "@/components/app/privacy-settings";
 import { PostCard } from "@/components/post/post-card";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -89,9 +90,67 @@ function Log() {
   );
 }
 
+/** Solicitudes de derechos ARCO: la que vence antes, primero (plazo de 20 días hábiles). */
+function ArcoRequests() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["staff-arco"], queryFn: () => api<Page<StaffArcoRequest>>("/api/staff/arco") });
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  async function update(id: string, status: "in_progress" | "resolved" | "rejected") {
+    try {
+      await api(`/api/staff/arco/${id}`, { method: "PATCH", body: { status, response: answers[id] || null } });
+      await qc.invalidateQueries({ queryKey: ["staff-arco"] });
+      toast.success("Solicitud actualizada");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  }
+  if (q.isError) return <p>{errorMessage(q.error)}</p>;
+  if (q.isSuccess && !q.data.items.length) return <p className="py-16 text-center text-muted-foreground">No hay solicitudes ARCO abiertas.</p>;
+  return (
+    <ul className="space-y-3">
+      {q.data?.items.map((r) => (
+        <li key={r.id} className="space-y-2 rounded-2xl p-4 glass">
+          <div className="flex flex-wrap justify-between gap-2 text-sm">
+            <span className="font-semibold">{ARCO_LABELS[r.right]}</span>
+            <span className={r.overdue ? "font-semibold text-red-300" : "text-white/70"}>
+              {ARCO_STATUS[r.status]}, vence el {new Date(r.dueAt).toLocaleDateString("es-MX")}
+              {r.overdue ? " (vencida)" : ""}
+            </span>
+          </div>
+          <p className="text-sm text-white/70">
+            @{r.user.username ?? "sin usuario"} ({r.user.email})
+          </p>
+          <p className="whitespace-pre-wrap text-sm">{r.details}</p>
+          <textarea
+            aria-label="Respuesta para la persona"
+            className="w-full rounded-xl border border-white/15 bg-transparent p-2 text-sm"
+            placeholder="Respuesta (obligatoria para resolver o rechazar)"
+            maxLength={2000}
+            value={answers[r.id] ?? ""}
+            onChange={(e) => setAnswers({ ...answers, [r.id]: e.target.value })}
+          />
+          <div className="flex flex-wrap gap-2">
+            {r.status === "pending" && (
+              <Button size="sm" variant="secondary" onClick={() => void update(r.id, "in_progress")}>
+                En revisión
+              </Button>
+            )}
+            <Button size="sm" onClick={() => void update(r.id, "resolved")}>
+              Resolver
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => void update(r.id, "rejected")}>
+              Rechazar
+            </Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function StaffPage() {
   const me = useMe();
-  const [tab, setTab] = useState<"reports" | "log">("reports");
+  const [tab, setTab] = useState<"reports" | "arco" | "log">("reports");
   if (!isStaff(me.data)) return <p className="py-16 text-center text-muted-foreground">Solo para el equipo de moderación.</p>;
   if (me.data?.mustEnableMfa) {
     return (
@@ -106,10 +165,11 @@ export default function StaffPage() {
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mb-6">
         <TabsList>
           <TabsTrigger value="reports">Reportes pendientes</TabsTrigger>
+          <TabsTrigger value="arco">Solicitudes ARCO</TabsTrigger>
           <TabsTrigger value="log">Registro de auditoría</TabsTrigger>
         </TabsList>
       </Tabs>
-      {tab === "reports" ? <Reports /> : <Log />}
+      {tab === "reports" ? <Reports /> : tab === "arco" ? <ArcoRequests /> : <Log />}
     </div>
   );
 }

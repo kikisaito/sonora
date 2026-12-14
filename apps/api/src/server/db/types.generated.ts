@@ -7,7 +7,13 @@ import type { ColumnType } from "kysely";
 
 export type AccountStatus = "active" | "deactivated" | "suspended";
 
+export type ArcoRight = "access" | "cancellation" | "opposition" | "rectification" | "revocation";
+
+export type ArcoStatus = "in_progress" | "pending" | "rejected" | "resolved";
+
 export type AudienceMode = "exclude" | "include";
+
+export type ConsentPurpose = "age" | "personalization" | "secondary_email" | "terms_privacy";
 
 export type FollowStatus = "accepted" | "pending";
 
@@ -59,6 +65,19 @@ export type TrackAvailability = "available" | "unavailable";
 
 export type UserRole = "admin" | "dev" | "user";
 
+export interface ArcoRequests {
+  created_at: Generated<Timestamp>;
+  details_encrypted: string;
+  due_at: Timestamp;
+  id: Generated<string>;
+  resolved_at: Timestamp | null;
+  resolved_by: string | null;
+  response: string | null;
+  right_type: ArcoRight;
+  status: Generated<ArcoStatus>;
+  user_id: string;
+}
+
 export interface ArtistAliases {
   artist_id: string;
   provider: MusicProvider;
@@ -95,6 +114,17 @@ export interface AuthRateLimits {
   id: Generated<string>;
   key: string;
   last_request: Int8;
+}
+
+export interface ConsentRecords {
+  created_at: Generated<Timestamp>;
+  document_version: string;
+  granted: boolean;
+  id: Generated<Int8>;
+  ip_encrypted: string | null;
+  purpose: ConsentPurpose;
+  user_agent: string | null;
+  user_id: string;
 }
 
 export interface Discoveries {
@@ -429,6 +459,13 @@ export interface PostStats {
   save_count: Generated<number>;
 }
 
+export interface PrivacyPreferences {
+  personalization: Generated<boolean>;
+  secondary_email: Generated<boolean>;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface ProfileStatus {
   set_at: Generated<Timestamp>;
   song_id: string | null;
@@ -669,11 +706,13 @@ export interface Verifications {
 }
 
 export interface DB {
+  arco_requests: ArcoRequests;
   artist_aliases: ArtistAliases;
   artists: Artists;
   audience_group_members: AudienceGroupMembers;
   audience_groups: AudienceGroups;
   auth_rate_limits: AuthRateLimits;
+  consent_records: ConsentRecords;
   discoveries: Discoveries;
   feed_session_items: FeedSessionItems;
   feed_sessions: FeedSessions;
@@ -701,6 +740,7 @@ export interface DB {
   post_mentions: PostMentions;
   post_stats: PostStats;
   posts: Posts;
+  privacy_preferences: PrivacyPreferences;
   profile_status: ProfileStatus;
   profile_tiles: ProfileTiles;
   provider_tracks: ProviderTracks;

@@ -7,7 +7,8 @@ import { db } from "@/server/core/db";
 import { sendWelcomeIfNeeded } from "@/server/modules/auth";
 import { resolveTrack } from "@/server/modules/catalog";
 import { forYou } from "@/server/modules/feed";
-import { like, save, unlike } from "@/server/modules/interactions";
+import { like, listDiscoveries, save, unlike } from "@/server/modules/interactions";
+import { createArcoRequest, getPrivacySettings, updatePrivacyPreferences } from "@/server/modules/privacy";
 import { recordPlay } from "@/server/modules/playback";
 import { deletePost, editPost } from "@/server/modules/posts";
 import { processRecoQueue } from "@/server/modules/reco";
@@ -106,7 +107,7 @@ describe("unicidad bajo concurrencia", () => {
         db().insertInto("users").values({ email: `c${i}@test.local`, email_verified: true, display_name: `C${i}` }).returning("id").executeTakeFirstOrThrow(),
       ),
     );
-    const results = await Promise.allSettled(signups.map((s) => completeOnboarding(s, { username: "codiciado", genreIds: genres, acceptTerms: true })));
+    const results = await Promise.allSettled(signups.map((s) => completeOnboarding(s, { username: "codiciado", genreIds: genres, acceptTerms: true, ageConfirmed: true })));
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     for (const r of results) if (r.status === "rejected") expect((r.reason as { code?: string }).code).toBe("CONFLICT");
   });
@@ -169,5 +170,53 @@ describe("procesos en paralelo", () => {
     const pages = await Promise.all(Array.from({ length: 10 }, () => forYou(yo!)));
     expect(new Set(pages.map((p) => p.sessionId)).size).toBe(1);
     expect(pages.every((p) => p.items.length === 1)).toBe(true);
+  });
+});
+
+describe("descubrimientos, privacidad y ARCO bajo concurrencia", () => {
+  const META = { ip: "198.51.100.1", userAgent: "estres" };
+
+  it(`${N} personas dan me gusta al mismo post a la vez → ${N} descubrimientos, uno por persona`, async () => {
+    const [autor, ...fans] = await users(N + 1);
+    const p = await publish(autor!);
+    await Promise.all(fans.map((f) => like(f, p.id)));
+    const n = await db().selectFrom("discoveries").select((eb) => eb.fn.countAll<string>().as("n")).where("song_id", "=", p.song.id).executeTakeFirstOrThrow();
+    expect(Number(n.n)).toBe(N);
+  });
+
+  it("10 posts de la misma canción con me gusta simultáneos de una persona → un solo descubrimiento", async () => {
+    const autores = await users(10);
+    const yo = (await users(1))[0]!;
+    const posts = await Promise.all(autores.map((a) => publish(a, { providerTrackId: "4242" })));
+    await Promise.all(posts.map((p) => like(yo, p.id)));
+    expect((await listDiscoveries(yo)).items).toHaveLength(1);
+  });
+
+  it("20 cambios de preferencias a la vez → estado final coherente y un registro por cada cambio real", async () => {
+    const yo = (await users(1))[0]!;
+    await Promise.all(Array.from({ length: 20 }, (_, i) => updatePrivacyPreferences(yo, { secondaryEmail: i % 2 === 0 }, META)));
+    const s = await getPrivacySettings(yo);
+    const changes = s.consents.filter((c) => c.purpose === "secondary_email");
+    // Cada registro alterna respecto al anterior (nunca dos iguales seguidos) y el último coincide con el estado
+    for (let i = 1; i < changes.length; i++) expect(changes[i]!.granted).not.toBe(changes[i - 1]!.granted);
+    expect(changes[0]?.granted ?? false).toBe(s.secondaryEmail);
+  });
+
+  it("10 solicitudes ARCO simultáneas → como máximo 5 abiertas, el resto se rechaza sin errores 500", async () => {
+    const yo = (await users(1))[0]!;
+    const results = await Promise.allSettled(Array.from({ length: 10 }, (_, i) => createArcoRequest(yo, { right: "access", details: `Solicitud simultánea ${i}` })));
+    const ok = results.filter((r) => r.status === "fulfilled").length;
+    expect(ok).toBe(5);
+    for (const r of results) if (r.status === "rejected") expect((r.reason as { code?: string }).code).toMatch(/CONFLICT|RATE_LIMITED/);
+  });
+
+  it("oponerse al perfilado mientras el worker recalcula → no quedan afinidades", async () => {
+    const [yo, autor] = await users(2);
+    const p = await publish(autor!);
+    await like(yo!, p.id);
+    await Promise.all([processRecoQueue(), updatePrivacyPreferences(yo!, { personalization: false }, META), processRecoQueue()]);
+    await processRecoQueue();
+    const left = await db().selectFrom("user_genre_affinity").select("user_id").where("user_id", "=", yo!.id).execute();
+    expect(left).toHaveLength(0);
   });
 });

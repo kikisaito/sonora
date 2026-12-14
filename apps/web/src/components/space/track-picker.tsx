@@ -39,7 +39,7 @@ export function TrackPicker({ onPick, placeholder = "Busca una canción o un art
           onChange={(e) => setQ(e.target.value)}
           placeholder={placeholder}
           aria-label="Buscar canción"
-          className="h-12 w-full rounded-2xl bg-white/[0.07] pl-11 pr-10 outline-none placeholder:text-white/45 focus-visible:ring-2 focus-visible:ring-white/50"
+          className="h-12 w-full rounded-2xl bg-white/[0.07] pl-11 pr-10 outline-none placeholder:text-white/55 focus-visible:ring-2 focus-visible:ring-white/50"
         />
         {busy && <Loader2Icon className="absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-white/55" />}
       </div>

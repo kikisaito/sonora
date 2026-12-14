@@ -91,7 +91,7 @@ function Explore() {
               onChange={(e) => setQ(e.target.value)}
               placeholder="Busca canciones, artistas o personas"
               aria-label="Buscar"
-              className="h-11 w-full rounded-full bg-white/[0.07] pl-10 pr-4 text-[15px] outline-none placeholder:text-white/45 focus-visible:ring-2 focus-visible:ring-white/50"
+              className="h-11 w-full rounded-full bg-white/[0.07] pl-10 pr-4 text-[15px] outline-none placeholder:text-white/55 focus-visible:ring-2 focus-visible:ring-white/50"
             />
           </form>
           <select

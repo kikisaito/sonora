@@ -11,6 +11,7 @@ import type { ArtistInfo, Playable, SongInfo, TrackSearchResult } from "../modul
 import type { CollectionItem, Discovery } from "../modules/interactions";
 import type { LogEntry, ReportItem } from "../modules/moderation";
 import type { PostView } from "../modules/posts";
+import type { ArcoRequest, PrivacySettings, StaffArcoRequest } from "../modules/privacy";
 import type { Suggestion } from "../modules/reco";
 import type { SearchResults } from "../modules/search";
 import type { AudienceGroup, FollowRequest } from "../modules/social";
@@ -43,6 +44,9 @@ export const contractChecks = [
   ok<Conforms<Jsonify<Playable>, C.Playable>>(),
   ok<Conforms<Jsonify<CollectionItem>, C.CollectionItem>>(),
   ok<Conforms<Jsonify<Discovery>, C.Discovery>>(),
+  ok<Conforms<Jsonify<PrivacySettings>, C.PrivacySettings>>(),
+  ok<Conforms<Jsonify<ArcoRequest>, C.ArcoRequest>>(),
+  ok<Conforms<Jsonify<StaffArcoRequest>, C.StaffArcoRequest>>(),
   ok<Conforms<Jsonify<SearchResults>, C.SearchResults>>(),
   ok<Conforms<Jsonify<ReportItem>, C.ReportItem>>(),
   ok<Conforms<Jsonify<LogEntry>, C.LogEntry>>(),

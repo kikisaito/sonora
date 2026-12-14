@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { safeText } from "../../core/text";
+import { PRIVACY_DOCS_VERSION } from "../privacy";
 
-/** Versión vigente de los Términos de uso y la Política de privacidad. */
-export const TERMS_VERSION = "2026-12";
+/** Versión vigente de los Términos de uso y el Aviso de privacidad (la fija el módulo privacy). */
+export const TERMS_VERSION = PRIVACY_DOCS_VERSION;
 
 export const usernameSchema = z
   .string()
@@ -14,7 +15,11 @@ export const usernameSchema = z
 export const onboardingSchema = z.object({
   username: usernameSchema,
   genreIds: z.array(z.number().int().positive().max(32767)).min(3, "Elige al menos 3 géneros").max(10, "Elige como máximo 10 géneros"),
-  acceptTerms: z.literal(true, { error: "Debes aceptar los Términos y la Política de privacidad" }),
+  // Consentimiento expreso: casillas separadas y nunca premarcadas (LFPDPPP)
+  acceptTerms: z.literal(true, { error: "Debes aceptar los Términos de uso y el Aviso de privacidad" }),
+  ageConfirmed: z.literal(true, { error: "Debes confirmar que tienes 18 años o más" }),
+  /** Finalidad secundaria opcional: novedades por correo. */
+  secondaryEmail: z.boolean().default(false),
 });
 
 export const profileUpdateSchema = z

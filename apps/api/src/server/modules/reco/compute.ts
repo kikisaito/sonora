@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import { db, withTx, type Tx } from "../../core/db";
+import { allowsPersonalization } from "../privacy";
 
 /**
  * Cálculo de recomendaciones de un usuario (lo ejecuta el worker cada pocos
@@ -20,12 +21,6 @@ const signals = (userId: string) => sql`
   union all
   select p.song_id, 1.0 * exp(-extract(epoch from now() - pl.first_played_at) / 86400 / ${HALF_LIFE_DAYS})
     from plays pl join posts p on p.id = pl.post_id where pl.user_id = ${userId}`;
-
-/** Canciones con las que interactuó cada usuario (para la similitud). */
-const ALL_SONG_INTERACTIONS = sql`
-  select l.user_id, p.song_id from likes l join posts p on p.id = l.post_id
-  union select s.user_id, p.song_id from saves s join posts p on p.id = s.post_id
-  union select pl.user_id, p.song_id from plays pl join posts p on p.id = pl.post_id`;
 
 async function computeGenreAffinity(tx: Tx, userId: string): Promise<void> {
   await tx.deleteFrom("user_genre_affinity").where("user_id", "=", userId).execute();
@@ -58,21 +53,33 @@ async function computeArtistAffinity(tx: Tx, userId: string): Promise<void> {
 async function computeSimilarity(tx: Tx, userId: string): Promise<void> {
   await tx.deleteFrom("user_similarity").where("user_id", "=", userId).execute();
   await sql`
-    with inter as (${ALL_SONG_INTERACTIONS}),
-    mine as (select distinct song_id from inter where user_id = ${userId}),
+    -- Solo se leen las interacciones con MIS canciones y las de quienes coinciden
+    -- conmigo (antes se recorrían todas las interacciones de todo el mundo).
+    with mine as (select song_id from (${signals(userId)}) s group by song_id),
     n_mine as (select count(*)::float as n from mine),
+    my_posts as (select id, song_id from posts where song_id in (select song_id from mine)),
+    inter_m as (
+      select l.user_id, mp.song_id from likes l join my_posts mp on mp.id = l.post_id
+      union select s.user_id, mp.song_id from saves s join my_posts mp on mp.id = s.post_id
+      union select pl.user_id, mp.song_id from plays pl join my_posts mp on mp.id = pl.post_id),
     overlap as (
-      select i.user_id, count(distinct i.song_id)::float as shared
-        from inter i join mine m on m.song_id = i.song_id
-       where i.user_id <> ${userId}
-       group by i.user_id),
-    sizes as (select user_id, count(distinct song_id)::float as n from inter where user_id in (select user_id from overlap) group by user_id)
+      select user_id, count(*)::float as shared from inter_m
+       where user_id <> ${userId}
+       group by user_id),
+    sizes as (
+      select user_id, count(distinct song_id)::float as n from (
+        select l.user_id, p.song_id from likes l join posts p on p.id = l.post_id where l.user_id in (select user_id from overlap)
+        union all select s.user_id, p.song_id from saves s join posts p on p.id = s.post_id where s.user_id in (select user_id from overlap)
+        union all select pl.user_id, p.song_id from plays pl join posts p on p.id = pl.post_id where pl.user_id in (select user_id from overlap)
+      ) x group by user_id)
     insert into user_similarity (user_id, similar_user_id, score)
     select ${userId}, o.user_id, (o.shared / sqrt(n_mine.n * s.n))::real
       from overlap o
       join sizes s using (user_id)
       cross join n_mine
       join users u on u.id = o.user_id and u.status = 'active'
+      -- Quien se opuso al perfilado no se usa para perfilar a nadie
+      join privacy_preferences pp on pp.user_id = o.user_id and pp.personalization
      order by 3 desc
      limit 50`.execute(tx);
 }
@@ -119,7 +126,13 @@ async function computePymk(tx: Tx, userId: string): Promise<void> {
 
 /** Recalcula todo lo de un usuario. */
 export async function recomputeUser(userId: string): Promise<void> {
+  // Oposición (derecho ARCO): sin afinidades, similitud ni sugerencias calculadas.
+  // FOR SHARE: si alguien se opone durante el cálculo, su cambio espera a que
+  // termine y su trigger borra lo calculado; si ya se opuso, no se calcula nada.
+  if (!(await allowsPersonalization(userId))) return;
   await withTx(async (tx) => {
+    const pref = await tx.selectFrom("privacy_preferences").select("personalization").where("user_id", "=", userId).forShare().executeTakeFirst();
+    if (pref && !pref.personalization) return;
     await computeGenreAffinity(tx, userId);
     await computeArtistAffinity(tx, userId);
     await computeSimilarity(tx, userId);

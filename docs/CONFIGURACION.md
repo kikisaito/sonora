@@ -102,3 +102,13 @@ Ver [SEGURIDAD.md](SEGURIDAD.md) §7 y §8 y la carpeta `deploy/`:
 - `CLIENT_IP_HEADER` según el proxy;
 - copias de seguridad diarias (`deploy/backup.sh`);
 - el worker (`npm run worker`) como segundo proceso.
+
+## 9. Privacidad (v1.6)
+
+- **Datos del responsable:** el Aviso de privacidad muestra los datos de `apps/web/src/lib/legal.ts`. Hoy dice «el equipo desarrollador de Sonora» y «Universidad Politécnica de Chiapas, Suchiapa, Chiapas». La LFPDPPP pide el **nombre completo** de la persona física responsable (o la razón social) y un domicilio: complétalos ahí.
+- **Clave de cifrado (opcional):** `DATA_ENCRYPTION_KEY` (32 bytes en base64) en el servicio `sonora-api`. Si no se define, se deriva de `BETTER_AUTH_SECRET`; **cambiar cualquiera de las dos deja ilegibles** las IP de los consentimientos y los textos de las solicitudes ARCO ya guardados.
+  ```powershell
+  node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+  ```
+- **Buzón `privacidad@kikisait0.me`:** créalo (o un reenvío); es el canal de privacidad del aviso. Revisa las solicitudes ARCO en `/staff` → «Solicitudes ARCO» (plazo: 20 días hábiles).
+- **Versión de los documentos:** `PRIVACY_DOCS_VERSION` (API, módulo `privacy`) y `LEGAL.version` (web) deben coincidir. Al subirla, todas las cuentas deben aceptar la versión nueva.

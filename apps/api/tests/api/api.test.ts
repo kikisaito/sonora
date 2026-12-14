@@ -19,6 +19,11 @@ import * as reports from "@/app/api/reports/route";
 import * as staffReports from "@/app/api/staff/reports/route";
 import * as staffActions from "@/app/api/staff/actions/route";
 import * as groups from "@/app/api/me/groups/route";
+import * as profilePrivacy from "@/app/api/me/privacy/route";
+import * as consents from "@/app/api/me/consents/route";
+import * as exportRoute from "@/app/api/me/export/route";
+import * as arco from "@/app/api/me/arco/route";
+import * as staffArco from "@/app/api/staff/arco/route";
 import { resetDb } from "../helpers/db";
 import { apiUser, call } from "../helpers/http";
 import { testImage } from "../helpers/images";
@@ -119,6 +124,36 @@ describe("flujo completo", () => {
     const act = await call(staffActions.POST, { method: "POST", user: admin, body: { action: "hide_post", postId: id, reportId, note: "spam" } });
     expect(act.status).toBe(201);
     expect((await call(post.GET, { user: beto, params: { id } })).status).toBe(404);
+  });
+});
+
+describe("privacidad (LFPDPPP) por HTTP", () => {
+  it("perfil privado y consentimientos son rutas distintas y las dos funcionan", async () => {
+    const ana = await apiUser();
+    expect((await call(profilePrivacy.PUT, { method: "PUT", user: ana, body: { isPrivate: true } })).status).toBe(200);
+    expect((await call(me.GET, { user: ana })).body).toMatchObject({ isPrivate: true });
+    const c = await call(consents.PUT, { method: "PUT", user: ana, body: { secondaryEmail: true } });
+    expect(c.status).toBe(200);
+    expect(c.body).toMatchObject({ secondaryEmail: true, personalization: true });
+    expect((await call(consents.GET, { user: ana })).body.consents[0]).toMatchObject({ purpose: "secondary_email", granted: true });
+  });
+
+  it("exportar mis datos descarga un JSON adjunto y sin caché", async () => {
+    const ana = await apiUser();
+    const r = await call(exportRoute.GET, { user: ana });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-disposition")).toMatch(/attachment; filename="sonora-mis-datos-/);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(r.body.account.username).toBe(ana.username);
+    expect(JSON.stringify(r.body)).not.toMatch(/password/i);
+  });
+
+  it("solicitud ARCO: la crea el usuario, la ve el staff con MFA, no un usuario normal", async () => {
+    const [ana, admin] = await Promise.all([apiUser(), apiUser({ role: "admin" })]);
+    const r = await call(arco.POST, { method: "POST", user: ana, body: { right: "access", details: "Quiero saber qué datos tienen" } });
+    expect(r.status).toBe(201);
+    expect((await call(staffArco.GET, { user: ana })).status).toBe(403);
+    expect((await call(staffArco.GET, { user: admin })).body.items.map((i: { id: string }) => i.id)).toContain(r.body.id);
   });
 });
 

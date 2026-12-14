@@ -32,14 +32,14 @@ beforeEach(resetDb);
 describe("onboarding", () => {
   it("guarda @usuario, géneros y aceptación de políticas", async () => {
     const u = await newSignup();
-    await completeOnboarding(u, { username: "Nueva_1", genreIds: await genreIds(3), acceptTerms: true });
+    await completeOnboarding(u, { username: "Nueva_1", genreIds: await genreIds(3), acceptTerms: true, ageConfirmed: true });
     const me = await getMyAccount(u);
     expect(me).toMatchObject({ username: "nueva_1", onboarded: true, mustAcceptTerms: false });
   });
 
   it("exige al menos 3 géneros y aceptar las políticas", async () => {
     const u = await newSignup();
-    await expect(completeOnboarding(u, { username: "nueva", genreIds: await genreIds(2), acceptTerms: true })).rejects.toThrow(/al menos 3/);
+    await expect(completeOnboarding(u, { username: "nueva", genreIds: await genreIds(2), acceptTerms: true, ageConfirmed: true })).rejects.toThrow(/al menos 3/);
     // @ts-expect-error: acceptTerms debe ser true
     await expect(completeOnboarding(u, { username: "nueva", genreIds: await genreIds(3), acceptTerms: false })).rejects.toThrow(/aceptar/);
   });
@@ -48,7 +48,7 @@ describe("onboarding", () => {
     await createUser({ username: "ocupado" });
     const u = await newSignup();
     expect(await isUsernameAvailable("ocupado")).toBe(false);
-    await expect(completeOnboarding(u, { username: "ocupado", genreIds: await genreIds(3), acceptTerms: true })).rejects.toThrow(/no está disponible/);
+    await expect(completeOnboarding(u, { username: "ocupado", genreIds: await genreIds(3), acceptTerms: true, ageConfirmed: true })).rejects.toThrow(/no está disponible/);
   });
 });
 

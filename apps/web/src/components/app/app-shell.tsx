@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { PlayerBar } from "./player-bar";
+import { TermsUpdateDialog } from "./terms-update";
 import { UserAvatar } from "./user-avatar";
 import { Logo, LogoMark } from "@/components/brand/logo";
 
@@ -60,6 +61,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen pb-28">
+      {/* WCAG 2.4.1: saltar la navegación con el teclado */}
+      <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-black">
+        Saltar al contenido
+      </a>
+      <TermsUpdateDialog />
       <Suspense fallback={<LoadingCover />}>
         <AuthGate />
       </Suspense>
@@ -100,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             }}
           >
             <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Canciones, artistas, personas, #hashtags…" className="h-10 rounded-full border-transparent bg-white/[0.07] pl-9 placeholder:text-white/45 focus-visible:border-white/30" aria-label="Buscar" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Canciones, artistas, personas, #hashtags…" className="h-10 rounded-full border-transparent bg-white/[0.07] pl-9 placeholder:text-white/55 focus-visible:border-white/30" aria-label="Buscar" />
           </form>
           <Link href="/search" aria-label="Buscar" className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] md:hidden">
             <SearchIcon className="size-4" />
@@ -152,7 +158,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+      <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 outline-none">
+        {children}
+      </main>
       <PlayerBar />
     </div>
   );
