@@ -384,3 +384,15 @@ Aplicación del material de **Ética y Legislación en TI** y **Seguridad Inform
 | Errores 401 en la consola al abrir la web sin sesión | Ruido y peticiones inútiles (`/api/me`, muro, sugerencias) | `GET /api/session` responde 200 con `null`; los muros y las sugerencias esperan a saber que hay sesión |
 | El correo de verificación no llega | El registro con email no se puede completar en el entorno de pruebas | El servidor de correo desplegado es Mailpit (captura los correos, no los entrega). Falta configurar un SMTP real (CONFIGURACION.md §3 y §7) |
 
+### OWASP ZAP baseline sobre producción (14/12/2026)
+
+Escaneo pasivo (`.github/workflows/zap.yml`, lanzado a mano) contra https://sonora-musica-amber.vercel.app con el commit `ce607fd`: **61 comprobaciones superadas, 0 fallos, 7 avisos**, todos revisados:
+
+| Aviso | Análisis | Decisión |
+|-------|----------|----------|
+| CSP: Wildcard Directive | Los comodines son subdominios concretos de los proveedores (`*.dzcdn.net`, `*.mzstatic.com`, `*.apple.com`, `*.googleusercontent.com`) para portadas y audio. Scripts solo con nonce, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri` y `form-action` definidos | Aceptado |
+| Cross-Domain Misconfiguration | Vercel añade `Access-Control-Allow-Origin: *` a las páginas de la web. Con `*` el navegador nunca envía cookies y el HTML no lleva datos de usuarios. La API (donde están los datos) no devuelve esa cabecera a otros orígenes (comprobado con un `Origin` ajeno) | Aceptado |
+| Cross-Origin-Embedder-Policy ausente | COEP `require-corp` bloquearía las portadas y el audio de Deezer y Apple, que no envían `Cross-Origin-Resource-Policy` | Aceptado (incompatible con los proveedores) |
+| Re-examine Cache-control / Retrieved from Cache / Storable and Cacheable Content | Páginas públicas (acceso, legales, estáticos) servidas por la CDN. Las respuestas con datos personales de la API llevan `cache-control: no-store` | Informativo |
+| Modern Web Application | Informativo (aplicación de una sola página) | — |
+

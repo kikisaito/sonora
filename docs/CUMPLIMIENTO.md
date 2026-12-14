@@ -68,7 +68,7 @@
 | Plantilla de reporte final | Especificación de endpoints | `docs/API.md` (generada desde las rutas) |
 | Plantilla de reporte final | Cifrado (AES-256), OWASP Top 10, RBAC, sanitización | `core/crypto.ts`; SEGURIDAD.md §3; `safeText`/Zod en toda entrada |
 | U4 — Auditoría de código (CodeQL) | SAST | `.github/workflows/codeql.yml` (security-extended, cada push y cada lunes). Primer análisis: 2 avisos, ambos revisados: vista previa de imagen local (se añadió una comprobación `blob:`) y SHA-1 que exige la API de Have I Been Pwned (falso positivo, documentado) |
-| Plantilla (pruebas con OWASP ZAP) | DAST | `.github/workflows/zap.yml` (baseline pasivo, solo manual y contra nuestro entorno) |
+| Plantilla (pruebas con OWASP ZAP) | DAST | `.github/workflows/zap.yml` (baseline pasivo, solo manual y contra nuestro entorno). Resultado del 14/12/2026: 61 comprobaciones superadas, 0 fallos y 7 avisos analizados (SEGURIDAD.md §15) |
 | U3 — Enumeración web | Cabeceras HSTS, CSP, X-Frame-Options, X-Content-Type-Options; sin rutas expuestas | Verificadas (SEGURIDAD.md §11, §14); la API responde 404 fuera de `/api`; `robots.txt` |
 | U3 — Hacking ético / GRC | Política de divulgación responsable | `/.well-known/security.txt` (RFC 9116) |
 | U3 — Laboratorio de phishing | Correos que no pueden confundirse con phishing | Aviso en todos los correos («nunca te pediremos tu contraseña»), DMARC/SPF/DKIM (CONFIGURACION.md §3) |
