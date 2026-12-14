@@ -9,6 +9,8 @@ const SEEN_DAYS = 7;
 const FALLBACK_DAYS = 90;
 /** Diversidad: máximo de posts del mismo autor en el ranking. */
 const MAX_PER_AUTHOR = 3;
+/** Último recurso cuando no queda nada nuevo: los posts más recientes que puedo ver. */
+const REWIND_LIMIT = 100;
 
 /**
  * Ranking de "Para ti" (DISENO_BD.md A3). Devuelve ids de posts ordenados.
@@ -22,7 +24,9 @@ const MAX_PER_AUTHOR = 3;
  * género y artista: afinidad normalizada a 0–1 · parecidos: suma de la
  * similitud de quienes le dieron me gusta · popularidad: ln(1 + likes +
  * reproducciones/5) · frescura: e^(−horas/72).
- * Si hay pocos candidatos, se completa con lo más popular de 90 días.
+ * Si hay pocos candidatos, se completa con lo más popular de 90 días. Si aun
+ * así no queda nada (ya viste o te gustó todo), vuelve lo más reciente que
+ * puedes ver, incluido lo que te gustó: el muro nunca queda vacío si hay posts.
  */
 export async function rankForYou(viewer: Viewer, limit = 500): Promise<string[]> {
   const { rows } = await sql<{ id: string; author_id: string }>`
@@ -87,6 +91,22 @@ export async function rankForYou(viewer: Viewer, limit = 500): Promise<string[]>
       .limit(limit - ranked.length)
       .execute();
     ranked.push(...fallback.map((f) => f.id));
+  }
+
+  if (ranked.length === 0) {
+    // Último recurso: ya viste o te gustó todo lo de otras personas. Antes que
+    // un muro vacío, lo más reciente que puedes ver (aunque ya te gustara).
+    const rewind = await db()
+      .selectFrom("posts as p")
+      .select("p.id")
+      .where("p.deleted_at", "is", null)
+      .where("p.author_id", "<>", viewer.id)
+      .where((eb) => eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("p.id")]))
+      .orderBy("p.created_at", "desc")
+      .orderBy("p.id", "desc")
+      .limit(Math.min(limit, REWIND_LIMIT))
+      .execute();
+    ranked.push(...rewind.map((r) => r.id));
   }
   return ranked;
 }

@@ -382,7 +382,7 @@ En los feeds no se llama a la función fila por fila: se usa como condición `WH
 |---|-------------------|----------|--------|
 | A1 | **Explorar** | Posts `is_discoverable` por `(created_at, id)` con cursor; filtro por género | `posts (created_at DESC, id) WHERE is_discoverable` + `song_genres (genre_id, song_id)` + `posts (song_id)` |
 | A2 | **Siguiendo** | Posts de mis seguidos `accepted` que puedo ver | `follows (follower_id, status, followee_id)` + `posts (author_id, created_at DESC) WHERE deleted_at IS NULL` |
-| A3 | **Para ti** | 1) Si hay sesión válida: `feed_session_items` por `position`. 2) Si no: candidatos visibles de los últimos 30 días, sin impresiones recientes, puntuados y guardados como sesión. Si salen pocos (app con poco contenido), se completa con lo popular de los últimos 90 días | `feed_session_items` PK, `post_impressions` PK, afinidades por `user_id` |
+| A3 | **Para ti** | 1) Si hay sesión válida: `feed_session_items` por `position`. 2) Si no: candidatos visibles de los últimos 30 días, sin impresiones recientes, puntuados y guardados como sesión. Si salen pocos (app con poco contenido), se completa con lo popular de los últimos 90 días; si no queda nada, lo más reciente visible aunque ya me gustara | `feed_session_items` PK, `post_impressions` PK, afinidades por `user_id` |
 | A4 | Perfil: posts | Posts del autor que puedo ver | `posts (author_id, created_at DESC)` |
 | A5 | Detalle de post | Post + canción + artistas + stats + menciones + `can_view_post` | PKs |
 | A6 | Quién dio me gusta | `likes` del post, si puedo ver el post | `likes (post_id, created_at DESC)` |

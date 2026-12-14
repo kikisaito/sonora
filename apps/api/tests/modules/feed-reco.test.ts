@@ -118,6 +118,30 @@ describe("Para ti", () => {
     expect(p3.nextCursor).toBeNull();
   });
 
+  it("nunca queda vacío si hay posts de otras personas, aunque ya te gustaran todos", async () => {
+    const [yo, autor] = await Promise.all([createUser(), createUser()]);
+    const propio = await publish(yo);
+    const viejo = await publish(autor);
+    const nuevo = await publish(autor, { visibility: "followers" });
+    await follow(yo, autor);
+    await like(yo, viejo.id);
+    await like(yo, nuevo.id);
+    // Todo lo ajeno ya me gustó: vuelve lo más reciente que puedo ver (sin mis posts)
+    expect(await rankForYou(yo)).toEqual([nuevo.id, viejo.id]);
+    expect(await rankForYou(yo)).not.toContain(propio.id);
+    // Quien no puede ver el post de seguidores no lo recibe por esta vía
+    const otro = await createUser();
+    await like(otro, viejo.id);
+    await like(otro, propio.id);
+    expect(await rankForYou(otro)).toEqual([viejo.id, propio.id]);
+  });
+
+  it("si solo hay posts propios, sigue vacío", async () => {
+    const yo = await createUser();
+    await publish(yo);
+    expect(await rankForYou(yo)).toEqual([]);
+  });
+
   it("registra impresiones y no repite lo visto en la sesión siguiente", async () => {
     const [yo, autor] = await Promise.all([createUser(), createUser()]);
     const visto = await publish(autor);

@@ -48,7 +48,23 @@ function Home() {
       {tab === "for-you" && <Suggestions />}
 
       {tab === "for-you" && (
-        <PostFeed url="/api/feed/for-you" queryKey={["feed", "for-you"]} empty={<>Aún no hay nada por aquí. <Link href="/publish" className="text-primary underline">Comparte la primera canción</Link>.</>} />
+        <PostFeed
+          url="/api/feed/for-you"
+          queryKey={["feed", "for-you"]}
+          empty={
+            <>
+              Todavía no hay canciones de otras personas para recomendarte. Date una vuelta por{" "}
+              <Link href="/explorar" className="text-primary underline">
+                Explorar
+              </Link>{" "}
+              o{" "}
+              <Link href="/publish" className="text-primary underline">
+                comparte una canción
+              </Link>
+              .
+            </>
+          }
+        />
       )}
       {tab === "following" && <PostFeed url="/api/feed/following" queryKey={["feed", "following"]} empty="Sigue a gente para ver aquí lo que comparte." />}
     </>

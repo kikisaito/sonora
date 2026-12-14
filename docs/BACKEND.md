@@ -171,7 +171,7 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 **Algoritmo (todo en SQL, `compute.ts` y `rank.ts`):**
 - **Señales** con decaimiento e^(−días/30): género favorito 3, guardado 2.5, me gusta 2, reproducción 1. Cada interacción reparte su peso entre los géneros de la canción.
 - **Usuarios parecidos:** similitud coseno sobre las canciones con las que interactuó cada uno (top 50).
-- **Para ti:** `(1 + 2·género + 2·artista + 3·parecidos + 1.5·sigo + 0.3·popularidad) × (0.3 + 0.7·e^(−horas/72))`, sobre posts visibles de 30 días que no me gustaron ni vi en 7 días; máximo 3 por autor; si salen menos de 50, relleno con lo popular de 90 días.
+- **Para ti:** `(1 + 2·género + 2·artista + 3·parecidos + 1.5·sigo + 0.3·popularidad) × (0.3 + 0.7·e^(−horas/72))`, sobre posts visibles de 30 días que no me gustaron ni vi en 7 días; máximo 3 por autor; si salen menos de 50, relleno con lo popular de 90 días; si aun así no queda nada (ya viste o te gustó todo), vuelve lo más reciente que puedes ver, incluido lo que te gustó, para que el muro no quede vacío.
 - **Personas que quizá conozcas:** `3·personas en común + 5·similitud + 0.5·géneros compartidos` (los géneros solo de perfiles públicos); top 30; excluye seguidos, pendientes y descartados.
 
 - **Cálculo (lo ejecuta el worker cada 5 min):** procesa `reco_queue` y recalcula las afinidades por género y artista, los usuarios parecidos y las sugerencias de personas.
