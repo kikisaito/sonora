@@ -6,6 +6,7 @@ import { env } from "../../core/env";
 import { sendPasswordResetEmail, sendVerificationEmail } from "../mail";
 import { purgeUnverifiedUser, sendWelcomeIfNeeded } from "./accounts";
 import { createAuthMiddleware } from "better-auth/api";
+import { signUpResponse } from "./signup-privacy";
 import { rejectBreachedPassword } from "./breach";
 import { lockoutAfter, lockoutBefore } from "./lockout";
 
@@ -59,6 +60,8 @@ function createAuth() {
       }),
       after: createAuthMiddleware(async (ctx) => {
         await lockoutAfter(ctx.path, ctx.body, ctx.context.returned);
+        const signUp = signUpResponse(ctx.path, ctx.context.returned);
+        if (signUp) return ctx.json(signUp);
       }),
     },
     advanced: {

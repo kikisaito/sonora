@@ -36,6 +36,9 @@ describe("A07 · autenticación", () => {
     const fresh = await auth()
       .api.signUpEmail({ body: { email: "nuevo@test.local", password: "otra-clave-muy-larga-2", name: "B" }, asResponse: true });
     expect(second.status).toBe(fresh.status);
+    // El cuerpo también es idéntico: antes el usuario falso llevaba un id con
+    // otro formato que el de los reales y delataba que el correo existía
+    expect(await second.json()).toEqual(await fresh.json());
   });
 
   it("limita los intentos de login por IP (fuerza bruta)", async () => {
