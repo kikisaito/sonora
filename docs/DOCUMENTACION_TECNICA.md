@@ -387,7 +387,7 @@ Cada capa solo conoce a la de abajo.
 flowchart TB
   subgraph Entrada HTTP
     P["proxy.ts<br/>CORS · tamaño del cuerpo · límite por IP · 404 fuera de /api"]
-    R["app/api/**/route.ts (61 rutas)<br/>una línea por ruta: route(acceso, caso de uso)"]
+    R["app/api/**/route.ts (62 rutas)<br/>una línea por ruta: route(acceso, caso de uso)"]
   end
   subgraph Transversal HTTP
     RT["http/route.ts<br/>sesión → Viewer · CSRF (Origin) · errores seguros · no-store"]

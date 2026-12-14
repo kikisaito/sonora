@@ -7,6 +7,7 @@ import { api, errorMessage } from "@/lib/api";
 import type { PostView } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PostCard } from "./post-card";
+import { useMe } from "@/lib/hooks";
 
 interface FeedPage {
   items: PostView[];
@@ -21,8 +22,11 @@ interface FeedPage {
  */
 export function PostFeed({ url, queryKey, empty }: { url: string; queryKey: unknown[]; empty: React.ReactNode }) {
   const sentinel = useRef<HTMLDivElement>(null);
+  const me = useMe();
   const q = useInfiniteQuery({
     queryKey,
+    // Los muros exigen sesión: no se piden hasta saber que la hay (sin 401 en la consola)
+    enabled: !!me.data?.onboarded,
     initialPageParam: { cursor: null as string | null, session: null as string | null },
     queryFn: ({ pageParam, signal }) => {
       const u = new URL(url, "http://x");

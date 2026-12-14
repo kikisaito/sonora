@@ -29,7 +29,10 @@ export default function RegisterPage() {
     setBusy(false);
     // Por seguridad la respuesta es la misma si el email ya existe: siempre "revisa tu correo"
     if (error && error.status !== 422 && error.code !== "USER_ALREADY_EXISTS") return setError(authErrorMessage(error));
-    router.push(`/check-email?email=${encodeURIComponent(form.email)}`);
+    // El correo NUNCA va en la URL (quedaría en el historial, los logs y el Referer):
+    // la pantalla siguiente lo lee de la sesión de esta pestaña.
+    sessionStorage.setItem("sonora:pending-email", form.email);
+    router.push("/check-email");
   }
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });

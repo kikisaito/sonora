@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { api, ApiError } from "./api";
+import { api } from "./api";
 import type { Genre, MyAccount, PublicConfig } from "./types";
 
 /** La cuenta actual. `null` si no hay sesión. */
@@ -9,12 +9,9 @@ export function useMe() {
   return useQuery({
     queryKey: ["me"],
     queryFn: async () => {
-      try {
-        return await api<MyAccount>("/api/me");
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 401) return null;
-        throw e;
-      }
+      // /api/session responde 200 aunque no haya sesión (sin 401 en la consola)
+      const r = await api<{ account: MyAccount | null }>("/api/session");
+      return r.account;
     },
     staleTime: 60_000,
   });

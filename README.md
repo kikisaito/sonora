@@ -9,10 +9,10 @@ Red social para descubrir música: un feed tipo Pinterest donde cada publicació
 | Arquitectura: API, web y contrato separados, con la frontera vigilada por ESLint y el typecheck | ✅ [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) |
 | Base de datos (20 migraciones, reglas de privacidad, triggers, rol de mínimo privilegio) | ✅ Hecha y probada |
 | Backend: 15 módulos + worker | ✅ Hecho y probado |
-| API HTTP (61 rutas en `src/app/api`) | ✅ Hecha y probada |
+| API HTTP (62 rutas en `src/app/api`) | ✅ Hecha y probada |
 | Web: inicio (Para ti, Siguiendo), **Explorar en lienzo infinito con modo sonido**, **perfil con Space editable (fotos, GIFs y vídeos en mosaico de tamaño y color libres) y estado**, publicaciones con estilo propio, publicar, búsqueda, ajustes, staff, login con MFA y passkeys | ✅ Verificado en el navegador (escritorio y móvil), identidad v2 «Vidrio»: blanco y negro con vidrio ([docs/identidad](docs/identidad/)) |
 | Páginas legales (`/terminos`, `/privacidad`) | ✅ Borrador: **falta revisión legal** |
-| Seguridad (OWASP Top 10), anti-DoS, inyección SQL, MFA, CSP con nonce, passkeys | ✅ 305 pruebas en verde (274 de la API, 6 de la web y 25 de estrés) con un usuario de BD de mínimo privilegio ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
+| Seguridad (OWASP Top 10), anti-DoS, inyección SQL, MFA, CSP con nonce, passkeys | ✅ 306 pruebas en verde (275 de la API, 6 de la web y 25 de estrés) con un usuario de BD de mínimo privilegio ([docs/SEGURIDAD.md](docs/SEGURIDAD.md)) |
 | CI (GitHub Actions), imagen Docker, copias de seguridad, nginx probado | ✅ Listos ([deploy/](deploy/)) |
 | Proveedores de música | ⚠️ El uso actual **choca con sus términos**: ver [docs/PROVEEDORES.md](docs/PROVEEDORES.md). Plan B listo: reproductores oficiales con `PLAYER_MODE=embed` |
 | Configuración que te toca a ti (Google, Resend, dominio, alojamiento) | ⏳ Guía paso a paso en [docs/CONFIGURACION.md](docs/CONFIGURACION.md) |
@@ -109,7 +109,7 @@ Opcional en local. Pasos en [docs/CONFIGURACION.md](docs/CONFIGURACION.md) §1. 
 
 ```
 apps/api/
-  src/app/api/            Entrada HTTP: 61 rutas delgadas (route(access, fn) → un caso de uso)
+  src/app/api/            Entrada HTTP: 62 rutas delgadas (route(access, fn) → un caso de uso)
   src/proxy.ts            CORS (solo la web), anti-DoS (límite por IP, tamaño del cuerpo), 404 fuera de /api
   src/server/http/        route() (sesión, CSRF, errores seguros) y comprobación del contrato
   src/server/modules/     Un módulo por área: casos de uso + acceso a sus tablas; API pública en index.ts

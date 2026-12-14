@@ -375,3 +375,12 @@ Aplicación del material de **Ética y Legislación en TI** y **Seguridad Inform
 | Nuevos descubrimientos | — | 7 ms | Índice `(user_id, discovered_at DESC, song_id DESC)` |
 | Exportar mis datos | — | 7 ms | Consultas por `user_id` con índices existentes, en paralelo |
 | Panel ARCO (1 000) | — | 1 ms | Índice parcial de abiertas por vencimiento |
+
+### Reporte externo de pruebas (14/12/2026)
+
+| Hallazgo | Riesgo | Corrección |
+|----------|--------|------------|
+| El correo viajaba en la URL (`/check-email?email=…`) | Datos personales en el historial, los logs de servidores y proxies y la cabecera Referer | Se pasa por `sessionStorage` de la pestaña; ninguna URL lleva datos personales |
+| Errores 401 en la consola al abrir la web sin sesión | Ruido y peticiones inútiles (`/api/me`, muro, sugerencias) | `GET /api/session` responde 200 con `null`; los muros y las sugerencias esperan a saber que hay sesión |
+| El correo de verificación no llega | El registro con email no se puede completar en el entorno de pruebas | El servidor de correo desplegado es Mailpit (captura los correos, no los entrega). Falta configurar un SMTP real (CONFIGURACION.md §3 y §7) |
+

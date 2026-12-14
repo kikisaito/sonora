@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as health from "@/app/api/health/route";
 import * as genres from "@/app/api/genres/route";
 import * as me from "@/app/api/me/route";
+import * as session from "@/app/api/session/route";
 import * as posts from "@/app/api/posts/route";
 import * as post from "@/app/api/posts/[id]/route";
 import * as likeRoute from "@/app/api/posts/[id]/like/route";
@@ -45,6 +46,14 @@ describe("acceso", () => {
   it("salud y géneros son públicos", async () => {
     expect((await call(health.GET, { path: "/api/health" })).body).toMatchObject({ status: "ok" });
     expect((await call(genres.GET, { path: "/api/genres" })).body.genres.length).toBeGreaterThan(20);
+  });
+
+  it("/api/session responde 200 con o sin sesión (sin 401 en la consola del navegador)", async () => {
+    const anon = await call(session.GET, {});
+    expect(anon.status).toBe(200);
+    expect(anon.body).toEqual({ account: null });
+    const ana = await apiUser();
+    expect((await call(session.GET, { user: ana })).body.account).toMatchObject({ username: ana.username });
   });
 
   it("sin sesión: 401 con mensaje en español y sin caché", async () => {

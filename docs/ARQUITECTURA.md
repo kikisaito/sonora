@@ -52,7 +52,7 @@ Arquitectura en capas. Cada capa solo conoce a la de abajo:
 
 | Capa | Dónde | Responsabilidad | No puede |
 |------|-------|-----------------|----------|
-| **Entrada HTTP** | `src/app/api/**/route.ts` (61 rutas), `src/proxy.ts` | Traducir HTTP: nivel de acceso, leer el cuerpo, llamar a **un** caso de uso y devolver JSON. Proxy: CORS, tamaño máximo del cuerpo, límites por IP | Tener reglas de negocio ni consultas a la BD |
+| **Entrada HTTP** | `src/app/api/**/route.ts` (62 rutas), `src/proxy.ts` | Traducir HTTP: nivel de acceso, leer el cuerpo, llamar a **un** caso de uso y devolver JSON. Proxy: CORS, tamaño máximo del cuerpo, límites por IP | Tener reglas de negocio ni consultas a la BD |
 | **Transversal HTTP** | `src/server/http/route.ts` | El envoltorio `route(access, fn)`: sesión, origen (CSRF), errores seguros, `no-store` | Saber de módulos concretos |
 | **Casos de uso y dominio** | `src/server/modules/<módulo>/` | Reglas de negocio y validación (Zod). Cada módulo expone su API pública en `index.ts` | Leer cookies o cabeceras (recibe un `Viewer`); importar de `src/app` |
 | **Acceso a datos** | dentro de cada módulo (Kysely) + reglas SQL en `db/migrations` | Cada tabla tiene **un único módulo dueño** que escribe en ella. La privacidad se decide en la BD (`can_view_post`, `can_view_profile`) | Escribir en tablas de otro módulo |

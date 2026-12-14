@@ -18,6 +18,7 @@ import type { RequestMeta } from "../modules/privacy";
 
 export type Access =
   | "public" //  sin sesión (salud, géneros)
+  | "session-optional" // con o sin sesión: viewer puede ser null
   | "session" // con sesión aunque no haya terminado el onboarding
   | "user" //    sesión + onboarding completo
   | "staff"; //  admin o dev con MFA
@@ -56,6 +57,7 @@ export function route<P extends Record<string, string> = Record<string, never>>(
     try {
       assertSameOrigin(req);
       const session = access === "public" ? null : await getViewer(req.headers);
+      // "session-optional": se pasa la sesión si la hay, sin exigirla
       let viewer: Viewer | null = session;
       if (access === "session" && !session) throw new AppError("UNAUTHENTICATED", "Inicia sesión para continuar");
       if (access === "user") viewer = requireViewer(session);

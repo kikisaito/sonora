@@ -80,6 +80,7 @@
 | POST | `/api/posts/:id/save` | Sesión + onboarding |
 | POST | `/api/reports` | Sesión + onboarding |
 | GET | `/api/search` | Sesión + onboarding |
+| GET | `/api/session` | No (devuelve `{ account: null }` sin sesión) |
 | GET | `/api/songs/:id` | Sesión + onboarding |
 | GET | `/api/songs/:id/posts` | Sesión + onboarding |
 | POST | `/api/staff/actions` | Staff con MFA |

@@ -8,11 +8,17 @@ import { api, errorMessage } from "@/lib/api";
 import type { Suggestion } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "./user-avatar";
+import { useMe } from "@/lib/hooks";
 
 /** "Personas que quizá conozcas". */
 export function Suggestions() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["suggestions"], queryFn: () => api<{ suggestions: Suggestion[] }>("/api/suggestions").then((r) => r.suggestions) });
+  const me = useMe();
+  const q = useQuery({
+    queryKey: ["suggestions"],
+    queryFn: () => api<{ suggestions: Suggestion[] }>("/api/suggestions").then((r) => r.suggestions),
+    enabled: !!me.data?.onboarded,
+  });
   if (!q.data?.length) return null;
 
   async function act(s: Suggestion, kind: "follow" | "dismiss") {
