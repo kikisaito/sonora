@@ -277,6 +277,7 @@ export async function setStatus(viewer: Viewer, input: StatusInput): Promise<voi
 }
 
 export async function clearStatus(viewer: Viewer): Promise<void> {
+  await rateLimit("profile", viewer.id);
   await db().deleteFrom("profile_status").where("user_id", "=", viewer.id).execute();
 }
 

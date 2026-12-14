@@ -293,10 +293,12 @@ export const setAvatar = (viewer: Viewer, file: Buffer) => setImage(viewer, "ava
 export const setBanner = (viewer: Viewer, file: Buffer) => setImage(viewer, "banner_path", "banner", file);
 
 export async function removeAvatar(viewer: Viewer): Promise<void> {
+  await rateLimit("profile", viewer.id);
   await db().updateTable("users").set({ avatar_path: null }).where("id", "=", viewer.id).execute();
 }
 
 export async function removeBanner(viewer: Viewer): Promise<void> {
+  await rateLimit("profile", viewer.id);
   await db().updateTable("users").set({ banner_path: null }).where("id", "=", viewer.id).execute();
 }
 
@@ -304,6 +306,7 @@ export async function removeBanner(viewer: Viewer): Promise<void> {
 
 /** "Borrar cuenta": desaparece de inmediato; se puede recuperar durante 30 días. */
 export async function deactivateAccount(viewer: Viewer): Promise<void> {
+  await rateLimit("profile", viewer.id);
   await db().updateTable("users").set({ status: "deactivated", deactivated_at: new Date() }).where("id", "=", viewer.id).where("status", "=", "active").execute();
   await revokeUserSessions(viewer.id);
 }

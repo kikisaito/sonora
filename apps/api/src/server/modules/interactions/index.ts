@@ -19,6 +19,7 @@ export async function like(viewer: Viewer, postId: string): Promise<void> {
 
 /** Quitar un me gusta siempre está permitido, aunque ya no pueda ver el post. */
 export async function unlike(viewer: Viewer, postId: string): Promise<void> {
+  await rateLimit("interaction", viewer.id);
   await db().deleteFrom("likes").where("user_id", "=", viewer.id).where("post_id", "=", postId).execute();
 }
 
@@ -29,6 +30,7 @@ export async function save(viewer: Viewer, postId: string): Promise<void> {
 }
 
 export async function unsave(viewer: Viewer, postId: string): Promise<void> {
+  await rateLimit("interaction", viewer.id);
   await db().deleteFrom("saves").where("user_id", "=", viewer.id).where("post_id", "=", postId).execute();
 }
 

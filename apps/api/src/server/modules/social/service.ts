@@ -43,6 +43,7 @@ export async function unfollow(viewer: Viewer, targetId: string): Promise<void> 
 
 /** Quita a alguien de mis seguidores. */
 export async function removeFollower(viewer: Viewer, followerId: string): Promise<void> {
+  await rateLimit("follow", viewer.id);
   await db().deleteFrom("follows").where("follower_id", "=", followerId).where("followee_id", "=", viewer.id).execute();
 }
 
@@ -78,6 +79,7 @@ export async function listFollowRequests(viewer: Viewer, cursor?: string | null,
 }
 
 export async function acceptFollowRequest(viewer: Viewer, followerId: string): Promise<void> {
+  await rateLimit("follow", viewer.id);
   const res = await db()
     .updateTable("follows")
     .set({ status: "accepted", accepted_at: new Date() })
@@ -89,6 +91,7 @@ export async function acceptFollowRequest(viewer: Viewer, followerId: string): P
 }
 
 export async function rejectFollowRequest(viewer: Viewer, followerId: string): Promise<void> {
+  await rateLimit("follow", viewer.id);
   await db()
     .deleteFrom("follows")
     .where("follower_id", "=", followerId)
@@ -190,6 +193,7 @@ export async function createGroup(viewer: Viewer, name: string): Promise<Audienc
 }
 
 export async function renameGroup(viewer: Viewer, groupId: string, name: string): Promise<void> {
+  await rateLimit("group", viewer.id);
   const g = await ownGroup(viewer, groupId);
   if (g.is_close_friends) throw new AppError("VALIDATION", "El grupo \"Amigos cercanos\" no se puede renombrar");
   try {
@@ -201,6 +205,7 @@ export async function renameGroup(viewer: Viewer, groupId: string, name: string)
 
 /** Borra el grupo. Los posts con esa visibilidad quedan visibles solo para el autor. */
 export async function deleteGroup(viewer: Viewer, groupId: string): Promise<void> {
+  await rateLimit("group", viewer.id);
   await ownGroup(viewer, groupId);
   try {
     await db().deleteFrom("audience_groups").where("id", "=", groupId).execute();
@@ -218,6 +223,7 @@ export async function listGroupMembers(viewer: Viewer, groupId: string): Promise
 
 /** Añade a un seguidor al grupo (la BD exige que me siga). */
 export async function addGroupMember(viewer: Viewer, groupId: string, userId: string): Promise<void> {
+  await rateLimit("group", viewer.id);
   await ownGroup(viewer, groupId);
   try {
     await db().insertInto("audience_group_members").values({ group_id: groupId, member_id: userId }).onConflict((oc) => oc.doNothing()).execute();
@@ -227,6 +233,7 @@ export async function addGroupMember(viewer: Viewer, groupId: string, userId: st
 }
 
 export async function removeGroupMember(viewer: Viewer, groupId: string, userId: string): Promise<void> {
+  await rateLimit("group", viewer.id);
   await ownGroup(viewer, groupId);
   await db().deleteFrom("audience_group_members").where("group_id", "=", groupId).where("member_id", "=", userId).execute();
 }

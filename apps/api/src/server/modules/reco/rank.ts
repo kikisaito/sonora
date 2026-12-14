@@ -1,3 +1,4 @@
+import { rateLimit } from "../../core/rate-limit";
 import { sql } from "kysely";
 import { db } from "../../core/db";
 import type { Viewer } from "../../core/viewer";
@@ -166,6 +167,7 @@ export async function listSuggestions(viewer: Viewer, limit = 20): Promise<Sugge
 }
 
 export async function dismissSuggestion(viewer: Viewer, userId: string): Promise<void> {
+  await rateLimit("interaction", viewer.id);
   await db().insertInto("pymk_dismissed").values({ user_id: viewer.id, suggested_user_id: userId }).onConflict((oc) => oc.doNothing()).execute();
   await db().deleteFrom("pymk_suggestions").where("user_id", "=", viewer.id).where("suggested_user_id", "=", userId).execute();
 }

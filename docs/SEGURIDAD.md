@@ -396,3 +396,24 @@ Escaneo pasivo (`.github/workflows/zap.yml`, lanzado a mano) contra https://sono
 | Re-examine Cache-control / Retrieved from Cache / Storable and Cacheable Content | Páginas públicas (acceso, legales, estáticos) servidas por la CDN. Las respuestas con datos personales de la API llevan `cache-control: no-store` | Informativo |
 | Modern Web Application | Informativo (aplicación de una sola página) | — |
 
+### Revisión de seguridad tras abrir la app a más personas (14/12/2026)
+
+Revisión como atacante, sin cuenta (contra producción) y con cuenta (en local, con el mismo código, para no crear cuentas falsas en producción).
+
+| Qué se probó | Resultado |
+|--------------|-----------|
+| API sin sesión (feed, perfiles, posts, comentarios, «le gusta a», `/me/*`, staff) | Todo responde 401; solo `/api/session`, `/api/config` y `/api/health` son públicos y no llevan datos de nadie |
+| Bucket de imágenes sin firma (listar, leer) | 403: es privado; las imágenes solo se ven con URL firmada |
+| Secretos en el JavaScript público y mapas de código | Ninguno (aparece el *nombre* `BETTER_AUTH_SECRET` en la librería, sin valor); los `.map` no se sirven |
+| Archivos sensibles (`/.env`, recorridos de ruta) | 404 |
+| Cabeceras | HSTS con preload, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, CSP con nonce |
+| CORS desde otro origen hacia la API | Sin `Access-Control-Allow-Origin`: el navegador bloquea la lectura |
+| Comentarios, notificaciones, Space, descubrimientos | Solo con acceso al post o al perfil (`can_view_post` / `can_view_profile`); los archivos del Space tienen que ser tuyos; borrar comentarios ajenos responde «no encontrado» |
+| Recuperar contraseña e inicio de sesión | Misma respuesta exista o no el correo; `redirectTo` a otro dominio se rechaza (403) |
+| **Alta con un correo ya registrado** | **Hallazgo corregido**: el usuario falso que devolvía Better Auth tenía un id con otro formato que el de los reales, así que se podía saber si un correo tenía cuenta. Ahora el alta responde siempre `{ token: null, user: null }` (`auth/signup-privacy.ts`), con tiempos equivalentes (89 frente a 97 ms), y la prueba de `platform.test.ts` compara el cuerpo completo |
+| Dependencias (`npm audit`, también las de desarrollo) | 0 vulnerabilidades |
+| Secretos en el historial de git | Ninguno; solo `.env.example` con valores de desarrollo |
+| Cuentas de demostración en producción | No se crean; la purga del despliegue confirma 0 |
+| Contraseñas | Hash scrypt de Better Auth con sal aleatoria por usuario (`sal:hash`, comprobado en la BD); nunca se guardan ni se pueden recuperar en claro. Al registrarse se rechazan las filtradas (HIBP) |
+| **Límites en todas las acciones** | **Hallazgo corregido**: 14 acciones de «deshacer» no tenían límite (quitar me gusta o guardado, descartar sugerencia, quitar seguidor, aceptar/rechazar solicitudes, grupos, quitar estado, avatar o portada, desactivar cuenta). Ahora cada una usa el límite de su familia (`interaction`, `follow`, `group`, `profile`); prueba en `dos.test.ts` |
+
