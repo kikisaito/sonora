@@ -73,7 +73,7 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 7. **Tablas nuevas con acciones de usuario**: añade el trigger `assert_active_actor` para que una cuenta suspendida no pueda escribir.
 8. Cualquier evento de seguridad relevante se registra con `securityLog()`, sin datos personales ni secretos.
 9. **Anti-DoS**: una operación cara nueva (más de ~50 ms de BD) necesita su propio límite pequeño en `LIMITS` y, si se puede, reutilizar resultados recientes (ver `freshOrRecentSession` en `feed`). Nada que se ejecute en `src/proxy.ts` puede tocar la BD.
-10. **Llamadas a terceros** solo con `fetchJson` (tiempo límite, tamaño máximo y cortacircuitos).
+10. **Llamadas a terceros** solo con `fetchJson` de `core/http-client.ts` (tiempo límite, tamaño máximo y cortacircuitos).
 11. **SQL**: prohibidos `sql.raw`, `sql.lit`, `sql.id`, `sql.ref`, nombres de tabla interpolados y SQL concatenado. La auditoría de `tests/security/sql-injection.test.ts` falla si aparecen; una excepción justificada se marca con `// sql-safe: <motivo>`.
 12. **Mínimo privilegio**: la app solo tiene DML (rol `sonora_app`). Si algo necesita DDL en tiempo de ejecución, va en una función `SECURITY DEFINER` con `search_path` fijo y sin parámetros de texto.
 13. **Staff = MFA**: cualquier poder nuevo del staff pasa por `requireStaff` y por una regla SQL que exija `two_factor_enabled`.
@@ -104,6 +104,7 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 | `privacy` | Consentimientos, preferencias, exportación y ARCO | consent_records, privacy_preferences, arco_requests |
 | `comments` | Comentarios en los posts | comments |
 | `notifications` | Bandeja de notificaciones (las crean triggers) | notifications |
+| `gifs` | Buscador de GIPHY; resuelve el GIF elegido a partir de su id | — |
 
 El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas programadas están en `src/worker/jobs.ts`.
 

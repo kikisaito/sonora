@@ -4,7 +4,7 @@
  */
 export const LEGAL = {
   /** Versión vigente: debe coincidir con PRIVACY_DOCS_VERSION de la API (módulo privacy). */
-  version: "2026-12-14.2",
+  version: "2026-12-14.3",
   updated: "14 de diciembre de 2026",
   /** Persona física responsable del tratamiento (LFPDPPP, art. sobre identidad del responsable). */
   responsible: "Jaitovich Bisnaud Jiménez",

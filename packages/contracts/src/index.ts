@@ -180,6 +180,10 @@ export interface PostView {
   source: { provider: ProviderName; url: string | null; embedUrl: string | null } | null;
   /** Foto del post o, si no hay, la portada de la canción. */
   imageUrl: string | null;
+  /** Vídeo corto que acompaña a la canción (URL firmada), si lo hay. */
+  videoUrl: string | null;
+  /** GIF de GIPHY que acompaña a la canción, si lo hay. */
+  gif: GifRef | null;
   description: string | null;
   style: PostStyle;
   /** Menciones con el @usuario actual. */
@@ -247,6 +251,8 @@ export interface SpaceTile {
   /** Color de fondo (#rrggbb) o null. */
   color: string | null;
   media: SpaceMedia | null;
+  /** GIF de GIPHY de una ficha de foto. */
+  gif: GifRef | null;
   song: { id: string; title: string; albumTitle: string | null; coverUrl: string | null; artists: string[] } | null;
   artist: { id: string; name: string; imageUrl: string | null } | null;
   text: string | null;
@@ -278,6 +284,7 @@ export type SpaceTileInput = { cols?: number; rows?: number; theme?: TileTheme; 
   | { kind: "artist"; artistId?: string; track?: TrackRef }
   | { kind: "header" | "note"; text: string }
   | { kind: "photo" | "video"; mediaId: string; text?: string | null }
+  | { kind: "photo"; gifId: string; text?: string | null }
 );
 
 // ───────────────────────── Moderación ─────────────────────────
@@ -317,6 +324,30 @@ export interface PublicConfig {
   playerMode: PlayerMode;
   /** Hay credenciales de Google configuradas: la web muestra «Continuar con Google». */
   googleSignIn: boolean;
+  /** Hay clave de GIPHY: la web muestra el buscador de GIF. */
+  gifs: boolean;
+}
+
+// ───────────────────────── GIF (GIPHY) ─────────────────────────
+
+/** GIF guardado en una publicación, un comentario o una ficha del Space. */
+export interface GifRef {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+}
+
+/** Resultado del buscador (GET /api/gifs?q=&offset=). */
+export interface GifView extends GifRef {
+  title: string;
+  /** Versión ligera para la cuadrícula. */
+  previewUrl: string;
+}
+
+export interface GifPage {
+  items: GifView[];
+  next: number | null;
 }
 
 // ───────────────────────── Privacidad (LFPDPPP) ─────────────────────────
@@ -363,6 +394,8 @@ export interface CommentView {
   id: string;
   postId: string;
   body: string;
+  /** GIF de GIPHY del comentario, si lo hay. */
+  gif: GifRef | null;
   author: UserCard;
   createdAt: IsoDate;
   canDelete: boolean;

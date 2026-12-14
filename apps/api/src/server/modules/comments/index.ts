@@ -14,6 +14,7 @@ import { validate } from "../../core/validate";
 import { isStaff, type Viewer } from "../../core/viewer";
 import { getVisiblePostRef } from "../posts";
 import { getUserCards, type UserCard } from "../users";
+import { resolveGif, storedGifView } from "../gifs";
 
 export const MAX_COMMENT_LENGTH = 500;
 
@@ -21,13 +22,21 @@ export interface CommentView {
   id: string;
   postId: string;
   body: string;
+  /** GIF de GIPHY del comentario, si lo hay. */
+  gif: { id: string; url: string; width: number; height: number } | null;
   author: UserCard;
   createdAt: Date;
   /** Lo puede borrar quien lo escribió o el autor del post. */
   canDelete: boolean;
 }
 
-const commentInput = z.object({ body: safeText(MAX_COMMENT_LENGTH, { min: 1, multiline: true, label: "El comentario" }) });
+// Texto, GIF o los dos: al menos uno
+const commentInput = z
+  .object({
+    body: safeText(MAX_COMMENT_LENGTH, { multiline: true, label: "El comentario" }).default(""),
+    gifId: z.string().regex(/^[A-Za-z0-9]{1,40}$/, "GIF no válido").nullish(),
+  })
+  .refine((c) => c.body.length > 0 || Boolean(c.gifId), { message: "Escribe algo o elige un GIF", path: ["body"] });
 export type CommentInput = z.input<typeof commentInput>;
 
 const validId = (id: string) => {
@@ -42,7 +51,7 @@ export async function listComments(viewer: Viewer, postId: string, cursor?: stri
   const c = decodeCursor(cursor);
   const rows = await db()
     .selectFrom("comments")
-    .select(["id", "author_id", "body", "created_at as createdAt"])
+    .select(["id", "author_id", "body", "created_at as createdAt", "gif_id", "gif_url", "gif_width", "gif_height"])
     .where("post_id", "=", postId)
     .$if(Boolean(c), (q) => q.where((eb) => eb.or([eb("created_at", ">", c!.createdAt), eb.and([eb("created_at", "=", c!.createdAt), eb("id", ">", c!.id)])])))
     .orderBy("created_at", "asc")
@@ -56,7 +65,7 @@ export async function listComments(viewer: Viewer, postId: string, cursor?: stri
     // Las cuentas suspendidas o borradas no aparecen (getUserCards solo devuelve activas)
     items: page.items.flatMap((r) =>
       cards.has(r.author_id)
-        ? [{ id: r.id, postId, body: r.body, author: cards.get(r.author_id)!, createdAt: r.createdAt, canDelete: r.author_id === viewer.id || post.authorId === viewer.id }]
+        ? [{ id: r.id, postId, body: r.body, gif: storedGifView(r), author: cards.get(r.author_id)!, createdAt: r.createdAt, canDelete: r.author_id === viewer.id || post.authorId === viewer.id }]
         : [],
     ),
   };
@@ -64,12 +73,17 @@ export async function listComments(viewer: Viewer, postId: string, cursor?: stri
 
 export async function addComment(viewer: Viewer, postId: string, input: CommentInput): Promise<CommentView> {
   validId(postId);
-  const { body } = validate(commentInput, input);
+  const { body, gifId } = validate(commentInput, input);
   await rateLimit("comment", viewer.id);
   await getVisiblePostRef(viewer, postId);
-  const row = await db().insertInto("comments").values({ post_id: postId, author_id: viewer.id, body }).returning(["id", "created_at"]).executeTakeFirstOrThrow();
+  const gif = gifId ? await resolveGif(gifId) : null;
+  const row = await db()
+    .insertInto("comments")
+    .values({ post_id: postId, author_id: viewer.id, body, ...gif })
+    .returning(["id", "created_at"])
+    .executeTakeFirstOrThrow();
   const card = (await getUserCards([viewer.id])).get(viewer.id)!;
-  return { id: row.id, postId, body, author: card, createdAt: row.created_at, canDelete: true };
+  return { id: row.id, postId, body, gif: gif && storedGifView(gif), author: card, createdAt: row.created_at, canDelete: true };
 }
 
 /** Borra un comentario: quien lo escribió, el autor del post o el staff (con MFA). */

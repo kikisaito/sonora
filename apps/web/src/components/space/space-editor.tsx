@@ -5,10 +5,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftIcon, ArrowRightIcon, ChevronLeftIcon, DiscIcon, FilmIcon, Heading1Icon, ImageIcon, Loader2Icon, MinusIcon,
   Music2Icon, PlusIcon, SlidersHorizontalIcon, StickyNoteIcon, Trash2Icon, UploadIcon, UserRoundIcon,
+  SmileIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import type { ProfileSpace, SpaceMedia, SpaceTile, SpaceTileInput, TileKind, TileTheme, TrackSearchResult } from "@/lib/types";
+import type { GifView, ProfileSpace, SpaceMedia, SpaceTile, SpaceTileInput, TileKind, TileTheme, TrackSearchResult } from "@/lib/types";
+import { useGifsEnabled } from "@/lib/hooks";
+import { GifPicker } from "@/components/gif/gif-picker";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ColorRow } from "@/components/post/post-style";
 import { SpaceGrid, SpaceHeader, SpaceTileView, spanClass } from "./space-tile";
@@ -33,8 +37,10 @@ function toDraft(t: SpaceTile): Draft {
       ? { kind: "artist", artistId: t.artist!.id, ...look }
       : t.kind === "song" || t.kind === "album"
         ? { kind: t.kind, songId: t.song!.id, ...look }
-        : t.kind === "photo" || t.kind === "video"
-          ? { kind: t.kind, mediaId: t.media!.id, text: t.text, ...look }
+        : t.kind === "photo" && t.gif
+          ? { kind: "photo", gifId: t.gif.id, text: t.text, ...look }
+          : t.kind === "photo" || t.kind === "video"
+            ? { kind: t.kind, mediaId: t.media!.id, text: t.text, ...look }
           : { kind: t.kind, text: t.text ?? "", ...look };
   return { key: t.id, view: t, input };
 }
@@ -129,6 +135,10 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
   const [kind, setKind] = useState<TileKind | null>(null);
   const [picked, setPicked] = useState<TrackSearchResult | null>(null);
   const [media, setMedia] = useState<SpaceMedia | null>(null);
+  // Una ficha de foto también puede ser un GIF de GIPHY
+  const [gif, setGif] = useState<GifView | null>(null);
+  const [gifOpen, setGifOpen] = useState(false);
+  const gifsEnabled = useGifsEnabled();
   const [uploading, setUploading] = useState(false);
   const [text, setText] = useState("");
   const [look, setLook] = useState<Look>({ cols: 1, rows: 1, theme: "cover", color: null });
@@ -137,6 +147,7 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
     setKind(null);
     setPicked(null);
     setMedia(null);
+    setGif(null);
     setText("");
     setLook({ cols: 1, rows: 1, theme: "cover", color: null });
   }
@@ -171,7 +182,8 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
 
   const music = kind === "song" || kind === "album" || kind === "artist";
   const isMedia = kind === "photo" || kind === "video";
-  const ready = music ? !!picked : isMedia ? !!media : text.trim().length > 0;
+  const hasMedia = !!media || (kind === "photo" && !!gif);
+  const ready = music ? !!picked : isMedia ? hasMedia : text.trim().length > 0;
 
   function draft(): Draft | null {
     if (!kind || !ready) return null;
@@ -182,14 +194,17 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
       ...look,
       text: music ? null : text.trim() || null,
       media: isMedia ? media : null,
+      gif: kind === "photo" && gif ? { id: gif.id, url: gif.url, width: gif.width, height: gif.height } : null,
       song: picked && kind !== "artist" ? { id: "", title: picked.title, albumTitle: picked.albumTitle, coverUrl: picked.coverUrl, artists: picked.artistNames } : null,
       artist: picked && kind === "artist" ? { id: "", name: picked.artistNames[0] ?? picked.title, imageUrl: picked.coverUrl } : null,
     };
     const input: SpaceTileInput =
       kind === "artist" || kind === "song" || kind === "album"
         ? { kind, track, ...look }
-        : kind === "photo" || kind === "video"
-          ? { kind, mediaId: media!.id, text: text.trim() || null, ...look }
+        : kind === "photo" && gif
+          ? { kind: "photo", gifId: gif.id, text: text.trim() || null, ...look }
+          : kind === "photo" || kind === "video"
+            ? { kind, mediaId: media!.id, text: text.trim() || null, ...look }
           : { kind, text: text.trim(), ...look };
     return { key: view.id, view, input };
   }
@@ -208,7 +223,7 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
       <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-lg">
         <div className="flex items-center gap-2">
           {kind && (
-            <button type="button" aria-label="Volver" onClick={() => (picked || media ? (setPicked(null), setMedia(null)) : reset())} className="grid size-9 place-items-center rounded-full bg-white/10 hover:bg-white/15">
+            <button type="button" aria-label="Volver" onClick={() => (picked || media || gif ? (setPicked(null), setMedia(null), setGif(null)) : reset())} className="grid size-9 place-items-center rounded-full bg-white/10 hover:bg-white/15">
               <ChevronLeftIcon className="size-4" />
             </button>
           )}
@@ -235,7 +250,16 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
 
         {music && !picked && <TrackPicker onPick={setPicked} placeholder={kind === "artist" ? "Busca una canción de ese artista" : undefined} />}
 
-        {isMedia && !media && (
+        {kind === "photo" && !hasMedia && gifsEnabled && (
+          <>
+            <Button type="button" variant="secondary" className="w-full rounded-full" onClick={() => setGifOpen(true)}>
+              <SmileIcon /> Buscar un GIF en GIPHY
+            </Button>
+            <GifPicker open={gifOpen} onOpenChange={setGifOpen} onPick={setGif} />
+          </>
+        )}
+
+        {isMedia && !hasMedia && (
           <label className={`grid cursor-pointer place-items-center gap-2 rounded-[22px] border border-dashed border-white/25 px-6 py-12 text-center hover:bg-white/[0.04] ${uploading ? "pointer-events-none opacity-70" : ""}`}>
             {uploading ? <Loader2Icon className="size-7 animate-spin" /> : <UploadIcon className="size-7" />}
             <span className="font-semibold">{uploading ? "Subiendo…" : kind === "video" ? "Elige un vídeo" : "Elige una foto o un GIF"}</span>
@@ -253,7 +277,7 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
           </label>
         )}
 
-        {kind && !music && (!isMedia || media) && (
+        {kind && !music && (!isMedia || hasMedia) && (
           <textarea
             autoFocus={!isMedia}
             value={text}

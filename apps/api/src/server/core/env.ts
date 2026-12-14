@@ -47,6 +47,13 @@ const schema = z.object({
     .optional()
     .or(z.literal("").transform(() => undefined)),
 
+  /** Clave de la API de GIPHY (buscador de GIF). Sin ella, el buscador no aparece. */
+  GIPHY_API_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9]{16,64}$/, "GIPHY_API_KEY no tiene el formato de GIPHY")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+
   /** Comprobar contraseñas filtradas (Have I Been Pwned). Por defecto: on en producción. */
   PASSWORD_BREACH_CHECK: z.enum(["on", "off"]).optional(),
 

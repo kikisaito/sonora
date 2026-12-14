@@ -19,7 +19,7 @@ import { validate } from "../../core/validate";
 import { requireStaff, type Viewer } from "../../core/viewer";
 
 /** Versión vigente del Aviso de privacidad y los Términos (subirla obliga a aceptarlos de nuevo). */
-export const PRIVACY_DOCS_VERSION = "2026-12-14.2";
+export const PRIVACY_DOCS_VERSION = "2026-12-14.3";
 /** Plazo legal para responder una solicitud ARCO. */
 export const ARCO_BUSINESS_DAYS = 20;
 

@@ -61,3 +61,15 @@ Esto **no** resuelve los conflictos de fondo de la tabla.
 **Lo que el modo embed NO resuelve:** seguimos guardando en nuestra BD títulos, artistas, portadas y géneros, porque el muro, la búsqueda, los géneros y "Para ti" dependen de esos datos. Los términos de Deezer (III.4) prohíben formar una base de datos separada con su contenido. Si Deezer no aprueba el uso (opción A), habría que reducir lo guardado al id de la pista y pedir el resto al proveedor al mostrarlo. Es un cambio grande que afecta a búsqueda, géneros y recomendaciones.
 
 **Verificado en el navegador:** el widget de Deezer carga y suena dentro de nuestro iframe (con `sandbox` y la CSP estricta), en el muro, en la página del post y al publicar. El embed de Apple Music solo está cubierto por las pruebas: la demo no tiene canciones de iTunes.
+
+## GIPHY (GIF en publicaciones, comentarios y Space)
+
+| Condición de GIPHY | Cómo la cumple Sonora |
+|--------------------|-----------------------|
+| La clave de la API no se expone | La búsqueda la hace la API (`modules/gifs`); el navegador nunca ve `GIPHY_API_KEY` |
+| Atribución «Powered by GIPHY» | En el buscador, y una etiqueta «GIPHY» sobre cada GIF mostrado |
+| No descargar ni volver a alojar los GIF | Solo se guardan el id y la URL de su CDN (`media*.giphy.com`); el GIF se carga desde GIPHY |
+| Contenido apto | Búsquedas con `rating=pg-13` |
+| Límites de la clave gratuita (beta: pocas peticiones por hora) | Caché en memoria de 10 min por búsqueda y por id, y límite `gif.search` de 30 por minuto y usuario. Para más tráfico hay que pedir a GIPHY la clave de producción |
+
+Seguridad: el cliente solo envía el **id** del GIF; la API lo consulta a GIPHY y guarda la URL que GIPHY devuelve, tras comprobar que es `https://media*.giphy.com`. La BD repite esa comprobación con un `CHECK`. Sin `GIPHY_API_KEY`, el buscador no aparece (`/api/config` → `gifs: false`).

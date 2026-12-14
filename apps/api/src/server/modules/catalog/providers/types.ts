@@ -1,4 +1,3 @@
-import { AppError } from "../../../core/errors";
 import { cleanText, truncate } from "../../../core/text";
 
 export type ProviderName = "deezer" | "itunes";
@@ -40,52 +39,7 @@ export interface MusicProvider {
   getTrack(providerTrackId: string): Promise<ProviderTrack | null>;
 }
 
-const TIMEOUT_MS = 4000;
-/** Respuestas de más de 2 MB no son normales en estas APIs: se cortan. */
-const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
-
-/**
- * Cortacircuitos por proveedor (anti-DoS): tras 5 fallos seguidos se deja de
- * llamar durante 30 s y se falla al instante. Así, si Deezer se cae, nuestras
- * peticiones no se quedan esperando el tiempo límite una tras otra.
- */
-const FAILURE_THRESHOLD = 5;
-const OPEN_MS = 30_000;
-const breakers = new Map<ProviderName, { failures: number; openUntil: number }>();
-
-function breaker(p: ProviderName) {
-  let b = breakers.get(p);
-  if (!b) breakers.set(p, (b = { failures: 0, openUntil: 0 }));
-  return b;
-}
-
-/** Solo para pruebas. */
-export function resetBreakers(): void {
-  breakers.clear();
-}
-
-/** GET JSON con tiempo límite, tamaño máximo y cortacircuitos. Los fallos se convierten en AppError UPSTREAM. */
-export async function fetchJson<T>(url: string, provider: ProviderName): Promise<T> {
-  const b = breaker(provider);
-  if (Date.now() < b.openUntil) throw new AppError("UPSTREAM", `${provider} no está disponible en este momento`);
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: "application/json" } });
-    if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status}`);
-    if (!res.ok) throw new AppError("UPSTREAM", `${provider} respondió ${res.status}`);
-    if (Number(res.headers.get("content-length") ?? 0) > MAX_RESPONSE_BYTES) throw new Error("respuesta demasiado grande");
-    const text = await res.text();
-    if (text.length > MAX_RESPONSE_BYTES) throw new Error("respuesta demasiado grande");
-    b.failures = 0;
-    return JSON.parse(text) as T;
-  } catch (e) {
-    if (e instanceof AppError) throw e;
-    if (++b.failures >= FAILURE_THRESHOLD) {
-      b.openUntil = Date.now() + OPEN_MS;
-      b.failures = 0;
-    }
-    throw new AppError("UPSTREAM", `No se pudo contactar con ${provider}`, undefined, { cause: e });
-  }
-}
+export { fetchJson, resetBreakers } from "../../../core/http-client";
 
 /** Dominios de los que aceptamos URLs del proveedor (previews, portadas y enlaces). */
 const ALLOWED_HOSTS = /(^|\.)(dzcdn\.net|deezer\.com|apple\.com|mzstatic\.com)$/i;

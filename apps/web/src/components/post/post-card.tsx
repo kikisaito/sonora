@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { PostText } from "./post-text";
+import { PostMedia } from "./post-media";
 import { ReportDialog } from "./report-dialog";
 import { EditPostDialog } from "./edit-post-dialog";
 import { cardLook, DEFAULT_STYLE, TEXT_CLASS } from "./post-style";
@@ -155,8 +156,8 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
       ) : (
         <div className="relative">
           <Link href={`/p/${post.id}`} aria-label={`Ver ${post.song.title}`} className="block">
-            {post.imageUrl ? (
-              <img src={post.imageUrl} alt={`Portada de ${post.song.title}`} className={`block w-full bg-muted object-cover ${overlay ? "min-h-72" : "min-h-48"}`} loading="lazy" />
+            {post.imageUrl || post.videoUrl || post.gif ? (
+              <PostMedia post={post} imageAlt={`Portada de ${post.song.title}`} className={`block h-auto w-full bg-muted object-cover ${overlay ? "min-h-72" : "min-h-48"}`} />
             ) : (
               <div className={`aurora bg-white/10 ${overlay ? "aspect-[4/5]" : "aspect-square"}`} />
             )}

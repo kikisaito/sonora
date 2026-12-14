@@ -2,6 +2,7 @@ import { db } from "../../core/db";
 import type { Viewer } from "../../core/viewer";
 import { embedUrl } from "../catalog/embed";
 import { publicUrls } from "../media";
+import { storedGifView } from "../gifs";
 import { getUserCards, type UserCard } from "../users";
 
 export type Visibility = "public" | "followers" | "group" | "custom";
@@ -21,6 +22,10 @@ export interface PostView {
   source: { provider: "deezer" | "itunes"; url: string | null; embedUrl: string | null } | null;
   /** Foto del post o, si no hay, la portada de la canción. */
   imageUrl: string | null;
+  /** Vídeo corto que acompaña a la canción (URL firmada), si lo hay. */
+  videoUrl: string | null;
+  /** GIF de GIPHY que acompaña a la canción, si lo hay. */
+  gif: { id: string; url: string; width: number; height: number } | null;
   description: string | null;
   style: {
     theme: "glass" | "light" | "dark" | "color";
@@ -59,6 +64,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
       "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count", "s.comment_count", "p.preview_start_ms",
       "so.title", "so.album_title", "so.cover_url", "pt.provider", "pt.provider_url", "pt.provider_track_id",
       "p.card_theme", "p.card_color", "p.card_layout", "p.text_style", "p.sticker",
+      "p.video_path", "p.gif_id", "p.gif_url", "p.gif_width", "p.gif_height",
     ])
     .where("p.id", "in", ids)
     .execute();
@@ -98,7 +104,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
   ]);
 
   const images = new Map(posts.map((p, i) => [p.id, i]));
-  const imageUrls = await publicUrls(posts.map((p) => p.image_path));
+  const [imageUrls, videoUrls] = await Promise.all([publicUrls(posts.map((p) => p.image_path)), publicUrls(posts.map((p) => p.video_path))]);
   const likedSet = new Set(liked.map((l) => l.post_id));
   const savedSet = new Set(saved.map((s) => s.post_id));
   const byId = new Map(posts.map((p) => [p.id, p]));
@@ -124,6 +130,8 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
           ? { provider: p.provider, url: p.provider_url, embedUrl: embedUrl(p.provider, p.provider_track_id!, p.provider_url) }
           : null,
         imageUrl: imageUrls[images.get(p.id)!] ?? p.cover_url,
+        videoUrl: videoUrls[images.get(p.id)!] ?? null,
+        gif: storedGifView(p),
         description: p.description,
         style: { theme: p.card_theme, color: p.card_color, layout: p.card_layout, textStyle: p.text_style, sticker: p.sticker },
         mentions: mentions

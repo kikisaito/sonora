@@ -127,3 +127,13 @@
 
 Al publicar (`POST /api/posts`), `previewStartSec` (0–25) indica desde qué segundo de la vista previa de 30 s empieza a sonar el post.
 
+## Vídeos y GIF
+
+| Método y ruta | Qué hace |
+|---------------|----------|
+| `GET /api/gifs?q=&offset=` | Buscador de GIPHY (sin `q`, los populares). 24 por página; `next` para pedir más |
+| `POST /api/posts` | Además de `image`, acepta un archivo `video` (hasta 20 MB y 60 s) o `gifId` en `data`. Solo uno de los tres |
+| `POST /api/posts/:id/comments` | `{ body?, gifId? }`: texto, GIF o los dos |
+| `PUT /api/me/space` | Una ficha `photo` puede llevar `gifId` en lugar de `mediaId` |
+| `GET /api/config` | Incluye `gifs: true` si hay clave de GIPHY |
+

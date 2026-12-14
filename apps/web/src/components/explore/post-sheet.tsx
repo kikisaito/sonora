@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { usePlayerMode } from "@/lib/hooks";
 import type { PostView } from "@/lib/types";
+import { PostMedia } from "@/components/post/post-media";
 import { usePlayer } from "@/stores/player";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { EmbedPlayer } from "@/components/post/embed-player";
@@ -68,8 +69,8 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
 
       <div className="relative grid max-h-full w-full max-w-4xl overflow-hidden rounded-[28px] glass-strong md:grid-cols-[1.1fr_1fr]">
         <div className="relative bg-black/30">
-          {post.imageUrl ? (
-            <img src={post.imageUrl} alt={`Portada de ${post.song.title}`} className="h-full max-h-[52vh] w-full object-cover md:max-h-[78vh]" />
+          {post.imageUrl || post.videoUrl || post.gif ? (
+            <PostMedia post={post} imageAlt={`Portada de ${post.song.title}`} className="h-full max-h-[52vh] w-full object-cover md:max-h-[78vh]" />
           ) : (
             <div className="aurora aspect-square" />
           )}

@@ -320,3 +320,11 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 
 ### Inicio de la vista previa
 `posts.preview_start_ms` (migración 0022, 0–25 000): al publicar se elige desde qué segundo del fragmento de 30 s del proveedor empieza a sonar. El reproductor usa un fragmento de medio (`#t=`). En `PLAYER_MODE=embed` no aplica (el iframe es del proveedor).
+
+### 18. `gifs` ✅: buscador de GIPHY
+**Sin tablas.** **API:** `searchGifs`, `resolveGif`, `storedGifView`, `gifsEnabled`.
+- Busca en GIPHY con `fetchJson` (ahora en `core/http-client.ts`, compartido con el catálogo de música) y devuelve solo GIF con URLs de `media*.giphy.com` y títulos limpios.
+- `resolveGif(id)` es la única forma de guardar un GIF: posts (`createPost` con `gifId`), comments (`addComment` con `gifId`, el texto pasa a ser opcional) y profile_tiles (ficha `photo` con `gifId`).
+
+### Vídeos en publicaciones
+`createPost(viewer, input, image, video)`: un vídeo de hasta 60 s y 20 MB (`uploadVideo`, como en el Space; se borran los metadatos de ubicación). Foto, vídeo o GIF: como mucho uno. `PostView.videoUrl` es una URL firmada; la web lo reproduce sin sonido y solo mientras se ve (lo que suena es la canción).

@@ -11,9 +11,9 @@ import { clientIp, ipGuard } from "./server/core/ip-guard";
  */
 
 const MB = 1024 * 1024;
-/** Cuerpo máximo por ruta exacta: imágenes hasta 10 MB y vídeos del Space hasta 20 MB (+ margen del multipart). El resto, 1 MB. */
+/** Cuerpo máximo por ruta exacta: imágenes hasta 10 MB y vídeos (Space y publicaciones) hasta 20 MB (+ margen del multipart). El resto, 1 MB. */
 const BODY_LIMITS: Record<string, number> = {
-  "/api/posts": 11 * MB,
+  "/api/posts": 21 * MB,
   "/api/me/avatar": 11 * MB,
   "/api/me/banner": 11 * MB,
   "/api/me/space/media": 21 * MB,

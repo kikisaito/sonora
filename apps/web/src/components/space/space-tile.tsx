@@ -75,7 +75,12 @@ export function SpaceTileView({ tile, interactive = true, className = "" }: { ti
     const m = tile.media;
     return (
       <figure className={`${shell} bg-white/[0.04] text-white`} style={color.style}>
-        {m?.url ? (
+        {tile.gif ? (
+          <>
+            <img src={tile.gif.url} alt={tile.text ?? "GIF"} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+            <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white">GIPHY</span>
+          </>
+        ) : m?.url ? (
           m.kind === "video" ? <LoopVideo src={m.url} /> : <img src={m.url} alt={tile.text ?? ""} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
         ) : (
           <span className="aurora absolute inset-0" />

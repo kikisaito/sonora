@@ -3,11 +3,12 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ImageIcon, Loader2Icon, PauseIcon, PlayIcon, SearchIcon, XIcon } from "lucide-react";
+import { FilmIcon, ImageIcon, Loader2Icon, PauseIcon, PlayIcon, SearchIcon, SmileIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import type { PostStyle, PostView, TrackSearchResult } from "@/lib/types";
-import { useMe, usePlayerMode } from "@/lib/hooks";
+import type { GifView, PostStyle, PostView, TrackSearchResult } from "@/lib/types";
+import { useGifsEnabled, useMe, usePlayerMode } from "@/lib/hooks";
+import { GifPicker } from "@/components/gif/gif-picker";
 import { PostCard } from "@/components/post/post-card";
 import { DEFAULT_STYLE, PostStylePicker } from "@/components/post/post-style";
 import { EmbedPlayer } from "@/components/post/embed-player";
@@ -37,7 +38,21 @@ function PublishForm() {
   // Segundo de la vista previa de 30 s en el que empezará a sonar el post
   const [startSec, setStartSec] = useState(0);
   const [description, setDescription] = useState("");
+  // Lo que acompaña a la canción: foto, vídeo corto o GIF (como mucho uno)
   const [image, setImage] = useState<File | null>(null);
+  const [video, setVideo] = useState<File | null>(null);
+  const [gif, setGif] = useState<GifView | null>(null);
+  const [gifOpen, setGifOpen] = useState(false);
+  const gifsEnabled = useGifsEnabled();
+  const videoUrl = useMemo(() => (video ? URL.createObjectURL(video) : null), [video]);
+  useEffect(() => () => {
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+  }, [videoUrl]);
+  function pickMedia(next: { image?: File | null; video?: File | null; gif?: GifView | null }) {
+    setImage(next.image ?? null);
+    setVideo(next.video ?? null);
+    setGif(next.gif ?? null);
+  }
   const [style, setStyle] = useState<PostStyle>(DEFAULT_STYLE);
   const me = useMe().data;
   // Una sola URL temporal por foto, liberada al cambiarla (antes se creaba una en cada render)
@@ -88,8 +103,12 @@ function PublishForm() {
     setBusy(true);
     try {
       const form = new FormData();
-      form.set("data", JSON.stringify({ provider: track.provider, providerTrackId: track.providerTrackId, description: description || null, style, previewStartSec: startSec, ...audiencePayload(audience) }));
+      form.set(
+        "data",
+        JSON.stringify({ provider: track.provider, providerTrackId: track.providerTrackId, description: description || null, style, previewStartSec: startSec, gifId: gif?.id ?? null, ...audiencePayload(audience) }),
+      );
       if (image) form.set("image", image);
+      if (video) form.set("video", video);
       const post = await api<PostView>("/api/posts", { method: "POST", form });
       audio.current?.pause();
       await qc.invalidateQueries({ queryKey: ["feed"] });
@@ -110,6 +129,8 @@ function PublishForm() {
         song: { id: "preview", title: track.title, albumTitle: track.albumTitle, coverUrl: track.coverUrl, artists: track.artistNames.map((name, i) => ({ id: `a${i}`, name })), genres: [] },
         source: null,
         imageUrl: imageUrl ?? track.coverUrl,
+        videoUrl: videoUrl?.startsWith("blob:") ? videoUrl : null,
+        gif: gif ? { id: gif.id, url: gif.url, width: gif.width, height: gif.height } : null,
         description: description.trim() || null,
         style,
         mentions: [],
@@ -223,14 +244,46 @@ function PublishForm() {
             <div className="text-right text-xs text-muted-foreground">{description.length}/280</div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Foto (opcional)</Label>
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3 hover:bg-accent">
-              {imageUrl?.startsWith("blob:") ? <img src={imageUrl} alt="" className="size-16 rounded-md object-cover" /> : <ImageIcon className="size-8 text-muted-foreground" />}
-              <span className="text-sm text-muted-foreground">{image ? image.name : "Foto o GIF. Si no eliges ninguna, se usa la portada del álbum"}</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
-            </label>
-          </div>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold">Foto, vídeo o GIF (opcional)</legend>
+            <p className="text-xs text-white/65">Elige uno. Si no eliges nada, se usa la portada del álbum.</p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3 hover:bg-accent">
+                {imageUrl?.startsWith("blob:") ? <img src={imageUrl} alt="" className="size-12 rounded-md object-cover" /> : <ImageIcon className="size-6 shrink-0 text-muted-foreground" />}
+                <span className="min-w-0 truncate text-sm">{image ? image.name : "Foto"}</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => pickMedia({ image: e.target.files?.[0] ?? null })} />
+              </label>
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3 hover:bg-accent">
+                <FilmIcon className="size-6 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 truncate text-sm">{video ? video.name : "Vídeo (hasta 60 s)"}</span>
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime"
+                  hidden
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    if (f && f.size > 20 * 1024 * 1024) {
+                      toast.error("El vídeo debe pesar menos de 20 MB");
+                      return;
+                    }
+                    pickMedia({ video: f });
+                  }}
+                />
+              </label>
+              {gifsEnabled && (
+                <button type="button" onClick={() => setGifOpen(true)} className="flex items-center gap-3 rounded-xl border border-dashed p-3 text-left hover:bg-accent">
+                  {gif ? <img src={gif.previewUrl} alt="" className="size-12 rounded-md object-cover" /> : <SmileIcon className="size-6 shrink-0 text-muted-foreground" />}
+                  <span className="min-w-0 truncate text-sm">{gif ? gif.title || "GIF elegido" : "GIF de GIPHY"}</span>
+                </button>
+              )}
+            </div>
+            {(image || video || gif) && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => pickMedia({})}>
+                <XIcon /> Quitar y usar la portada
+              </Button>
+            )}
+            <GifPicker open={gifOpen} onOpenChange={setGifOpen} onPick={(g) => pickMedia({ gif: g })} />
+          </fieldset>
 
           <div className="space-y-3 rounded-[22px] bg-white/[0.03] p-4 ring-1 ring-white/10">
             <h2 className="font-display text-2xl">Dale tu estilo</h2>

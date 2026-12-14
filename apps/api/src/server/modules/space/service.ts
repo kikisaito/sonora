@@ -1,3 +1,4 @@
+import { GIF_ID_RE, resolveGif, storedGifView } from "../gifs";
 import { sql } from "kysely";
 import { z } from "zod";
 import { db, withTx } from "../../core/db";
@@ -33,8 +34,10 @@ export interface SpaceTile {
   theme: TileTheme;
   /** Color de fondo elegido (#rrggbb) o null. */
   color: string | null;
-  /** Foto, GIF o vídeo (fichas photo y video). */
+  /** Foto, GIF o vídeo subidos (fichas photo y video). */
   media: SpaceMedia | null;
+  /** GIF de GIPHY (ficha photo). */
+  gif: { id: string; url: string; width: number; height: number } | null;
   /** Canción o álbum (el álbum se muestra con su portada y título de álbum). */
   song: { id: string; title: string; albumTitle: string | null; coverUrl: string | null; artists: string[] } | null;
   artist: { id: string; name: string; imageUrl: string | null } | null;
@@ -77,7 +80,14 @@ const tileInput = z.discriminatedUnion("kind", [
     .refine((t) => Boolean(t.artistId) !== Boolean(t.track), "Elige un artista"),
   z.object({ kind: z.literal("header"), text: safeText(40, { min: 1, label: "El encabezado" }), ...look }),
   z.object({ kind: z.literal("note"), text: safeText(140, { min: 1, multiline: true, label: "La nota" }), ...look }),
-  z.object({ kind: z.enum(["photo", "video"]), mediaId: z.string().regex(UUID_RE, "Archivo no válido"), text: safeText(80, { label: "El pie" }).nullish(), ...look }),
+  // Foto: archivo subido o GIF de GIPHY (uno de los dos). Vídeo: solo archivo subido.
+  z.object({
+    kind: z.enum(["photo", "video"]),
+    mediaId: z.string().regex(UUID_RE, "Archivo no válido").optional(),
+    gifId: z.string().regex(GIF_ID_RE, "GIF no válido").optional(),
+    text: safeText(80, { label: "El pie" }).nullish(),
+    ...look,
+  }).refine((t) => (t.kind === "video" ? Boolean(t.mediaId) && !t.gifId : Boolean(t.mediaId) !== Boolean(t.gifId)), "Elige un archivo o un GIF"),
 ]);
 
 const spaceInput = z.object({ tiles: z.array(tileInput).max(MAX_TILES, `Como máximo ${MAX_TILES} fichas`) });
@@ -121,6 +131,7 @@ export async function getSpace(viewer: Viewer, username: string): Promise<Profil
     .select([
       "t.id", "t.kind", "t.cols", "t.rows", "t.theme", "t.color", "t.text",
       "m.id as media_id", "m.kind as media_kind", "m.path as media_path", "m.width as media_width", "m.height as media_height",
+      "t.gif_id", "t.gif_url", "t.gif_width", "t.gif_height",
       "s.id as song_id", "s.title as song_title", "s.album_title", "s.cover_url",
       "a.id as artist_id", "a.name as artist_name", "a.image_url as artist_image",
     ])
@@ -150,6 +161,7 @@ export async function getSpace(viewer: Viewer, username: string): Promise<Profil
       media: r.media_id
         ? { id: r.media_id, kind: r.media_kind!, url: mediaUrls[i] ?? null, width: r.media_width, height: r.media_height }
         : null,
+      gif: storedGifView(r),
       song: r.song_id
         ? { id: r.song_id, title: r.song_title!, albumTitle: r.album_title, coverUrl: r.cover_url, artists: names.get(r.song_id) ?? [] }
         : null,
@@ -206,10 +218,14 @@ export async function saveSpace(viewer: Viewer, input: SpaceInput): Promise<Prof
   type Row = {
     kind: TileKind; cols: number; rows: number; theme: TileTheme; color: string | null;
     song_id: string | null; artist_id: string | null; media_id: string | null; text: string | null;
+    gif_id: string | null; gif_url: string | null; gif_width: number | null; gif_height: number | null;
   };
   const resolved: Row[] = [];
   for (const t of tiles) {
-    const base = { kind: t.kind, cols: t.cols, rows: t.rows, theme: t.theme, color: t.color ?? null, song_id: null, artist_id: null, media_id: null, text: null };
+    const base = {
+      kind: t.kind, cols: t.cols, rows: t.rows, theme: t.theme, color: t.color ?? null, song_id: null, artist_id: null, media_id: null, text: null,
+      gif_id: null, gif_url: null, gif_width: null, gif_height: null,
+    };
     if (t.kind === "song" || t.kind === "album") {
       const songId = t.songId ?? (await resolveTrack(t.track!.provider, t.track!.providerTrackId)).songId;
       resolved.push({ ...base, song_id: songId });
@@ -217,7 +233,9 @@ export async function saveSpace(viewer: Viewer, input: SpaceInput): Promise<Prof
       const artistId = t.artistId ?? (await mainArtistOf((await resolveTrack(t.track!.provider, t.track!.providerTrackId)).songId));
       resolved.push({ ...base, artist_id: artistId });
     } else if (t.kind === "photo" || t.kind === "video") {
-      resolved.push({ ...base, media_id: t.mediaId, text: t.text || null });
+      // El GIF se resuelve con GIPHY a partir del id (nunca se acepta una URL del cliente)
+      if (t.gifId) resolved.push({ ...base, ...(await resolveGif(t.gifId)), text: t.text || null });
+      else resolved.push({ ...base, media_id: t.mediaId!, text: t.text || null });
     } else {
       resolved.push({ ...base, text: (t as { text: string }).text });
     }

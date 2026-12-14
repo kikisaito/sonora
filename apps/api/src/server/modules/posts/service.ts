@@ -6,7 +6,8 @@ import { rateLimit } from "../../core/rate-limit";
 import { validate } from "../../core/validate";
 import type { Viewer } from "../../core/viewer";
 import { resolveTrack, songIdsFor } from "../catalog";
-import { discardUpload, uploadImage } from "../media";
+import { discardUpload, uploadImage, uploadVideo } from "../media";
+import { resolveGif } from "../gifs";
 import { hydratePosts, type PostView } from "./hydrate";
 import { createPostSchema, editPostSchema, type CreatePostInput, type EditPostInput, type StyleInput } from "./schemas";
 
@@ -65,11 +66,15 @@ async function writeAudience(tx: Tx, postId: string, userIds: string[] | null | 
  * Publica una canción. La canción se resuelve en el catálogo (sin
  * duplicados) y la imagen opcional se procesa y sube antes de la transacción.
  */
-export async function createPost(viewer: Viewer, input: CreatePostInput, image?: Buffer | null): Promise<PostView> {
+export async function createPost(viewer: Viewer, input: CreatePostInput, image?: Buffer | null, video?: Buffer | null): Promise<PostView> {
   const d = validate(createPostSchema, input);
+  // Lo que acompaña a la canción: foto, vídeo o GIF, como mucho uno
+  if ([image, video, d.gifId].filter(Boolean).length > 1) throw new AppError("VALIDATION", "Elige solo una cosa: foto, vídeo o GIF");
   await rateLimit("post.create", viewer.id);
   const { songId, trackId } = await resolveTrack(d.provider, d.providerTrackId);
+  const gif = d.gifId ? await resolveGif(d.gifId) : null;
   const upload = image ? await uploadImage("post", viewer.id, image) : null;
+  const clip = video ? await uploadVideo(viewer.id, video) : null;
 
   try {
     const postId = await withTx(async (tx) => {
@@ -80,6 +85,8 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
           song_id: songId,
           track_id: trackId,
           image_path: upload?.path ?? null,
+          video_path: clip?.path ?? null,
+          ...gif,
           description: d.description || null,
           preview_start_ms: d.previewStartSec * 1000,
           visibility: d.visibility,
@@ -96,6 +103,7 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
     return (await hydratePosts(viewer, [postId]))[0]!;
   } catch (e) {
     if (upload) await discardUpload(upload.path);
+    if (clip) await discardUpload(clip.path);
     throw fromDbError(e);
   }
 }

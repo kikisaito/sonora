@@ -1,8 +1,9 @@
 import { AppError } from "@/server/core/errors";
 import { createPost } from "@/server/modules/posts";
-import { readImage, route } from "@/server/http/route";
+import { readFile, readImage, route } from "@/server/http/route";
+import { MAX_VIDEO_BYTES } from "@/server/modules/media";
 
-/** Publicar: multipart con un campo "data" (JSON) y una imagen opcional "image". */
+/** Publicar: multipart con un campo "data" (JSON) y, opcionalmente, una imagen "image" o un vídeo "video". */
 export const POST = route("user", async (req, { viewer }) => {
   const form = await req.formData();
   const raw = form.get("data");
@@ -13,5 +14,6 @@ export const POST = route("user", async (req, { viewer }) => {
   } catch {
     throw new AppError("VALIDATION", "Datos de la publicación inválidos");
   }
-  return createPost(viewer!, data as never, await readImage(form, "image", false));
+  const video = form.get("video") ? await readFile(form, "video", MAX_VIDEO_BYTES, "El vídeo debe pesar menos de 20 MB") : null;
+  return createPost(viewer!, data as never, await readImage(form, "image", false), video);
 });

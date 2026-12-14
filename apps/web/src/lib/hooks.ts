@@ -35,4 +35,9 @@ export function useGoogleSignIn(): boolean {
   return usePublicConfig().data?.googleSignIn ?? false;
 }
 
+/** Hay buscador de GIF (la API tiene clave de GIPHY). */
+export function useGifsEnabled(): boolean {
+  return usePublicConfig().data?.gifs ?? false;
+}
+
 export const isStaff = (me: MyAccount | null | undefined) => me?.role === "admin" || me?.role === "dev";

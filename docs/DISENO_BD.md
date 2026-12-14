@@ -472,3 +472,11 @@ Dueño: módulo `privacy`. Detalle y justificación en [CUMPLIMIENTO.md](CUMPLIM
 | `comments` (`post_id`, `author_id`, `body` 1–500) | Trigger: solo quien puede ver el post y no en posts borrados u ocultos; `assert_active_actor` (ahora reconoce `author_id` de comments); contador en `post_stats.comment_count` | `(post_id, created_at, id)`, `(author_id, created_at DESC)` |
 | `notifications` (`user_id`, `actor_id`, `kind`, `post_id`, `comment_id`, `read_at`) | Las crean triggers de follows, likes, saves, comments y post_mentions; CHECKs de coherencia por tipo; nunca a uno mismo | Bandeja `(user_id, created_at DESC, id DESC)`, no leídas (parcial), únicos parciales anti-duplicados, FKs |
 | `posts.preview_start_ms` | 0–25 000 ms | — |
+
+## 13. Vídeos y GIF (migración 0023)
+
+| Tabla | Columnas nuevas | Reglas |
+|-------|-----------------|--------|
+| `posts` | `video_path`, `gif_id`, `gif_url`, `gif_width`, `gif_height` | Como mucho uno de foto, vídeo o GIF (`num_nonnulls`); `gif_url` solo `https://media*.giphy.com/`; no se cambian al editar (trigger `posts_media_immutable`); el vídeo se encola para borrarse con el post (`posts_video_cleanup`) |
+| `comments` | `gif_id`, `gif_url`, `gif_width`, `gif_height` | Texto de 0–500 caracteres, pero no vacío si no hay GIF |
+| `profile_tiles` | `gif_id`, `gif_url`, `gif_width`, `gif_height` | Una ficha `photo` tiene un archivo subido **o** un GIF; `video`, solo archivo |

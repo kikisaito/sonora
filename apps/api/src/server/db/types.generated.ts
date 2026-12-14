@@ -122,6 +122,10 @@ export interface Comments {
   author_id: string;
   body: string;
   created_at: Generated<Timestamp>;
+  gif_height: number | null;
+  gif_id: string | null;
+  gif_url: string | null;
+  gif_width: number | null;
   id: Generated<string>;
   post_id: string;
 }
@@ -461,6 +465,10 @@ export interface Posts {
   description: string | null;
   description_tsv: Generated<string | null>;
   edited_at: Timestamp | null;
+  gif_height: number | null;
+  gif_id: string | null;
+  gif_url: string | null;
+  gif_width: number | null;
   hidden_at: Timestamp | null;
   hidden_by: string | null;
   id: Generated<string>;
@@ -471,6 +479,7 @@ export interface Posts {
   sticker: string | null;
   text_style: Generated<PostTextStyle>;
   track_id: string | null;
+  video_path: string | null;
   visibility: Generated<PostVisibility>;
 }
 
@@ -501,6 +510,10 @@ export interface ProfileTiles {
   color: string | null;
   cols: Generated<number>;
   created_at: Generated<Timestamp>;
+  gif_height: number | null;
+  gif_id: string | null;
+  gif_url: string | null;
+  gif_width: number | null;
   id: Generated<string>;
   kind: SpaceTileKind;
   media_id: string | null;

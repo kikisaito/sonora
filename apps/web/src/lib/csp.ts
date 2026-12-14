@@ -6,7 +6,8 @@
  * - Estilos: 'unsafe-inline' (las librerías de UI inyectan estilos en tiempo
  *   de ejecución; inyectar CSS es mucho menos grave que inyectar JS).
  * - connect-src: la propia web y la API (NEXT_PUBLIC_API_URL). Nada más.
- * - Imágenes y vídeos: el almacenamiento de la API (MEDIA_ORIGIN) y los proveedores.
+ * - Imágenes y vídeos: el almacenamiento de la API (MEDIA_ORIGIN), los proveedores
+ *   de música y la CDN de GIPHY (los GIF se muestran desde allí, no se alojan aquí).
  * - Iframes: solo los reproductores oficiales (se muestran si la API está en
  *   PLAYER_MODE=embed; permitirlos siempre no abre nada más).
  */
@@ -29,8 +30,9 @@ export function contentSecurityPolicy(nonce: string, env: Record<string, string 
     "default-src 'self'",
     list("script-src 'self'", `'nonce-${nonce}'`, "'strict-dynamic'", isDev ? "'unsafe-eval'" : ""),
     "style-src 'self' 'unsafe-inline'",
-    list("img-src 'self' data: blob:", media, "https://*.dzcdn.net https://*.mzstatic.com https://*.googleusercontent.com"),
-    list("media-src 'self'", media, "https://*.dzcdn.net https://*.apple.com"),
+    list("img-src 'self' data: blob:", media, "https://*.dzcdn.net https://*.mzstatic.com https://*.googleusercontent.com https://*.giphy.com"),
+    // blob: para ver el vídeo elegido antes de publicarlo
+    list("media-src 'self' blob:", media, "https://*.dzcdn.net https://*.apple.com"),
     "font-src 'self'",
     list("connect-src 'self'", apiOrigin, isDev ? "ws:" : ""),
     "frame-ancestors 'none'",

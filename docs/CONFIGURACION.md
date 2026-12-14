@@ -106,3 +106,11 @@ Ver [SEGURIDAD.md](SEGURIDAD.md) §7 y §8 y la carpeta `deploy/`:
   ```
 - **Buzón `privacidad@kikisait0.me`:** créalo (o un reenvío); es el canal de privacidad del aviso. Revisa las solicitudes ARCO en `/staff` → «Solicitudes ARCO» (plazo: 20 días hábiles).
 - **Versión de los documentos:** `PRIVACY_DOCS_VERSION` (API, módulo `privacy`) y `LEGAL.version` (web) deben coincidir. Al subirla, todas las cuentas deben aceptar la versión nueva.
+
+## GIF de GIPHY
+
+1. Crea una cuenta en **developers.giphy.com** → **Create an App** → **API** → nombre «Sonora».
+2. Copia la **API Key** (la gratuita es de tipo *beta*: pocas búsquedas por hora; Sonora guarda las búsquedas 10 min para gastar menos. Cuando haya más uso, pide en el mismo panel la clave de producción).
+3. En Railway → `sonora-api` → Variables: `GIPHY_API_KEY=<la clave>`. Despliega.
+4. Comprueba `https://sonora.kikisait0.me/api/config`: debe decir `"gifs":true`. Sin la variable, el botón de GIF no aparece.
+

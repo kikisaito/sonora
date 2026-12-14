@@ -47,6 +47,8 @@ export const createPostSchema = z
     style: styleSchema.optional(),
     /** Segundo de la vista previa de 30 s en el que empieza a sonar (0–25). */
     previewStartSec: z.number().int("El inicio debe ser un segundo entero").min(0).max(25, "El inicio puede ser como máximo el segundo 25").default(0),
+    /** GIF de GIPHY en lugar de foto o vídeo: solo el id (la URL la resuelve el servidor). */
+    gifId: z.string().regex(/^[A-Za-z0-9]{1,40}$/, "GIF no válido").nullish(),
     ...audience,
   })
   .superRefine(checkAudience);

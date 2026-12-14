@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2Icon } from "lucide-react";
+import { SmileIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import type { CommentView, Page } from "@/lib/types";
+import type { CommentView, GifView, Page } from "@/lib/types";
+import { useGifsEnabled } from "@/lib/hooks";
+import { GifPicker } from "@/components/gif/gif-picker";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,6 +27,9 @@ function when(iso: string): string {
 export function Comments({ postId }: { postId: string }) {
   const qc = useQueryClient();
   const [body, setBody] = useState("");
+  const [gif, setGif] = useState<GifView | null>(null);
+  const [gifOpen, setGifOpen] = useState(false);
+  const gifsEnabled = useGifsEnabled();
   const [busy, setBusy] = useState(false);
   const q = useInfiniteQuery({
     queryKey: ["comments", postId],
@@ -40,11 +45,12 @@ export function Comments({ postId }: { postId: string }) {
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
-    if (!body.trim()) return;
+    if (!body.trim() && !gif) return;
     setBusy(true);
     try {
-      await api(`/api/posts/${postId}/comments`, { method: "POST", body: { body } });
+      await api(`/api/posts/${postId}/comments`, { method: "POST", body: { body, gifId: gif?.id ?? null } });
       setBody("");
+      setGif(null);
       await refresh();
     } catch (err) {
       toast.error(errorMessage(err));
@@ -87,7 +93,10 @@ export function Comments({ postId }: { postId: string }) {
                   </button>
                 )}
               </div>
-              <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>
+              {c.body && <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>}
+              {c.gif && (
+                <img src={c.gif.url} alt="GIF del comentario" width={c.gif.width} height={c.gif.height} loading="lazy" className="mt-1.5 block h-auto max-h-56 w-auto max-w-full rounded-xl" />
+              )}
             </div>
           </li>
         ))}
@@ -102,14 +111,30 @@ export function Comments({ postId }: { postId: string }) {
           Escribe un comentario
         </label>
         <Textarea id="nuevo-comentario" value={body} onChange={(e) => setBody(e.target.value)} maxLength={MAX} rows={2} placeholder="Escribe un comentario…" />
-        <div className="flex items-center justify-between">
+        {gif && (
+          <div className="relative inline-block">
+            <img src={gif.previewUrl} alt="GIF elegido" className="block h-28 w-auto rounded-xl" />
+            <button type="button" onClick={() => setGif(null)} aria-label="Quitar el GIF" className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white">
+              <XIcon className="size-3.5" />
+            </button>
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-white/60">
             {body.length}/{MAX}
           </span>
-          <Button type="submit" size="sm" disabled={busy || !body.trim()}>
-            Comentar
-          </Button>
+          <div className="flex items-center gap-2">
+            {gifsEnabled && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => setGifOpen(true)}>
+                <SmileIcon /> GIF
+              </Button>
+            )}
+            <Button type="submit" size="sm" disabled={busy || (!body.trim() && !gif)}>
+              Comentar
+            </Button>
+          </div>
         </div>
+        <GifPicker open={gifOpen} onOpenChange={setGifOpen} onPick={setGif} />
       </form>
     </section>
   );

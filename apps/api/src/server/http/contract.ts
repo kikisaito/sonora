@@ -6,6 +6,7 @@
  * (las fechas pasan a texto). Si un módulo cambia lo que devuelve y deja de
  * encajar con el contrato, `npm run typecheck` falla aquí.
  */
+import type { GifPage } from "@/server/modules/gifs";
 import type * as C from "@sonora/contracts";
 import type { ArtistInfo, Playable, SongInfo, TrackSearchResult } from "../modules/catalog";
 import type { CollectionItem, Discovery } from "../modules/interactions";
@@ -48,6 +49,7 @@ export const contractChecks = [
   ok<Conforms<Jsonify<Discovery>, C.Discovery>>(),
   ok<Conforms<Jsonify<PrivacySettings>, C.PrivacySettings>>(),
   ok<Conforms<Jsonify<CommentView>, C.CommentView>>(),
+  ok<Conforms<Jsonify<GifPage>, C.GifPage>>(),
   ok<Conforms<Jsonify<NotificationView>, C.NotificationView>>(),
   ok<Conforms<Jsonify<ArcoRequest>, C.ArcoRequest>>(),
   ok<Conforms<Jsonify<StaffArcoRequest>, C.StaffArcoRequest>>(),

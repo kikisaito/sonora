@@ -48,7 +48,7 @@ export default function PrivacyPage() {
           <strong>Perfil (opcionales):</strong> foto, portada, biografía, ubicación declarada, géneros musicales favoritos, color del perfil, contenido de tu Space y tu estado.
         </li>
         <li>
-          <strong>Contenido y actividad:</strong> publicaciones (canción, fotografía, texto, etiquetas, menciones y visibilidad elegida), comentarios, seguidores y
+          <strong>Contenido y actividad:</strong> publicaciones (canción, fotografía, vídeo o GIF elegido, texto, etiquetas, menciones y visibilidad elegida), comentarios (texto o GIF), seguidores y
           seguidos, grupos de audiencia, «me gusta», guardados, descubrimientos, reproducciones, publicaciones mostradas y notificaciones.
         </li>
         <li>
@@ -118,7 +118,9 @@ export default function PrivacyPage() {
       </p>
       <p>
         <strong>Servicios que eliges usar.</strong> Si inicias sesión con Google, Google recibe la solicitud de acceso conforme a su propia política de privacidad. Las vistas
-        previas y portadas de canciones se cargan desde los servidores de Deezer y Apple (iTunes), que reciben la dirección IP de tu dispositivo al reproducirlas.
+        previas y portadas de canciones se cargan desde los servidores de Deezer y Apple (iTunes), que reciben la dirección IP de tu dispositivo al reproducirlas. Si
+        buscas un GIF, el texto que escribes se envía a GIPHY desde los servidores de Sonora, sin tu nombre, correo ni ningún dato que te identifique; los GIF se cargan
+        desde los servidores de GIPHY, que reciben la dirección IP de tu dispositivo al mostrarlos, conforme a su propia política de privacidad.
       </p>
       <p>
         <strong>Transferencias.</strong> El Responsable no vende, renta ni transfiere tus datos personales a terceros. Solo podrán comunicarse a autoridades cuando lo exija una
