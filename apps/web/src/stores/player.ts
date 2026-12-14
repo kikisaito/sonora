@@ -16,6 +16,8 @@ interface PlayerState {
   /** Reproduce un post; la cola es la lista desde la que se pulsó (para siguiente/anterior). */
   play: (post: PostView, queue?: PostView[]) => Promise<void>;
   toggle: () => void;
+  /** Mueve la reproducción al segundo t. */
+  seek: (t: number) => void;
   next: () => void;
   prev: () => void;
   /** Lo usa la barra del reproductor para acumular tiempo escuchado. */
@@ -70,6 +72,11 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     } catch {
       set({ loading: false, playing: false, error: "No se pudo reproducir" });
     }
+  },
+
+  seek(t) {
+    const a = get().audio;
+    if (a) a.currentTime = t;
   },
 
   toggle() {

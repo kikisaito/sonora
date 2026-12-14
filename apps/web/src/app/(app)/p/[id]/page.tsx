@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "@/lib/api";
 import type { Page, PostView, UserCard } from "@/lib/types";
 import { Comments } from "@/components/post/comments";
+import { SongPanel } from "@/components/post/song-panel";
 import { PostCard } from "@/components/post/post-card";
 import { UserAvatar } from "@/components/app/user-avatar";
 
@@ -49,8 +50,9 @@ function PostPageContent() {
           .
         </p>
       </div>
-      {/* Columna derecha: la conversación primero y, debajo, a quién le gusta */}
+      {/* Columna derecha: la canción, la conversación y, debajo, a quién le gusta */}
       <aside className="min-w-0 space-y-10">
+        <SongPanel post={p} />
         <Comments postId={p.id} />
         <div>
           <h2 className="mb-3 font-display text-2xl">Le gusta a</h2>
