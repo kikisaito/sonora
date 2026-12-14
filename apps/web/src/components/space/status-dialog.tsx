@@ -20,7 +20,10 @@ export function StatusDialog({ open, onClose, username }: { open: boolean; onClo
   async function publish() {
     setBusy(true);
     try {
-      await api("/api/me/status", { method: "PUT", body: { text: text.trim(), track: song ? { provider: song.provider, providerTrackId: song.providerTrackId } : undefined } });
+      await api("/api/me/status", {
+        method: "PUT",
+        body: { text: text.trim() || null, track: song ? { provider: song.provider, providerTrackId: song.providerTrackId } : undefined },
+      });
       await qc.invalidateQueries({ queryKey: ["space", username] });
       toast.success("Estado publicado");
       onClose();
@@ -37,7 +40,7 @@ export function StatusDialog({ open, onClose, username }: { open: boolean; onClo
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="gap-5 p-6 sm:max-w-md">
         <DialogTitle className="font-display text-2xl">Tu estado</DialogTitle>
-        <p className="-mt-3 text-sm text-white/60">Cuenta qué haces mientras escuchas. Desaparece a las 24 horas.</p>
+        <p className="-mt-3 text-sm text-white/60">Cuenta qué haces mientras escuchas, comparte solo la canción que suena o las dos cosas. Desaparece a las 24 horas.</p>
         {picking ? (
           <TrackPicker
             onPick={(t) => {
@@ -71,7 +74,7 @@ export function StatusDialog({ open, onClose, username }: { open: boolean; onClo
                 <Music2Icon className="size-4" /> Añadir la canción que suena
               </button>
             )}
-            <button type="button" disabled={!text.trim() || busy} onClick={() => void publish()} className="h-12 rounded-full bg-white font-semibold text-black disabled:opacity-40">
+            <button type="button" disabled={(!text.trim() && !song) || busy} onClick={() => void publish()} className="h-12 rounded-full bg-white font-semibold text-black disabled:opacity-40">
               {busy ? "Publicando…" : "Publicar estado"}
             </button>
           </>

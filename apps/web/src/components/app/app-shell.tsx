@@ -123,7 +123,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href="/library">
-                  <BookmarkIcon /> Me gusta y guardados
+                  <BookmarkIcon /> Tu biblioteca
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>

@@ -227,7 +227,10 @@ function GroupsSection({ username }: { username: string }) {
 
   return (
     <Card title="Grupos (Amigos cercanos y otros)">
-      <p className="text-sm text-muted-foreground">Comparte publicaciones solo con un grupo. Solo puedes añadir a personas que te siguen; nadie sabe que está en un grupo.</p>
+      <p className="text-sm text-muted-foreground">
+        Un grupo es una lista de personas para compartir publicaciones solo con ellas: al publicar, elige «Grupo» en la visibilidad. Solo puedes añadir a
+        personas que te siguen y nadie sabe que está en un grupo.
+      </p>
       <ul className="space-y-2">
         {groups.data?.map((g) => (
           <li key={g.id} className="rounded-xl border">
@@ -247,6 +250,9 @@ function GroupsSection({ username }: { username: string }) {
                     </li>
                   ))}
                 </ul>
+                {followers.data && followers.data.items.length === 0 && (
+                  <p className="text-sm text-muted-foreground">Todavía no te sigue nadie. Cuando alguien te siga, podrás añadirlo aquí.</p>
+                )}
                 <select
                   className="h-9 w-full rounded-md border bg-transparent px-2 text-sm"
                   value=""
@@ -284,7 +290,7 @@ function GroupsSection({ username }: { username: string }) {
             .catch(fail);
         }}
       >
-        <Input placeholder="Nombre del grupo nuevo" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+        <Input placeholder="Crea otro grupo, por ejemplo: Familia" aria-label="Nombre del grupo nuevo" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         <Button type="submit" variant="secondary" disabled={!name.trim()}>
           Crear
         </Button>

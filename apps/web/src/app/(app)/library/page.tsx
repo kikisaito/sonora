@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import type { CollectionItem, Page, PostView } from "@/lib/types";
+import type { CollectionItem, Discovery, Page, PostView } from "@/lib/types";
 import { PostCard } from "@/components/post/post-card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -32,6 +34,86 @@ function Collection({ kind }: { kind: "likes" | "saves" }) {
             </div>
           ),
         )}
+      </div>
+      {q.hasNextPage && (
+        <div className="text-center">
+          <Button variant="secondary" onClick={() => void q.fetchNextPage()}>
+            Cargar más
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Canciones que te gustaron en publicaciones de otras personas, una vez cada una. */
+function Discoveries() {
+  const qc = useQueryClient();
+  const q = useInfiniteQuery({
+    queryKey: ["discoveries"],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => api<Page<Discovery>>(`/api/me/discoveries${pageParam ? `?cursor=${pageParam}` : ""}`),
+    getNextPageParam: (p) => p.nextCursor,
+  });
+  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
+  if (q.isError) return <p className="text-muted-foreground">{errorMessage(q.error)}</p>;
+  if (q.isPending) return <p className="text-muted-foreground">Cargando…</p>;
+  if (!items.length)
+    return (
+      <p className="py-16 text-center text-muted-foreground">
+        Cuando te guste una canción que compartió otra persona, aparecerá aquí para que no se te pierda.
+      </p>
+    );
+  const posts = items.flatMap((d) => (d.post ? [d.post] : []));
+
+  async function forget(d: Discovery) {
+    try {
+      await api(`/api/me/discoveries/${d.song.id}`, { method: "DELETE" });
+      await qc.invalidateQueries({ queryKey: ["discoveries"] });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  }
+
+  return (
+    <>
+      <p className="mb-6 text-sm text-muted-foreground">
+        Canciones que te gustaron en publicaciones de otras personas, una vez cada una. Se quedan aquí aunque quites el me gusta.
+      </p>
+      <div className="columns-[240px] gap-4">
+        {items.map((d) => (
+          <div key={d.song.id} className="mb-5 break-inside-avoid">
+            <div className="mb-2 flex items-center gap-2 px-1 text-sm text-white/60">
+              <span className="min-w-0 flex-1 truncate">
+                {d.from ? (
+                  <>
+                    Gracias a{" "}
+                    <Link href={`/u/${d.from.username}`} className="font-semibold text-white/85 hover:underline">
+                      @{d.from.username}
+                    </Link>
+                  </>
+                ) : (
+                  "Descubierta en Sonora"
+                )}
+              </span>
+              <button type="button" aria-label={`Quitar ${d.song.title} de tus descubrimientos`} onClick={() => void forget(d)} className="grid size-7 place-items-center rounded-full hover:bg-white/10">
+                <XIcon className="size-3.5" />
+              </button>
+            </div>
+            {d.post ? (
+              <PostCard post={d.post} queue={posts} />
+            ) : (
+              <Link href={`/song/${d.song.id}`} className="glass block overflow-hidden rounded-[26px]">
+                {d.song.coverUrl ? <img src={d.song.coverUrl} alt="" className="aspect-square w-full object-cover" /> : <div className="aurora aspect-square w-full" />}
+                <div className="p-4">
+                  <div className="truncate font-semibold">{d.song.title}</div>
+                  <div className="truncate text-sm text-white/60">{d.song.artists.join(", ")}</div>
+                  <div className="mt-2 text-xs text-white/50">La publicación ya no está disponible. Ver la canción</div>
+                </div>
+              </Link>
+            )}
+          </div>
+        ))}
       </div>
       {q.hasNextPage && (
         <div className="text-center">
@@ -79,18 +161,19 @@ function Trash() {
 }
 
 export default function LibraryPage() {
-  const [tab, setTab] = useState<"likes" | "saves" | "trash">("likes");
+  const [tab, setTab] = useState<"discoveries" | "likes" | "saves" | "trash">("discoveries");
   return (
     <div>
       <h1 className="mb-6 font-display text-5xl tracking-tight">Tu biblioteca</h1>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mb-6">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mb-6 max-w-full overflow-x-auto">
         <TabsList>
+          <TabsTrigger value="discoveries">Nuevos descubrimientos</TabsTrigger>
           <TabsTrigger value="likes">Me gusta</TabsTrigger>
           <TabsTrigger value="saves">Guardados</TabsTrigger>
           <TabsTrigger value="trash">Papelera</TabsTrigger>
         </TabsList>
       </Tabs>
-      {tab === "trash" ? <Trash /> : <Collection key={tab} kind={tab} />}
+      {tab === "discoveries" ? <Discoveries /> : tab === "trash" ? <Trash /> : <Collection key={tab} kind={tab} />}
     </div>
   );
 }

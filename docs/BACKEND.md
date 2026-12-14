@@ -47,7 +47,7 @@
 | 4 | `catalog` ✅ | M4 (parte) | `genres`, `genre_aliases`, `artists`, `artist_aliases`, `songs`, `provider_tracks`, `song_artists`, `song_genres` | core |
 | 5 | `media` ✅ | M2, M4 | `storage_deletions` (la procesa) | core |
 | 6 | `posts` ✅ | M4 | `posts`, `post_audience`, `hashtags`, `post_hashtags`, `post_mentions` | core, catalog, media, social |
-| 7 | `interactions` ✅ | M7 | `likes`, `saves` | core, posts |
+| 7 | `interactions` ✅ | M7 | `likes`, `saves`, `discoveries` | core, posts, users |
 | 8 | `playback` ✅ | M6 | `plays` | core, catalog, posts |
 | 9 | `feed` ✅ | M5, M10 | `feed_sessions`, `feed_session_items`, `post_impressions` | core, posts, reco |
 | 10 | `reco` ✅ | M10, M11 | `user_genre_affinity`, `user_artist_affinity`, `user_similarity`, `pymk_suggestions`, `pymk_dismissed`, `reco_queue` | core |
@@ -144,12 +144,13 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Leer un post y "hidratarlo": canción, artistas, stats, menciones con el @usuario actual y si yo le di like o lo guardé. Siempre filtrado con `can_view_post`.
 - Listados por autor (perfil) y por canción o artista.
 
-### 7. `interactions` ✅: me gusta y guardados
-**API:** `like`, `unlike`, `save`, `unsave`, `listLikers`, `listMyLikes`, `listMySaves`.
+### 7. `interactions` ✅: me gusta, guardados y nuevos descubrimientos
+**API:** `like`, `unlike`, `save`, `unsave`, `listLikers`, `listMyLikes`, `listMySaves`, `listDiscoveries`, `forgetDiscovery`.
 
 - Dar y quitar me gusta; guardar y quitar de guardados (solo si `can_view_post`).
 - **"Quién dio me gusta"** de un post.
 - **Mis me gusta / mis guardados:** los borrados desaparecen; los que ya no puedo ver se devuelven como "no disponible" (decisión 18).
+- **Nuevos descubrimientos** (migración 0017): al dar me gusta a un post **de otra persona**, el trigger `likes_record_discovery` guarda su canción en `discoveries`, una sola vez por canción y con el primer origen (post y autor). Se conserva aunque se quite el me gusta o se borre el post (`from_post_id`/`from_user_id` quedan en `NULL`). `listDiscoveries` pagina por `(discovered_at, song_id)` con el índice `discoveries_user_recent` y devuelve la canción, quién la compartió (si su cuenta está activa) y el post solo si `can_view_post`. `forgetDiscovery` la quita de la lista.
 
 ### 8. `playback` ✅: reproducción
 **API:** `getPlayable`, `recordPlay`, `maintainPlayPartitions`, `MIN_LISTEN_MS`.
@@ -202,7 +203,7 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Archivos: `POST /api/me/space/media` (multipart, campo `file`). El tipo se decide por el contenido: imagen → WebP (GIF → WebP animado), vídeo MP4/MOV/WebM de hasta 60 s y 20 MB, con los metadatos borrados. Hasta 48 por persona; los que ninguna ficha usa se borran a las 24 h (worker). La BD comprueba que el archivo de una ficha es de su dueño y del tipo correcto.
 - Guardar **reemplaza** el Space entero en una transacción. Las canciones y artistas nuevos se resuelven contra el proveedor (`catalog.resolveTrack`); los ids recibidos deben existir.
 - Privacidad: mismas reglas que el perfil (`can_view_profile`); un perfil privado no enseña su Space a quien no lo sigue.
-- Estado: texto de 80 caracteres y canción opcional; caduca a las 24 h (el worker borra los viejos cada día).
+- Estado: texto de 80 caracteres, canción o los dos (migración 0018: la BD exige uno de ellos); caduca a las 24 h (el worker borra los viejos cada día).
 - Rutas: `GET /api/users/:username/space`, `PUT /api/me/space`, `POST /api/me/space/media`, `PUT`/`DELETE /api/me/status`.
 
 ### 13. `mail` ✅: correos
@@ -272,6 +273,7 @@ Niveles de acceso: `public` (sin sesión), `session` (con sesión, aunque falte 
 | `PUT /api/me/privacy` | user | users |
 | `POST` · `DELETE /api/me/avatar` · `/api/me/banner` (multipart `image`) | user | users + media |
 | `GET /api/me/likes` · `/saves` · `/trash` · `/requests` | user | interactions, posts, social |
+| `GET /api/me/discoveries` · `DELETE /api/me/discoveries/[songId]` | user | interactions |
 | `POST /api/me/requests/[userId]` `{action: accept\|reject}` | user | social |
 | `DELETE /api/me/followers/[userId]` | user | social |
 | `GET` · `POST /api/me/groups` · `PATCH` · `DELETE /api/me/groups/[groupId]` | user | social |

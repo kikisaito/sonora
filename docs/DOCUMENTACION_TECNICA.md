@@ -46,7 +46,7 @@ flowchart LR
 
 ## 2. Base de datos
 
-PostgreSQL 17. **45 tablas** en 15 migraciones SQL (`apps/api/db/migrations`). Identificadores `uuid_v7` (ordenados en el tiempo). La **privacidad se decide en la base de datos**, con funciones SQL, no en el código de la aplicación.
+PostgreSQL 17. **47 tablas** en 18 migraciones SQL (`apps/api/db/migrations`). Identificadores `uuid_v7` (ordenados en el tiempo). La **privacidad se decide en la base de datos**, con funciones SQL, no en el código de la aplicación.
 
 ### 2.1 Mapa por dominios
 
@@ -264,6 +264,8 @@ erDiagram
   users ||--o{ saves : ""
   posts ||--o{ saves : ""
   users ||--o{ plays : ""
+  users ||--o{ discoveries : "nuevos descubrimientos"
+  songs ||--o{ discoveries : ""
   posts ||--o{ plays : ""
   users ||--o{ post_impressions : "ya visto"
   users ||--o{ feed_sessions : "sesión de Para ti"
@@ -280,6 +282,13 @@ erDiagram
     uuid post_id FK
     date played_on "partición mensual"
     int listened_ms
+  }
+  discoveries {
+    uuid user_id FK
+    uuid song_id FK "una vez por canción"
+    uuid from_post_id FK "SET NULL"
+    uuid from_user_id FK "SET NULL"
+    timestamptz discovered_at
   }
   pymk_suggestions {
     uuid user_id FK
@@ -346,7 +355,7 @@ erDiagram
   }
   profile_status {
     uuid user_id PK
-    text text
+    text text "o null si hay canción"
     uuid song_id FK
     timestamptz set_at
   }
@@ -378,7 +387,7 @@ Cada capa solo conoce a la de abajo.
 flowchart TB
   subgraph Entrada HTTP
     P["proxy.ts<br/>CORS · tamaño del cuerpo · límite por IP · 404 fuera de /api"]
-    R["app/api/**/route.ts (55 rutas)<br/>una línea por ruta: route(acceso, caso de uso)"]
+    R["app/api/**/route.ts (56 rutas)<br/>una línea por ruta: route(acceso, caso de uso)"]
   end
   subgraph Transversal HTTP
     RT["http/route.ts<br/>sesión → Viewer · CSRF (Origin) · errores seguros · no-store"]
@@ -486,7 +495,7 @@ flowchart LR
 | **catalog** | Música | Busca en Deezer (o iTunes si falla), resuelve una pista a una canción canónica sin duplicados, guarda artistas y géneros, renueva previews caducadas, une duplicados. Construye la URL del reproductor oficial (modo embed) | genres, artists, songs, provider_tracks, song_artists, song_genres, aliases | `/api/catalog/search`, `/api/songs/:id`, `/api/artists/:id`, `/api/genres` |
 | **media** | Imágenes y vídeos | Comprueba el tipo real del archivo; las imágenes se recortan y comprimen con sharp (los GIF quedan como WebP animado); los vídeos se validan (contenedor, peso, duración) y se les borran los metadatos; sube a S3 privado y sirve con URLs firmadas de 2 h | storage_deletions | (usado por users, posts y space) |
 | **posts** | Publicaciones | Publicar (canción + foto o GIF + dato + visibilidad + estilo de tarjeta: tema, color, composición, texto y emoji), editar texto, estilo y visibilidad, papelera de 30 días, hashtags y @menciones, `hydratePosts` (convierte ids en tarjetas con un número fijo de consultas), listados por autor, canción, artista y hashtag | posts, post_stats, post_audience, hashtags, post_hashtags, post_mentions | `/api/posts`, `/api/posts/:id`, `/api/hashtags/:tag`, `/api/me/trash` |
-| **interactions** | Me gusta y guardados | Alternar me gusta y guardado; listas de lo que te gustó y guardaste | likes, saves | `/api/posts/:id/like`, `/save`, `/likers`, `/api/me/likes`, `/api/me/saves` |
+| **interactions** | Me gusta, guardados y descubrimientos | Alternar me gusta y guardado; listas de lo que te gustó y guardaste; «Nuevos descubrimientos»: cada canción que te gustó en un post ajeno, guardada una vez por la BD (trigger) y conservada aunque el post desaparezca | likes, saves, discoveries | `/api/posts/:id/like`, `/save`, `/likers`, `/api/me/likes`, `/api/me/saves`, `/api/me/discoveries` |
 | **playback** | Escuchar | Entrega la URL de la preview (renovada si caducó) y cuenta la reproducción tras 5 s, una por persona, post y día | plays | `/api/posts/:id/play` |
 | **feed** | Los muros | Explorar (todo lo descubrible, por género), Siguiendo (cronológico) y Para ti (ranking por afinidad, similitud, frescura y popularidad, con sesiones de scroll estables) | feed_sessions, feed_session_items, post_impressions | `/api/feed/explore`, `/following`, `/for-you` |
 | **reco** | Recomendaciones | Afinidad por género y artista, similitud entre personas, «Personas que quizá conozcas» (en común y gustos). Se recalcula en el worker | user_*_affinity, user_similarity, pymk_*, reco_queue | `/api/suggestions` |
@@ -536,7 +545,7 @@ apps/web/src/
 | `/publish` | Publicar | Buscar canción, preview, foto opcional, dato y visibilidad |
 | `/search` | Búsqueda | Personas, canciones, artistas, hashtags y publicaciones |
 | `/song/:id`, `/artist/:id`, `/tag/:tag` | Fichas | Publicaciones de esa canción, artista o hashtag |
-| `/library` | Biblioteca | Me gusta y guardados |
+| `/library` | Biblioteca | Nuevos descubrimientos, me gusta, guardados y papelera |
 | `/settings` | Ajustes | Perfil, cuenta, solicitudes, grupos, seguridad (MFA, passkeys, contraseña), borrar cuenta |
 | `/onboarding` | Bienvenida | @usuario, 3 géneros y términos |
 | `/staff` | Moderación | Reportes y acciones (solo staff con MFA) |

@@ -127,9 +127,25 @@ describe("Estado", () => {
     expect((await getSpace(ana, ana.username)).status?.song?.title).toBe("Track 777");
   });
 
-  it("valida la longitud", async () => {
+  it("puede ser solo la canción, sin texto", async () => {
+    mockDeezerCatalog();
+    const ana = await createUser();
+    await setStatus(ana, { text: "", track: { provider: "deezer", providerTrackId: "778" } });
+    const status = (await getSpace(ana, ana.username)).status;
+    expect(status?.text).toBeNull();
+    expect(status?.song?.title).toBe("Track 778");
+  });
+
+  it("valida la longitud y exige texto o canción", async () => {
     const ana = await createUser();
     await expectAppError(setStatus(ana, { text: "" }), ["VALIDATION"]);
+    await expectAppError(setStatus(ana, { text: "   " }), ["VALIDATION"]);
+    await expectAppError(setStatus(ana, {}), ["VALIDATION"]);
     await expectAppError(setStatus(ana, { text: "x".repeat(81) }), ["VALIDATION"]);
+  });
+
+  it("la BD también exige texto o canción", async () => {
+    const ana = await createUser();
+    await expect(ownerQuery(`insert into profile_status (user_id, text, song_id) values ('${ana.id}', null, null)`)).rejects.toThrow();
   });
 });

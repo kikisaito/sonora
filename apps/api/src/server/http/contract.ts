@@ -8,7 +8,7 @@
  */
 import type * as C from "@sonora/contracts";
 import type { ArtistInfo, Playable, SongInfo, TrackSearchResult } from "../modules/catalog";
-import type { CollectionItem } from "../modules/interactions";
+import type { CollectionItem, Discovery } from "../modules/interactions";
 import type { LogEntry, ReportItem } from "../modules/moderation";
 import type { PostView } from "../modules/posts";
 import type { Suggestion } from "../modules/reco";
@@ -42,6 +42,7 @@ export const contractChecks = [
   ok<Conforms<Jsonify<TrackSearchResult>, C.TrackSearchResult>>(),
   ok<Conforms<Jsonify<Playable>, C.Playable>>(),
   ok<Conforms<Jsonify<CollectionItem>, C.CollectionItem>>(),
+  ok<Conforms<Jsonify<Discovery>, C.Discovery>>(),
   ok<Conforms<Jsonify<SearchResults>, C.SearchResults>>(),
   ok<Conforms<Jsonify<ReportItem>, C.ReportItem>>(),
   ok<Conforms<Jsonify<LogEntry>, C.LogEntry>>(),

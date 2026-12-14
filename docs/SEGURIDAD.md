@@ -326,7 +326,7 @@ Revisión de todos los módulos al añadir fotos, GIFs y vídeos al Space y esti
 
 ```bash
 npm run infra:up
-npm test                               # API (243, usuario de mínimo privilegio) y web (6)
+npm test                               # API (255, usuario de mínimo privilegio) y web (6)
 npm run test:stress -w @sonora/api     # concurrencia + carga (19; ~1 min)
 npm audit --omit=dev
 docker compose exec -T db-test psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 < apps/api/db/tests/rules_smoke.sql

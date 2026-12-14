@@ -121,7 +121,13 @@ function ProfilePageContent() {
         </div>
 
         <div className="glass flex flex-col items-center rounded-[32px] px-5 pb-8 pt-12 text-center">
-          <div className="relative">
+          {/* Portada nítida como cabecera; la foto de perfil se monta encima */}
+          {p.bannerUrl && (
+            <div className="-mx-5 -mt-12 self-stretch overflow-hidden rounded-t-[32px]">
+              <img src={p.bannerUrl} alt="" className="aspect-[8/3] max-h-72 w-full object-cover" />
+            </div>
+          )}
+          <div className={`relative ${p.bannerUrl ? "-mt-14" : ""}`}>
             {stickers.map((s, i) => (
               <img key={s} src={s} alt="" className={`absolute size-16 rounded-xl object-cover shadow-xl ring-[3px] ring-white ${STICKER_POS[i]}`} />
             ))}
@@ -136,8 +142,14 @@ function ProfilePageContent() {
             <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">
               <span className="size-2 shrink-0 animate-pulse rounded-full bg-black" />
               <span className="truncate">
-                {status.text}
-                {status.song && <span className="font-normal text-black/60"> con {status.song.title}</span>}
+                {status.text ?? "Escuchando"}
+                {status.song && (
+                  <span className={status.text ? "font-normal text-black/60" : ""}>
+                    {status.text ? " con " : " "}
+                    {status.song.title}
+                    {!status.text && status.song.artists.length > 0 && <span className="font-normal text-black/60"> de {status.song.artists.join(", ")}</span>}
+                  </span>
+                )}
               </span>
               {p.isMe && (
                 <button type="button" aria-label="Quitar estado" onClick={() => void removeStatus()} className="-mr-1 grid size-6 place-items-center rounded-full hover:bg-black/10">
@@ -235,7 +247,18 @@ function ProfilePageContent() {
             ))}
           </div>
           {shownTab === "space" ? (
-            space.data ? <SpaceEditor username={username} space={space.data} isMe={p.isMe} /> : <p className="text-white/60">Cargando…</p>
+            space.data ? (
+              <SpaceEditor username={username} space={space.data} isMe={p.isMe} />
+            ) : space.isError ? (
+              <div className="py-12 text-center text-white/70">
+                <p>No se pudo cargar el Space. {errorMessage(space.error)}</p>
+                <button type="button" onClick={() => void space.refetch()} className="mt-4 inline-flex h-11 items-center rounded-full bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">
+                  Reintentar
+                </button>
+              </div>
+            ) : (
+              <p className="text-white/60">Cargando…</p>
+            )
           ) : (
             <PostFeed url={`/api/users/${username}/posts`} queryKey={["user-posts", username]} empty="Todavía no hay publicaciones." />
           )}

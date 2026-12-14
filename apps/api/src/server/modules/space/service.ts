@@ -43,7 +43,8 @@ export interface SpaceTile {
 }
 
 export interface ProfileStatus {
-  text: string;
+  /** null = solo la canción. */
+  text: string | null;
   song: { id: string; title: string; coverUrl: string | null; artists: string[] } | null;
   setAt: Date;
 }
@@ -82,10 +83,14 @@ const tileInput = z.discriminatedUnion("kind", [
 const spaceInput = z.object({ tiles: z.array(tileInput).max(MAX_TILES, `Como máximo ${MAX_TILES} fichas`) });
 export type SpaceInput = z.input<typeof spaceInput>;
 
-const statusInput = z.object({
-  text: safeText(80, { min: 1, label: "El estado" }),
-  track: track.optional(),
-});
+// Texto, canción o los dos: un estado puede ser solo "lo que suena".
+const statusInput = z
+  .object({
+    text: safeText(80, { label: "El estado" }).nullish(),
+    track: track.optional(),
+  })
+  .transform(({ text, track: t }) => ({ text: text ? text : null, track: t }))
+  .refine((s) => s.text !== null || s.track !== undefined, "Escribe algo o elige la canción que suena");
 export type StatusInput = z.input<typeof statusInput>;
 
 function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {

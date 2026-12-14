@@ -200,6 +200,16 @@ export interface FeedPage extends Page<PostView> {
 
 export type CollectionItem = { postId: string; createdAt: IsoDate } & ({ available: true; post: PostView } | { available: false });
 
+/** GET /api/me/discoveries: canciones que te gustaron en publicaciones de otras personas, una vez cada una. */
+export interface Discovery {
+  song: { id: string; title: string; albumTitle: string | null; coverUrl: string | null; artists: string[] };
+  discoveredAt: IsoDate;
+  /** Quién la compartió, si su cuenta sigue activa. */
+  from: UserCard | null;
+  /** La publicación de origen, si todavía la puedes ver (para escucharla). */
+  post: PostView | null;
+}
+
 export interface SearchResults {
   songs: { id: string; title: string; coverUrl: string | null; artists: string[]; postCount: number }[];
   artists: { id: string; name: string; imageUrl: string | null; postCount: number }[];
@@ -242,7 +252,8 @@ export interface SpaceTile {
 
 /** Estado corto del perfil; caduca a las 24 h. */
 export interface ProfileStatus {
-  text: string;
+  /** null = solo la canción que suena. */
+  text: string | null;
   song: { id: string; title: string; coverUrl: string | null; artists: string[] } | null;
   setAt: IsoDate;
 }

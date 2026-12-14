@@ -97,6 +97,14 @@ export interface AuthRateLimits {
   last_request: Int8;
 }
 
+export interface Discoveries {
+  discovered_at: Generated<Timestamp>;
+  from_post_id: string | null;
+  from_user_id: string | null;
+  song_id: string;
+  user_id: string;
+}
+
 export interface FeedSessionItems {
   position: number;
   post_id: string;
@@ -424,7 +432,7 @@ export interface PostStats {
 export interface ProfileStatus {
   set_at: Generated<Timestamp>;
   song_id: string | null;
-  text: string;
+  text: string | null;
   user_id: string;
 }
 
@@ -666,6 +674,7 @@ export interface DB {
   audience_group_members: AudienceGroupMembers;
   audience_groups: AudienceGroups;
   auth_rate_limits: AuthRateLimits;
+  discoveries: Discoveries;
   feed_session_items: FeedSessionItems;
   feed_sessions: FeedSessions;
   follows: Follows;

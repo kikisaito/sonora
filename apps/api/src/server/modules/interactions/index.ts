@@ -1,10 +1,12 @@
 /**
- * Módulo interactions: me gusta, guardados y "quién dio me gusta".
- * Dueño de: likes, saves. Los contadores los mantiene la BD (post_stats).
+ * Módulo interactions: me gusta, guardados, "quién dio me gusta" y nuevos descubrimientos.
+ * Dueño de: likes, saves, discoveries. Los contadores los mantiene la BD (post_stats);
+ * los descubrimientos los crea la BD al dar me gusta (trigger likes_record_discovery).
  */
 import { db } from "../../core/db";
 import { rateLimit } from "../../core/rate-limit";
-import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
+import { AppError } from "../../core/errors";
+import { decodeCursor, pageSize, toPage, UUID_RE, type Page } from "../../core/pagination";
 import type { Viewer } from "../../core/viewer";
 import { getVisiblePostRef, hydratePosts, type PostView } from "../posts";
 import { getUserCards, type UserCard } from "../users";
@@ -89,3 +91,92 @@ async function listCollection(viewer: Viewer, table: "likes" | "saves", cursor?:
 
 export const listMyLikes = (viewer: Viewer, cursor?: string | null, limit?: number) => listCollection(viewer, "likes", cursor, limit);
 export const listMySaves = (viewer: Viewer, cursor?: string | null, limit?: number) => listCollection(viewer, "saves", cursor, limit);
+
+// ───────────────────────── Nuevos descubrimientos ─────────────────────────
+
+/**
+ * Una canción que te gustó en la publicación de otra persona. La BD la guarda
+ * una sola vez al dar me gusta (trigger `likes_record_discovery`) y la conserva
+ * aunque el post se borre o se quite el me gusta.
+ */
+export interface Discovery {
+  song: { id: string; title: string; albumTitle: string | null; coverUrl: string | null; artists: string[] };
+  discoveredAt: Date;
+  /** Quién la compartió, si su cuenta sigue activa. */
+  from: UserCard | null;
+  /** La publicación de origen, si todavía la puedes ver (para escucharla). */
+  post: PostView | null;
+}
+
+export async function listDiscoveries(viewer: Viewer, cursor?: string | null, limit?: number): Promise<Page<Discovery>> {
+  const size = pageSize(limit);
+  const c = decodeCursor(cursor);
+  // Usa el índice discoveries_user_recent (user_id, discovered_at DESC, song_id DESC)
+  const rows = await db()
+    .selectFrom("discoveries as d")
+    .innerJoin("songs as s", "s.id", "d.song_id")
+    .select([
+      "d.song_id as id",
+      "d.discovered_at as createdAt",
+      "d.from_post_id",
+      "d.from_user_id",
+      "s.title",
+      "s.album_title",
+      "s.cover_url",
+    ])
+    .select((eb) =>
+      eb
+        .case()
+        .when("d.from_post_id", "is", null)
+        .then(false)
+        .else(eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("d.from_post_id")]))
+        .end()
+        .as("post_visible"),
+    )
+    .where("d.user_id", "=", viewer.id)
+    .$if(Boolean(c), (q) =>
+      q.where((eb) => eb.or([eb("d.discovered_at", "<", c!.createdAt), eb.and([eb("d.discovered_at", "=", c!.createdAt), eb("d.song_id", "<", c!.id)])])),
+    )
+    .orderBy("d.discovered_at", "desc")
+    .orderBy("d.song_id", "desc")
+    .limit(size + 1)
+    .execute();
+  const page = toPage(rows, size);
+  const [artists, cards, posts] = await Promise.all([
+    artistNames(page.items.map((r) => r.id)),
+    getUserCards(page.items.flatMap((r) => (r.from_user_id ? [r.from_user_id] : []))),
+    hydratePosts(viewer, page.items.flatMap((r) => (r.post_visible && r.from_post_id ? [r.from_post_id] : []))),
+  ]);
+  const postById = new Map(posts.map((p) => [p.id, p]));
+  return {
+    nextCursor: page.nextCursor,
+    items: page.items.map((r) => ({
+      song: { id: r.id, title: r.title, albumTitle: r.album_title, coverUrl: r.cover_url, artists: artists.get(r.id) ?? [] },
+      discoveredAt: r.createdAt,
+      from: (r.from_user_id && cards.get(r.from_user_id)) || null,
+      post: (r.from_post_id && postById.get(r.from_post_id)) || null,
+    })),
+  };
+}
+
+/** Quitar una canción de "Nuevos descubrimientos". */
+export async function forgetDiscovery(viewer: Viewer, songId: string): Promise<void> {
+  if (!UUID_RE.test(songId)) throw new AppError("NOT_FOUND", "Canción no encontrada");
+  await rateLimit("interaction", viewer.id);
+  await db().deleteFrom("discoveries").where("user_id", "=", viewer.id).where("song_id", "=", songId).execute();
+}
+
+async function artistNames(songIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!songIds.length) return out;
+  const rows = await db()
+    .selectFrom("song_artists as sa")
+    .innerJoin("artists as a", "a.id", "sa.artist_id")
+    .select(["sa.song_id", "a.name"])
+    .where("sa.song_id", "in", songIds)
+    .orderBy("sa.song_id")
+    .orderBy("sa.position")
+    .execute();
+  for (const r of rows) out.set(r.song_id, [...(out.get(r.song_id) ?? []), r.name]);
+  return out;
+}

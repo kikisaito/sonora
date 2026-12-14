@@ -246,6 +246,13 @@ Triggers:
 
 **`likes`**, **`saves`**: `PK (user_id, post_id), created_at`
 
+**`discoveries`** (migración 0017): "Nuevos descubrimientos", las canciones que me gustaron en posts de otras personas.
+`PK (user_id, song_id), from_post_id FK → posts ON DELETE SET NULL, from_user_id FK → users ON DELETE SET NULL, discovered_at`
+- La llena el trigger `likes_record_discovery` (AFTER INSERT en `likes`) si el autor no es quien da me gusta; `ON CONFLICT DO NOTHING` deja una fila por canción con el primer origen.
+- No depende del post: quitar el me gusta o borrar el post no la borra. Borrar la cuenta sí (CASCADE).
+- Índices: `discoveries_user_recent (user_id, discovered_at DESC, song_id DESC)` para la lista con cursor, y `from_post_id` / `from_user_id` (parciales) para que los `SET NULL` al purgar posts o cuentas no recorran la tabla.
+- `assert_active_actor`: una cuenta suspendida no acumula descubrimientos.
+
 **`plays`**: particionada por mes según `played_on`.
 `user_id, post_id, played_on date, first_played_at timestamptz, listened_ms int`. PK `(user_id, post_id, played_on)`
 - `played_on` = fecha **UTC** de `first_played_at` *(hallazgo 14)*.
@@ -382,6 +389,7 @@ En los feeds no se llama a la función fila por fila: se usa como condición `WH
 | A7 | Seguidores y seguidos | `follows` aceptados, si `can_view_profile` | `follows (followee_id, status, created_at)` y `(follower_id, status, created_at)` |
 | A8 | Solicitudes pendientes | `follows` pendientes hacia mí | El mismo índice que A7 |
 | A9 | Mis guardados / mis me gusta | Excluye los posts **borrados**; los que ya no puedo ver se muestran como "no disponible" | `saves (user_id, created_at DESC)`, `likes (user_id, created_at DESC)` |
+| A17 | Nuevos descubrimientos | `discoveries` del usuario por fecha, con cursor; el post de origen solo si `can_view_post` | `discoveries (user_id, discovered_at DESC, song_id DESC)` |
 | A10 | Página de canción | Posts visibles de la canción canónica | `posts (song_id, created_at DESC)` |
 | A11 | Página de artista | `song_artists` → posts visibles | `song_artists (artist_id)` + A10 |
 | A12 | Búsqueda | Trigram en `songs.title`, `artists.name`, `users.username`, `users.display_name` y `hashtags.tag`; texto completo en posts | Índices GIN |
