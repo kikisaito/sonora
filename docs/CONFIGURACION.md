@@ -23,8 +23,8 @@
 5. Reinicia `npm run dev:api`. El botón "Continuar con Google" empezará a funcionar.
 
 **En el entorno desplegado** (la web reenvía `/api/*` a la API, así que Google vuelve al dominio de la web):
-- Origen autorizado: `https://sonora-musica-amber.vercel.app`.
-- URI de redirección: `https://sonora-musica-amber.vercel.app/api/auth/callback/google`.
+- Orígenes autorizados: `https://sonora.kikisait0.me` (y, mientras dure la transición, `https://sonora-musica-amber.vercel.app`).
+- URI de redirección: `https://sonora.kikisait0.me/api/auth/callback/google`.
 - Dominio autorizado en Branding: `vercel.app` no se puede verificar; mientras la app esté en **modo de prueba** basta con añadir cada Gmail que vaya a probar en **Usuarios de prueba**.
 - En Railway → proyecto → **Shared Variables**, añade `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, y en los servicios `sonora-api` y `sonora-worker` las referencias `${{shared.GOOGLE_CLIENT_ID}}` y `${{shared.GOOGLE_CLIENT_SECRET}}`.
 
@@ -72,7 +72,7 @@ Mientras no haya respuesta, puedes lanzar con los **reproductores oficiales**: p
 
 | Pieza | Dónde |
 |-------|-------|
-| Web | Vercel: https://sonora-musica-amber.vercel.app (única dirección autorizada en la API y en Google) |
+| Web | Vercel: https://sonora.kikisait0.me (dominio propio; `WEB_URL` y `API_URL` de la API y del worker). La antigua https://sonora-musica-amber.vercel.app redirige aquí (308, variable `CANONICAL_URL` de Vercel; `apps/web/src/lib/canonical.ts`). Las passkeys creadas en la dirección vieja hay que volver a crearlas |
 | API, worker, Postgres y almacenamiento de imágenes | Railway (servicios `sonora-api` y `sonora-worker`, base de datos y bucket del proyecto) |
 | Correo | Resend, por API (§3) |
 

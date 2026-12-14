@@ -80,7 +80,7 @@ Copia los valores de la cuenta vieja (Railway → servicio → **Variables** →
 | `APP_DB_PASSWORD` | el mismo que en la cuenta vieja (o uno nuevo de 24+ caracteres; entonces cámbialo también en `DATABASE_URL` de la API) |
 | `BETTER_AUTH_SECRET` | **el mismo** que en la cuenta vieja (ver la nota de abajo) |
 | `API_URL` | **nuevo:** la dirección de `sonora-api` del paso 1.4 |
-| `WEB_URL` | `https://sonora-musica-amber.vercel.app` |
+| `WEB_URL` | `https://sonora.kikisait0.me` |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION` | **nuevos:** los del bucket nuevo |
 | `S3_URL_STYLE` | `virtual` |
 | `MAIL_FROM`, `NODE_ENV`, `PLAYER_MODE`, `CLIENT_IP_HEADER`, `DEMO_PASSWORD`, `SEED_ALLOW_REMOTE`, `PURGE_DEMO`, `SMTP_*` | los mismos |
@@ -108,7 +108,7 @@ Copia los valores de la cuenta vieja (Railway → servicio → **Variables** →
 4. En **Vercel** → proyecto de la web → **Settings → Environment Variables** (entornos Production y Preview), cambia **dos** variables y después **Redeploy** la web:
    - **`API_PROXY_URL`** → la dirección de la API nueva (paso 1.4).
    - **`MEDIA_ORIGIN`** → el origen del bucket nuevo: `https://<nombre del bucket>.<host del endpoint>` (con el endpoint `https://t3.storageapi.dev` y el bucket `sonora-media-abc123`, sería `https://sonora-media-abc123.t3.storageapi.dev`). La política de seguridad de la web (CSP) solo deja cargar imágenes de ese origen: si no lo cambias, las fotos no se verán.
-5. Prueba en https://sonora-musica-amber.vercel.app: iniciar sesión (con correo y con Google), ver el muro, abrir una foto (comprueba que las imágenes cargan desde el bucket nuevo) y registrar una cuenta nueva (llega el correo).
+5. Prueba en https://sonora.kikisait0.me: iniciar sesión (con correo y con Google), ver el muro, abrir una foto (comprueba que las imágenes cargan desde el bucket nuevo) y registrar una cuenta nueva (llega el correo).
 
 ## Paso 5. Cerrar la cuenta vieja
 

@@ -6,7 +6,7 @@
 
 Cada publicación es una canción, una foto y un dato. Se explora en un lienzo infinito, se sigue a personas y cada perfil tiene su propio espacio.
 
-[Abrir Sonora](https://sonora-musica-amber.vercel.app) · [Documentación](docs/DOCUMENTACION_TECNICA.md) · [Licencia MIT](LICENSE)
+[Abrir Sonora](https://sonora.kikisait0.me) · [Documentación](docs/DOCUMENTACION_TECNICA.md) · [Licencia MIT](LICENSE)
 
 ![Inicio de Sonora](docs/preview/inicio.jpg)
 

@@ -33,9 +33,9 @@ Los dos van en **Railway**, en las variables del proyecto. En ningún otro sitio
    - Acepta la política de datos de usuario de Google y pulsa **Crear**.
 3. En el menú de la izquierda entra en **Público** (*Audience*) → **Usuarios de prueba** → **Agregar usuarios** y añade tu Gmail y el de cada persona que vaya a probar (hasta 100). Mientras la app esté «en prueba», **solo esas cuentas** pueden entrar con Google.
 4. (Opcional, recomendable) En **Desarrollo de la marca** (*Branding*) añade:
-   - Página principal: `https://sonora-musica-amber.vercel.app`
-   - Política de privacidad: `https://sonora-musica-amber.vercel.app/privacidad`
-   - Condiciones del servicio: `https://sonora-musica-amber.vercel.app/terminos`
+   - Página principal: `https://sonora.kikisait0.me`
+   - Política de privacidad: `https://sonora.kikisait0.me/privacidad`
+   - Condiciones del servicio: `https://sonora.kikisait0.me/terminos`
 
 No toques **Acceso a datos** (*Data Access*): Sonora solo pide tu nombre, tu correo y tu foto (`openid`, `email`, `profile`), que no necesitan revisión de Google.
 
@@ -45,12 +45,12 @@ No toques **Acceso a datos** (*Data Access*): Sonora solo pide tu nombre, tu cor
 2. **Tipo de aplicación**: *Aplicación web*. **Nombre**: `Sonora web`.
 3. **Orígenes de JavaScript autorizados** → *Agregar URI*:
    ```
-   https://sonora-musica-amber.vercel.app
+   https://sonora.kikisait0.me
    ```
    Si también quieres probar en tu ordenador, añade `http://localhost:3000`.
 4. **URI de redireccionamiento autorizados** → *Agregar URI*:
    ```
-   https://sonora-musica-amber.vercel.app/api/auth/callback/google
+   https://sonora.kikisait0.me/api/auth/callback/google
    ```
    Para tu ordenador, añade también `http://localhost:4000/api/auth/callback/google`.
    Cópialas **exactamente**: con `https`, sin barra al final. Un carácter distinto da el error `redirect_uri_mismatch`.
@@ -81,8 +81,8 @@ GOOGLE_CLIENT_SECRET=…
 ## Paso 5. Comprobar que funciona
 
 1. Espera 2–3 minutos a que termine el despliegue de `sonora-api` (en Railway, el cuadro del servicio vuelve a verde).
-2. Abre **https://sonora-musica-amber.vercel.app/api/config**. Debe decir `"googleSignIn":true`.
-3. Abre **https://sonora-musica-amber.vercel.app/login**: aparece **«Continuar con Google»**.
+2. Abre **https://sonora.kikisait0.me/api/config**. Debe decir `"googleSignIn":true`.
+3. Abre **https://sonora.kikisait0.me/login**: aparece **«Continuar con Google»**.
 4. Entra con una cuenta que añadiste como usuario de prueba.
    - Cuenta nueva: Sonora te lleva a elegir tu @usuario.
    - Si ya tenías cuenta con ese mismo Gmail y lo verificaste, entras en ella.
@@ -100,6 +100,6 @@ GOOGLE_CLIENT_SECRET=…
 
 Mientras la app esté en **prueba**, solo entran los usuarios de prueba. Para abrirlo a todo el mundo:
 
-1. Usa un dominio propio (por ejemplo `musica.kikisait0.me`). `vercel.app` no es tuyo y Google no deja verificarlo.
+1. Usa el dominio propio (`sonora.kikisait0.me`, ya en uso). `vercel.app` no es tuyo y Google no deja verificarlo.
 2. Añádelo en **Branding → Dominios autorizados**, cambia las URIs del paso 3 por las del dominio nuevo y actualiza `API_URL` y `WEB_URL` en Railway.
 3. En **Público**, pulsa **Publicar aplicación**. Con los permisos básicos que usa Sonora no hace falta pasar la revisión de Google.
