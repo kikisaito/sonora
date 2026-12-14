@@ -12,38 +12,69 @@ import { UserAvatar } from "@/components/app/user-avatar";
 
 function PostPageContent() {
   const { id } = useParams<{ id: string }>();
-  const post = useQuery({ queryKey: ["post", id], queryFn: () => api<PostView>(`/api/posts/${id}`) });
-  const likers = useQuery({ queryKey: ["likers", id], queryFn: () => api<Page<UserCard>>(`/api/posts/${id}/likers`), enabled: post.isSuccess });
+  const post = useQuery({
+    queryKey: ["post", id],
+    queryFn: () => api<PostView>(`/api/posts/${id}`),
+  });
+  const likers = useQuery({
+    queryKey: ["likers", id],
+    queryFn: () => api<Page<UserCard>>(`/api/posts/${id}/likers`),
+    enabled: post.isSuccess,
+  });
 
   if (post.isPending) return <p className="text-muted-foreground">Cargando…</p>;
-  if (post.isError) return <p className="py-16 text-center text-muted-foreground">{errorMessage(post.error)}</p>;
+  if (post.isError)
+    return (
+      <p className="py-16 text-center text-muted-foreground">
+        {errorMessage(post.error)}
+      </p>
+    );
   const p = post.data;
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-8 md:grid-cols-[minmax(0,1fr)_260px]">
+    <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
       <div className="max-w-md">
         <PostCard post={p} queue={[p]} embedOpenByDefault />
         <p className="text-xs text-muted-foreground">
-          Publicado el {new Date(p.createdAt).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" })}
-          {p.editedAt && " (editado)"}. {p.stats.plays === 1 ? "1 reproducción" : `${p.stats.plays} reproducciones`}.
+          Publicado el{" "}
+          {new Date(p.createdAt).toLocaleDateString("es", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          })}
+          {p.editedAt && " (editado)"}.{" "}
+          {p.stats.plays === 1
+            ? "1 reproducción"
+            : `${p.stats.plays} reproducciones`}
+          .
         </p>
-        <div className="mt-8">
-          <Comments postId={p.id} />
-        </div>
       </div>
-      <aside>
-        <h2 className="mb-3 font-display text-2xl">Le gusta a</h2>
-        <ul className="space-y-2">
-          {likers.data?.items.map((u) => (
-            <li key={u.id}>
-              <Link href={`/u/${u.username}`} className="flex items-center gap-2 hover:underline">
-                <UserAvatar name={u.displayName} url={u.avatarUrl} size={28} />
-                <span className="truncate">{u.displayName}</span>
-              </Link>
-            </li>
-          ))}
-          {likers.data && !likers.data.items.length && <li className="text-sm text-muted-foreground">Todavía a nadie</li>}
-        </ul>
+      {/* Columna derecha: la conversación primero y, debajo, a quién le gusta */}
+      <aside className="min-w-0 space-y-10">
+        <Comments postId={p.id} />
+        <div>
+          <h2 className="mb-3 font-display text-2xl">Le gusta a</h2>
+          <ul className="space-y-2">
+            {likers.data?.items.map((u) => (
+              <li key={u.id}>
+                <Link
+                  href={`/u/${u.username}`}
+                  className="flex items-center gap-2 hover:underline"
+                >
+                  <UserAvatar
+                    name={u.displayName}
+                    url={u.avatarUrl}
+                    size={28}
+                  />
+                  <span className="truncate">{u.displayName}</span>
+                </Link>
+              </li>
+            ))}
+            {likers.data && !likers.data.items.length && (
+              <li className="text-sm text-muted-foreground">Todavía a nadie</li>
+            )}
+          </ul>
+        </div>
       </aside>
     </div>
   );
