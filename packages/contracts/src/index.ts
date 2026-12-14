@@ -185,7 +185,9 @@ export interface PostView {
   /** Menciones con el @usuario actual. */
   mentions: { start: number; length: number; userId: string; username: string }[];
   hashtags: string[];
-  stats: { likes: number; plays: number; saves: number | null };
+  /** Segundo de la vista previa (0–25) en el que empieza a sonar. */
+  previewStartSec: number;
+  stats: { likes: number; plays: number; saves: number | null; comments: number };
   viewer: { liked: boolean; saved: boolean; isAuthor: boolean };
   /** Solo para el autor. */
   audience: { visibility: Visibility; groupId: string | null; mode: "include" | "exclude" | null } | null;
@@ -352,4 +354,29 @@ export interface ArcoRequest {
 export interface StaffArcoRequest extends ArcoRequest {
   user: { id: string; username: string | null; email: string };
   overdue: boolean;
+}
+
+// ───────────────────────── Comentarios y notificaciones ─────────────────────────
+
+/** GET/POST /api/posts/:id/comments */
+export interface CommentView {
+  id: string;
+  postId: string;
+  body: string;
+  author: UserCard;
+  createdAt: IsoDate;
+  canDelete: boolean;
+}
+
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "mention";
+
+/** GET /api/me/notifications */
+export interface NotificationView {
+  id: string;
+  kind: NotificationKind;
+  actor: UserCard;
+  post: { id: string; title: string; coverUrl: string | null } | null;
+  comment: string | null;
+  createdAt: IsoDate;
+  read: boolean;
 }

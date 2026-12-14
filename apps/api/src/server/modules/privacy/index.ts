@@ -19,7 +19,7 @@ import { validate } from "../../core/validate";
 import { requireStaff, type Viewer } from "../../core/viewer";
 
 /** Versión vigente del Aviso de privacidad y los Términos (subirla obliga a aceptarlos de nuevo). */
-export const PRIVACY_DOCS_VERSION = "2026-12-14";
+export const PRIVACY_DOCS_VERSION = "2026-12-14.2";
 /** Plazo legal para responder una solicitud ARCO. */
 export const ARCO_BUSINESS_DAYS = 20;
 
@@ -130,7 +130,7 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
   await rateLimit("privacy.export", viewer.id);
   const uid = viewer.id;
   const q = db();
-  const [account, genres, posts, likes, saves, following, followers, groups, discoveries, plays, status, tiles, sessions, consents, arco, prefs, identities] = await Promise.all([
+  const [account, genres, posts, likes, saves, following, followers, groups, discoveries, plays, status, tiles, sessions, consents, arco, prefs, identities, comments] = await Promise.all([
     q
       .selectFrom("users")
       .select(["email", "email_verified", "username", "display_name", "bio", "location", "accent_color", "is_private", "role", "status", "created_at", "updated_at", "terms_version", "terms_accepted_at", "onboarding_completed_at", "two_factor_enabled", "avatar_path", "banner_path"])
@@ -172,6 +172,7 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
     q.selectFrom("arco_requests").select(["right_type", "status", "details_encrypted", "response", "created_at", "due_at", "resolved_at"]).where("user_id", "=", uid).orderBy("created_at").execute(),
     q.selectFrom("privacy_preferences").select(["secondary_email", "personalization", "updated_at"]).where("user_id", "=", uid).executeTakeFirst(),
     q.selectFrom("user_identities").select(["provider_id", "created_at"]).where("user_id", "=", uid).execute(),
+    q.selectFrom("comments").select(["post_id", "body", "created_at"]).where("author_id", "=", uid).orderBy("created_at", "desc").execute(),
   ]);
   securityLog("info", "personal_data_exported", { userId: uid, ip: meta.ip ? "registrada" : "desconocida" });
   return {
@@ -187,6 +188,7 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
     posts,
     likes,
     saves,
+    comments,
     following,
     followers,
     audienceGroups: groups,

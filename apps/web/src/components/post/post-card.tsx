@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookmarkIcon, HeartIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, Trash2Icon, FlagIcon, PencilIcon, Loader2Icon } from "lucide-react";
+import { BookmarkIcon, HeartIcon, MessageCircleIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, Trash2Icon, FlagIcon, PencilIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import type { PostView } from "@/lib/types";
@@ -232,6 +232,14 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
             <HeartIcon className="size-4" fill={post.viewer.liked ? "currentColor" : "none"} />
             {post.stats.likes}
           </button>
+          <Link
+            href={`/p/${post.id}#comentarios`}
+            aria-label={`Comentarios (${post.stats.comments})`}
+            className="flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums transition-colors hover:text-[var(--card-fg)] focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <MessageCircleIcon className="size-4" />
+            {post.stats.comments}
+          </Link>
           <button
             onClick={() => void toggle("save")}
             aria-pressed={post.viewer.saved}

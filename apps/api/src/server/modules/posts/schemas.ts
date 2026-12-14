@@ -45,6 +45,8 @@ export const createPostSchema = z
     providerTrackId: z.string().regex(/^[0-9]{1,20}$/, "Canción no válida"),
     description,
     style: styleSchema.optional(),
+    /** Segundo de la vista previa de 30 s en el que empieza a sonar (0–25). */
+    previewStartSec: z.number().int("El inicio debe ser un segundo entero").min(0).max(25, "El inicio puede ser como máximo el segundo 25").default(0),
     ...audience,
   })
   .superRefine(checkAudience);

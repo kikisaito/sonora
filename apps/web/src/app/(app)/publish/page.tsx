@@ -34,6 +34,8 @@ function PublishForm() {
   const [results, setResults] = useState<TrackSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [track, setTrack] = useState<TrackSearchResult | null>(null);
+  // Segundo de la vista previa de 30 s en el que empezará a sonar el post
+  const [startSec, setStartSec] = useState(0);
   const [description, setDescription] = useState("");
   const [image, setImage] = useState<File | null>(null);
   const [style, setStyle] = useState<PostStyle>(DEFAULT_STYLE);
@@ -86,7 +88,7 @@ function PublishForm() {
     setBusy(true);
     try {
       const form = new FormData();
-      form.set("data", JSON.stringify({ provider: track.provider, providerTrackId: track.providerTrackId, description: description || null, style, ...audiencePayload(audience) }));
+      form.set("data", JSON.stringify({ provider: track.provider, providerTrackId: track.providerTrackId, description: description || null, style, previewStartSec: startSec, ...audiencePayload(audience) }));
       if (image) form.set("image", image);
       const post = await api<PostView>("/api/posts", { method: "POST", form });
       audio.current?.pause();
@@ -112,7 +114,8 @@ function PublishForm() {
         style,
         mentions: [],
         hashtags: [],
-        stats: { likes: 0, plays: 0, saves: null },
+        previewStartSec: startSec,
+        stats: { likes: 0, plays: 0, saves: null, comments: 0 },
         viewer: { liked: false, saved: false, isAuthor: false },
         audience: null,
         createdAt: new Date().toISOString(),
@@ -164,9 +167,45 @@ function PublishForm() {
             <div className="truncate font-medium">{track.title}</div>
             <div className="truncate text-sm text-muted-foreground">{track.artistNames.join(", ")}</div>
           </div>
-          <Button type="button" variant="ghost" size="icon" onClick={() => setTrack(null)} aria-label="Cambiar de canción">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setTrack(null);
+              setStartSec(0);
+            }}
+            aria-label="Cambiar de canción"
+          >
             <XIcon />
           </Button>
+        </div>
+      )}
+      {track && mode === "preview" && track.previewUrl && (
+        <div className="space-y-2 rounded-[22px] bg-white/[0.04] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="inicio" className="text-sm font-semibold">
+              Empieza en 0:{String(startSec).padStart(2, "0")}
+            </label>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                const a = audio.current;
+                if (!a || !track.previewUrl) return;
+                a.src = `${track.previewUrl}#t=${startSec}`;
+                void a.play();
+                setPreviewing(track.providerTrackId);
+              }}
+            >
+              Escuchar desde aquí
+            </Button>
+          </div>
+          <input id="inicio" type="range" min={0} max={25} step={1} value={startSec} onChange={(e) => setStartSec(Number(e.target.value))} className="w-full accent-white" />
+          <p className="text-xs text-white/65">
+            Deezer e iTunes solo dan un fragmento de 30 segundos de cada canción. Elige desde qué momento de ese fragmento empieza a sonar tu publicación.
+          </p>
         </div>
       )}
       {track && mode === "embed" && track.embedUrl && (
@@ -187,7 +226,7 @@ function PublishForm() {
           <div className="space-y-1.5">
             <Label>Foto (opcional)</Label>
             <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed p-3 hover:bg-accent">
-              {imageUrl ? <img src={imageUrl} alt="" className="size-16 rounded-md object-cover" /> : <ImageIcon className="size-8 text-muted-foreground" />}
+              {imageUrl?.startsWith("blob:") ? <img src={imageUrl} alt="" className="size-16 rounded-md object-cover" /> : <ImageIcon className="size-8 text-muted-foreground" />}
               <span className="text-sm text-muted-foreground">{image ? image.name : "Foto o GIF. Si no eliges ninguna, se usa la portada del álbum"}</span>
               <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
             </label>

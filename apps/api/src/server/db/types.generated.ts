@@ -39,6 +39,8 @@ export type ModerationAction = "change_role" | "delete_post" | "dismiss_report" 
 
 export type MusicProvider = "deezer" | "itunes";
 
+export type NotificationKind = "comment" | "follow" | "follow_accepted" | "follow_request" | "like" | "mention" | "save";
+
 export type PgbossJobState = "active" | "cancelled" | "completed" | "created" | "failed" | "retry";
 
 export type PostCardLayout = "overlay" | "quote" | "stack";
@@ -116,6 +118,14 @@ export interface AuthRateLimits {
   last_request: Int8;
 }
 
+export interface Comments {
+  author_id: string;
+  body: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  post_id: string;
+}
+
 export interface ConsentRecords {
   created_at: Generated<Timestamp>;
   document_version: string;
@@ -191,6 +201,17 @@ export interface ModerationLog {
   target_post_id: string | null;
   target_user_id: string | null;
   target_username: string | null;
+}
+
+export interface Notifications {
+  actor_id: string;
+  comment_id: string | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: NotificationKind;
+  post_id: string | null;
+  read_at: Timestamp | null;
+  user_id: string;
 }
 
 export interface Passkeys {
@@ -445,6 +466,7 @@ export interface Posts {
   id: Generated<string>;
   image_path: string | null;
   is_discoverable: Generated<boolean>;
+  preview_start_ms: Generated<number>;
   song_id: string;
   sticker: string | null;
   text_style: Generated<PostTextStyle>;
@@ -453,6 +475,7 @@ export interface Posts {
 }
 
 export interface PostStats {
+  comment_count: Generated<number>;
   like_count: Generated<number>;
   play_count: Generated<number>;
   post_id: string;
@@ -712,6 +735,7 @@ export interface DB {
   audience_group_members: AudienceGroupMembers;
   audience_groups: AudienceGroups;
   auth_rate_limits: AuthRateLimits;
+  comments: Comments;
   consent_records: ConsentRecords;
   discoveries: Discoveries;
   feed_session_items: FeedSessionItems;
@@ -722,6 +746,7 @@ export interface DB {
   hashtags: Hashtags;
   likes: Likes;
   moderation_log: ModerationLog;
+  notifications: Notifications;
   passkeys: Passkeys;
   "pgboss.bam": PgbossBam;
   "pgboss.instance": PgbossInstance;

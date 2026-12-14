@@ -22,7 +22,7 @@ describe("me gusta y guardados", () => {
     await like(carla, p.id);
     await save(beto, p.id);
     expect((await getPost(beto, p.id)).viewer).toMatchObject({ liked: true, saved: true });
-    expect((await getPost(ana, p.id)).stats).toEqual({ likes: 2, plays: 0, saves: 1 });
+    expect((await getPost(ana, p.id)).stats).toEqual({ likes: 2, plays: 0, saves: 1, comments: 0 });
     expect((await getPost(beto, p.id)).stats.saves).toBeNull(); // guardados: solo el autor
     expect((await listLikers(ana, p.id)).items.map((u) => u.id).sort()).toEqual([beto.id, carla.id].sort());
     await unlike(beto, p.id);

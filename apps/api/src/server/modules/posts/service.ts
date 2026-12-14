@@ -81,6 +81,7 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
           track_id: trackId,
           image_path: upload?.path ?? null,
           description: d.description || null,
+          preview_start_ms: d.previewStartSec * 1000,
           visibility: d.visibility,
           audience_group_id: d.visibility === "group" ? d.audienceGroupId : null,
           audience_mode: d.visibility === "custom" ? d.audienceMode : null,

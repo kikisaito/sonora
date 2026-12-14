@@ -100,7 +100,10 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 | `search` | Búsqueda global | — |
 | `moderation` | Reportes, acciones del staff, auditoría | reports, moderation_log |
 | `space` | Space del perfil (mosaico de canciones, álbumes, artistas, fotos, GIFs, vídeos, notas y encabezados, con ancho, alto y color) y estado de 24 h | profile_tiles, profile_status, space_media |
-| `mail` | Correos por SMTP | — |
+| `mail` | Correos (API de Resend o SMTP) | — |
+| `privacy` | Consentimientos, preferencias, exportación y ARCO | consent_records, privacy_preferences, arco_requests |
+| `comments` | Comentarios en los posts | comments |
+| `notifications` | Bandeja de notificaciones (las crean triggers) | notifications |
 
 El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas programadas están en `src/worker/jobs.ts`.
 

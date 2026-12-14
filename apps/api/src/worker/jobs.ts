@@ -13,6 +13,7 @@ import { purgeDeletedPosts } from "../server/modules/posts";
 import { processRecoQueue } from "../server/modules/reco";
 import { purgeDeactivatedAccounts, purgeExpiredUsernameReservations } from "../server/modules/users";
 import { purgeExpiredStatuses, purgeOrphanMedia } from "../server/modules/space";
+import { purgeOldNotifications } from "../server/modules/notifications";
 
 export interface JobDefinition {
   name: string;
@@ -51,7 +52,8 @@ export const JOBS: JobDefinition[] = [
       const rateLimits = await purgeRateLimits();
       const statuses = await purgeExpiredStatuses();
       const orphanMedia = await purgeOrphanMedia();
-      return { accounts, posts, unverified, reservations, rateLimits, statuses, orphanMedia };
+      const notifications = await purgeOldNotifications();
+      return { accounts, posts, unverified, reservations, rateLimits, statuses, orphanMedia, notifications };
     },
   },
   {

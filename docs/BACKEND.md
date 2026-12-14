@@ -305,3 +305,18 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 - **ARCO:** textos cifrados, plazo calculado en hora de México, máximo 5 abiertas (bloqueo por persona), staff con MFA.
 - **Exportación:** todas las tablas personales del usuario en un JSON; las IP y los textos se devuelven descifrados solo a su dueño.
 - Rutas: `GET`/`PUT /api/me/consents`, `GET /api/me/export`, `GET`/`POST /api/me/arco`, `GET /api/staff/arco`, `PATCH /api/staff/arco/:id`.
+
+### 16. `comments` ✅: comentarios
+**Dueño de:** `comments` (migración 0021). **API:** `listComments`, `addComment`, `deleteComment`.
+- Solo comenta y lee quien puede ver el post: lo comprueba la API y, además, un trigger con `can_view_post`. No se comenta en posts borrados u ocultos.
+- 1–500 caracteres con `safeText`; límite de 60 por hora. Lo borran su autor, el autor del post o el staff (`can_moderate_user`).
+- `post_stats.comment_count` lo mantiene la BD; `PostView.stats.comments` lo muestra.
+
+### 17. `notifications` ✅: notificaciones
+**Dueño de:** `notifications` (migración 0021). **API:** `listNotifications`, `unreadCount`, `markAllRead`, `purgeOldNotifications`.
+- Las crea la BD con triggers: `follows` (seguidor nuevo, solicitud, solicitud aceptada), `likes`, `saves`, `comments` y `post_mentions` (solo si la persona mencionada puede ver el post). Nunca a uno mismo.
+- Deshacer la acción (quitar el me gusta, dejar de seguir, borrar el comentario) borra la notificación; repetirla no duplica (índices únicos parciales).
+- No se muestran las de cuentas suspendidas ni las menciones en posts que ya no puedes ver. El worker borra las de más de 90 días.
+
+### Inicio de la vista previa
+`posts.preview_start_ms` (migración 0022, 0–25 000): al publicar se elige desde qué segundo del fragmento de 30 s del proveedor empieza a sonar. El reproductor usa un fragmento de medio (`#t=`). En `PLAYER_MODE=embed` no aplica (el iframe es del proveedor).

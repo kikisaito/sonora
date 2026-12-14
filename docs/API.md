@@ -23,6 +23,7 @@
 | GET | `/api/artists/:id/posts` | Sesión + onboarding |
 | GET/POST | `/api/auth/*` | Según la operación |
 | GET | `/api/catalog/search` | Sesión + onboarding |
+| DELETE | `/api/comments/:id` | Sesión + onboarding |
 | GET | `/api/config` | No |
 | GET | `/api/feed/explore` | Sesión + onboarding |
 | GET | `/api/feed/following` | Sesión + onboarding |
@@ -39,10 +40,10 @@
 | POST | `/api/me/avatar` | Sesión + onboarding |
 | DELETE | `/api/me/banner` | Sesión + onboarding |
 | POST | `/api/me/banner` | Sesión + onboarding |
-| GET | `/api/me/discoveries` | Sesión + onboarding |
-| DELETE | `/api/me/discoveries/:songId` | Sesión + onboarding |
 | GET | `/api/me/consents` | Sesión + onboarding |
 | PUT | `/api/me/consents` | Sesión + onboarding |
+| GET | `/api/me/discoveries` | Sesión + onboarding |
+| DELETE | `/api/me/discoveries/:songId` | Sesión + onboarding |
 | GET | `/api/me/export` | Sesión + onboarding |
 | DELETE | `/api/me/followers/:userId` | Sesión + onboarding |
 | GET | `/api/me/groups` | Sesión + onboarding |
@@ -53,6 +54,9 @@
 | POST | `/api/me/groups/:groupId/members` | Sesión + onboarding |
 | DELETE | `/api/me/groups/:groupId/members/:userId` | Sesión + onboarding |
 | GET | `/api/me/likes` | Sesión + onboarding |
+| GET | `/api/me/notifications` | Sesión + onboarding |
+| POST | `/api/me/notifications/read` | Sesión + onboarding |
+| GET | `/api/me/notifications/unread` | Sesión + onboarding |
 | POST | `/api/me/onboarding` | Sesión (cookie) |
 | PUT | `/api/me/privacy` | Sesión + onboarding |
 | GET | `/api/me/requests` | Sesión + onboarding |
@@ -70,6 +74,8 @@
 | DELETE | `/api/posts/:id` | Sesión + onboarding |
 | GET | `/api/posts/:id` | Sesión + onboarding |
 | PATCH | `/api/posts/:id` | Sesión + onboarding |
+| GET | `/api/posts/:id/comments` | Sesión + onboarding |
+| POST | `/api/posts/:id/comments` | Sesión + onboarding |
 | DELETE | `/api/posts/:id/like` | Sesión + onboarding |
 | POST | `/api/posts/:id/like` | Sesión + onboarding |
 | GET | `/api/posts/:id/likers` | Sesión + onboarding |
@@ -80,7 +86,7 @@
 | POST | `/api/posts/:id/save` | Sesión + onboarding |
 | POST | `/api/reports` | Sesión + onboarding |
 | GET | `/api/search` | Sesión + onboarding |
-| GET | `/api/session` | No (devuelve `{ account: null }` sin sesión) |
+| GET | `/api/session` | No (con sesión, devuelve la cuenta) |
 | GET | `/api/songs/:id` | Sesión + onboarding |
 | GET | `/api/songs/:id/posts` | Sesión + onboarding |
 | POST | `/api/staff/actions` | Staff con MFA |
@@ -107,3 +113,17 @@
 | `GET /api/me/export` | Derecho de Acceso: descarga JSON de todos mis datos (5 por hora) |
 | `GET` · `POST /api/me/arco` | Mis solicitudes ARCO / crear una `{ right, details }` (plazo: 20 días hábiles) |
 | `GET /api/staff/arco` · `PATCH /api/staff/arco/:id` | Panel del staff: abiertas por vencimiento; `{ status, response }` |
+
+## Comentarios y notificaciones
+
+| Método y ruta | Qué hace |
+|---------------|----------|
+| `GET /api/posts/:id/comments` | Comentarios del post, del más antiguo al más nuevo (si puedes ver el post) |
+| `POST /api/posts/:id/comments` | `{ body }` (1–500 caracteres): comentar; avisa al autor del post |
+| `DELETE /api/comments/:id` | Borrar: quien lo escribió, el autor del post o el staff con MFA |
+| `GET /api/me/notifications` | Bandeja: seguidores, solicitudes, me gusta, guardados, comentarios y menciones |
+| `GET /api/me/notifications/unread` | `{ unread }` (máximo 99) |
+| `POST /api/me/notifications/read` | Marcar todas como leídas |
+
+Al publicar (`POST /api/posts`), `previewStartSec` (0–25) indica desde qué segundo de la vista previa de 30 s empieza a sonar el post.
+

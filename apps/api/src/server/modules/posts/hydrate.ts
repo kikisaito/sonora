@@ -32,7 +32,9 @@ export interface PostView {
   /** Menciones con el @usuario ACTUAL (se enlazan por id, hallazgo 5). */
   mentions: { start: number; length: number; userId: string; username: string }[];
   hashtags: string[];
-  stats: { likes: number; plays: number; saves: number | null };
+  /** Segundo de la vista previa en el que empieza a sonar. */
+  previewStartSec: number;
+  stats: { likes: number; plays: number; saves: number | null; comments: number };
   viewer: { liked: boolean; saved: boolean; isAuthor: boolean };
   /** Solo para el autor. */
   audience: { visibility: Visibility; groupId: string | null; mode: "include" | "exclude" | null } | null;
@@ -54,7 +56,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
     .leftJoin("provider_tracks as pt", "pt.id", "p.track_id")
     .select([
       "p.id", "p.author_id", "p.song_id", "p.image_path", "p.description", "p.visibility", "p.audience_group_id",
-      "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count",
+      "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count", "s.comment_count", "p.preview_start_ms",
       "so.title", "so.album_title", "so.cover_url", "pt.provider", "pt.provider_url", "pt.provider_track_id",
       "p.card_theme", "p.card_color", "p.card_layout", "p.text_style", "p.sticker",
     ])
@@ -128,7 +130,8 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
           .filter((m) => m.post_id === p.id && m.username)
           .map((m) => ({ start: m.start_offset, length: m.length, userId: m.mentioned_user_id, username: m.username! })),
         hashtags: tags.filter((t) => t.post_id === p.id).map((t) => t.tag),
-        stats: { likes: p.like_count, plays: p.play_count, saves: isAuthor ? p.save_count : null },
+        previewStartSec: Math.round(p.preview_start_ms / 1000),
+        stats: { likes: p.like_count, plays: p.play_count, saves: isAuthor ? p.save_count : null, comments: p.comment_count },
         viewer: { liked: likedSet.has(p.id), saved: savedSet.has(p.id), isAuthor },
         audience: isAuthor ? { visibility: p.visibility, groupId: p.audience_group_id, mode: p.audience_mode } : null,
         createdAt: p.created_at,

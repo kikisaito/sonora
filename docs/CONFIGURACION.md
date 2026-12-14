@@ -68,20 +68,19 @@ Mientras no haya respuesta, puedes lanzar con los **reproductores oficiales**: p
 - indicar quién es el responsable legal del tratamiento de datos;
 - si cambias algo importante, sube `TERMS_VERSION` en `src/server/modules/users/schemas.ts`: la app pedirá aceptarlos de nuevo.
 
-## 7. Entorno de pruebas desplegado (13/12/2026)
+## 7. Entorno desplegado
 
 | Pieza | Dónde |
 |-------|-------|
-| Web | Vercel, proyecto `sonora-musica`: https://sonora-musica-amber.vercel.app |
-| API, worker, Postgres, bucket `sonora-media` y correo `sonora-mail` | Railway, proyecto «ethicode» (renómbralo a «sonora» en su panel) |
-| Correo de pruebas (Mailpit) | https://sonora-mail-production.up.railway.app — usuario y contraseña en la variable `MP_UI_AUTH` del servicio `sonora-mail` |
-| Contraseña de las 10 cuentas demo (`<usuario-con-guiones>@demo.sonora.test`) | Variable `DEMO_PASSWORD` del servicio `sonora-worker` |
+| Web | Vercel: https://sonora-musica-amber.vercel.app (única dirección autorizada en la API y en Google) |
+| API, worker, Postgres y almacenamiento de imágenes | Railway (servicios `sonora-api` y `sonora-worker`, base de datos y bucket del proyecto) |
+| Correo | Resend, por API (§3) |
 
-**Sin datos demo:** el worker tiene `SEED_ALLOW_REMOTE=no` y `PURGE_DEMO=si`, así que en cada despliegue borra las cuentas `@demo.sonora.test` y todo lo suyo (`scripts/purge-demo.mts`). Las canciones y artistas del catálogo se quedan: son datos reales del proveedor. La búsqueda muestra también el catálogo de Deezer, así que encuentra canciones aunque nadie las haya publicado.
+Los secretos (claves, contraseñas, `DEMO_PASSWORD`) viven solo en las variables de Railway y Vercel, nunca en el repositorio ni en esta documentación.
 
-**Correo:** hoy va a Mailpit. Para Gmail: crea una contraseña de aplicación en tu cuenta de Google, guárdala en Shared Variables como `SMTP_PASSWORD` y cambia `SMTP_HOST=smtp.gmail.com` y `SMTP_PORT=465` (`SMTP_USER` y `MAIL_FROM` ya apuntan a tu Gmail).
+**Sin datos demo:** el worker tiene `SEED_ALLOW_REMOTE=no` y `PURGE_DEMO=si`, así que en cada despliegue borra las cuentas `@demo.sonora.test` y todo lo suyo (`scripts/purge-demo.mts`). Las canciones y artistas del catálogo se quedan: son datos reales del proveedor.
 
-El repositorio es **público** (Railway no tenía acceso al privado).
+Para mover todo a otra cuenta de Railway: [MIGRACION.md](MIGRACION.md).
 
 ## 8. Al elegir alojamiento
 
@@ -100,7 +99,7 @@ Ver [SEGURIDAD.md](SEGURIDAD.md) §7 y §8 y la carpeta `deploy/`:
 
 ## 9. Privacidad (v1.6)
 
-- **Datos del responsable:** el Aviso de privacidad muestra los datos de `apps/web/src/lib/legal.ts`. Hoy dice «el equipo desarrollador de Sonora» y «Universidad Politécnica de Chiapas, Suchiapa, Chiapas». La LFPDPPP pide el **nombre completo** de la persona física responsable (o la razón social) y un domicilio: complétalos ahí.
+- **Datos del responsable:** el Aviso de privacidad y los Términos muestran los datos de `apps/web/src/lib/legal.ts` (texto final en [AVISO_DE_PRIVACIDAD.md](AVISO_DE_PRIVACIDAD.md)). La LFPDPPP pide el **domicilio completo** del responsable: hoy dice solo «Chiapas, México».
 - **Clave de cifrado (opcional):** `DATA_ENCRYPTION_KEY` (32 bytes en base64) en el servicio `sonora-api`. Si no se define, se deriva de `BETTER_AUTH_SECRET`; **cambiar cualquiera de las dos deja ilegibles** las IP de los consentimientos y los textos de las solicitudes ARCO ya guardados.
   ```powershell
   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"

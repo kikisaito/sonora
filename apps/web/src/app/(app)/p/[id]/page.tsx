@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "@/lib/api";
 import type { Page, PostView, UserCard } from "@/lib/types";
+import { Comments } from "@/components/post/comments";
 import { PostCard } from "@/components/post/post-card";
 import { UserAvatar } from "@/components/app/user-avatar";
 
@@ -26,6 +27,9 @@ function PostPageContent() {
           Publicado el {new Date(p.createdAt).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" })}
           {p.editedAt && " (editado)"}. {p.stats.plays === 1 ? "1 reproducción" : `${p.stats.plays} reproducciones`}.
         </p>
+        <div className="mt-8">
+          <Comments postId={p.id} />
+        </div>
       </div>
       <aside>
         <h2 className="mb-3 font-display text-2xl">Le gusta a</h2>

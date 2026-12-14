@@ -57,3 +57,14 @@ describe("estilo de la publicación", () => {
     await expectAppError(editPost(otro, p.id, { style: { theme: "dark" } }), ["NOT_FOUND"]);
   });
 });
+
+describe("inicio de la vista previa", () => {
+  it("se guarda el segundo elegido (0–25) y por defecto empieza en 0", async () => {
+    const ana = await createUser();
+    expect((await publish(ana, { previewStartSec: 12 })).previewStartSec).toBe(12);
+    expect((await publish(ana)).previewStartSec).toBe(0);
+    await expect(publish(ana, { previewStartSec: 26 })).rejects.toThrow(/segundo 25/);
+    await expect(publish(ana, { previewStartSec: -1 })).rejects.toThrow();
+    await expect(publish(ana, { previewStartSec: 2.5 })).rejects.toThrow(/entero/);
+  });
+});

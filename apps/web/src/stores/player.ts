@@ -62,7 +62,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       }
       const a = get().audio;
       if (a) {
-        a.src = playable.url;
+        // Fragmento de medio (#t=): el navegador empieza en el segundo que eligió quien publicó
+        a.src = post.previewStartSec > 0 ? `${playable.url}#t=${post.previewStartSec}` : playable.url;
         await a.play();
       }
       set({ loading: false });

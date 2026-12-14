@@ -10,6 +10,7 @@ import { isStaff, useMe } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { NotificationsBell } from "./notifications-bell";
 import { PlayerBar } from "./player-bar";
 import { TermsUpdateDialog } from "./terms-update";
 import { UserAvatar } from "./user-avatar";
@@ -116,6 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <PlusIcon /> <span className="hidden sm:inline">Publicar</span>
             </Link>
           </Button>
+          {account && <NotificationsBell />}
           {account && (
           <DropdownMenu>
             <DropdownMenuTrigger className="rounded-full" aria-label="Menú de la cuenta">

@@ -14,7 +14,7 @@ export default function TermsPage() {
     <>
       <h1>Términos y condiciones de uso</h1>
       <p>
-        Versión {LEGAL.version}, actualizada el {LEGAL.updated}. Al crear una cuenta y marcar la casilla de aceptación, aceptas estos términos y el{" "}
+        Versión {LEGAL.version}, actualizada el {LEGAL.updated}. Sonora es un servicio operado por {LEGAL.responsible} («nosotros»). Al crear una cuenta y marcar la casilla de aceptación, aceptas estos términos y el{" "}
         <Link href="/privacidad">Aviso de privacidad</Link>.
       </p>
 
@@ -38,21 +38,29 @@ export default function TermsPage() {
         </li>
       </ul>
 
-      <h2>2. Licencia de uso del software</h2>
+      <h2>2. Licencia de uso del servicio</h2>
       <ul>
-        <li>Te otorgamos una licencia limitada, no exclusiva, revocable e intransferible para usar Sonora con fines personales, académicos o pedagógicos y no comerciales.</li>
         <li>
-          <strong>Queda prohibido:</strong> hacer ingeniería inversa, descompilar o desensamblar el software; comercializarlo o sublicenciarlo; hacer scraping o extracción
-          masiva de contenido, perfiles o del catálogo; usar bots o automatizaciones para publicar, seguir, reproducir o reaccionar de forma masiva; intentar sobrecargar,
-          interrumpir o vulnerar el servicio o acceder a cuentas o datos ajenos; y usar Sonora para cualquier fin ilícito.
+          Te otorgamos una licencia limitada, no exclusiva, revocable e intransferible para usar el servicio de Sonora disponible en este sitio con fines personales y no
+          comerciales.
+        </li>
+        <li>
+          <strong>Queda prohibido en el servicio:</strong> hacer scraping o extracción masiva de contenido, perfiles o del catálogo; usar bots o automatizaciones para
+          publicar, seguir, reproducir o reaccionar de forma masiva; intentar sobrecargar, interrumpir o vulnerar el servicio o acceder a cuentas o datos ajenos; revender o
+          comercializar el acceso al servicio; y usar Sonora para cualquier fin ilícito.
+        </li>
+        <li>
+          <strong>Código fuente:</strong> el código de Sonora se publica bajo la licencia MIT, que permite usarlo, modificarlo y distribuirlo conservando el aviso de derechos
+          de autor. Esa licencia cubre el código, no el uso de este servicio ni las cuentas y el contenido de sus usuarios, que se rigen por estos términos.
         </li>
       </ul>
 
       <h2>3. Propiedad intelectual</h2>
       <ul>
         <li>
-          <strong>Plataforma:</strong> la interfaz, el código fuente, la identidad visual (nombre, logotipo y diseño) y la documentación de Sonora están protegidos por la Ley
-          Federal del Derecho de Autor y la Ley Federal de Protección a la Propiedad Industrial. Todos los derechos reservados.
+          <strong>Plataforma:</strong> el código fuente se distribuye bajo la licencia MIT. El nombre «Sonora», el logotipo y la identidad visual no forman parte de esa
+          licencia y están protegidos por la Ley Federal del Derecho de Autor y la Ley Federal de Protección a la Propiedad Industrial: no pueden usarse para identificar
+          otro servicio sin autorización.
         </li>
         <li>
           <strong>Música de terceros:</strong> las vistas previas, portadas y datos de canciones pertenecen a sus titulares y se muestran según las condiciones de Deezer y

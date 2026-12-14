@@ -26,7 +26,7 @@
 | # | Requisito | Dónde en `/terminos` |
 |---|-----------|----------------------|
 | 1 | Descargo: sin asesoría, sin garantía de actualización, exclusión por decisiones (adaptado a una red social de música) | §1 |
-| 2 | Licencia limitada, no exclusiva, revocable e intransferible; prohibición de ingeniería inversa, comercialización, scraping y fines ilícitos | §2 (y `LICENSE`) |
+| 2 | Licencia limitada, no exclusiva, revocable e intransferible del servicio; prohibición de scraping, abuso, reventa y fines ilícitos. El código es MIT (`LICENSE`) | §2 |
 | 3 | Propiedad intelectual de la plataforma; contenido de terceros diferenciado | §3 (música de Deezer/Apple, contenido del usuario) |
 | 4 | «Tal cual» (AS IS) y exclusión de daños indirectos | §4 |
 | 5 | Elegibilidad por edad y custodia de credenciales | §5 |
@@ -49,7 +49,7 @@
 | Tareas de depuración (cron jobs) | Worker diario: cuentas, posts, sesiones, impresiones, estados, archivos huérfanos | BACKEND.md (worker) |
 | Terceros que cumplen normativa | Listados como encargados en el aviso | `/privacidad` §4 |
 | Transparencia algorítmica | El aviso y Ajustes explican qué usa «Para ti»; oposición al perfilado; registro de auditoría de moderación | Ajustes, BACKEND.md (`reco`) |
-| Derecho de autor / propiedad industrial (LFDA, LFPPI) | `LICENSE` propietaria, §3 de los términos, atribución a Deezer/Apple en cada post | `LICENSE`, PROVEEDORES.md |
+| Derecho de autor / propiedad industrial (LFDA, LFPPI) | Código bajo licencia MIT; marca (nombre y logotipo) reservada (§3 de los términos); atribución a Deezer/Apple en cada post | `LICENSE`, PROVEEDORES.md |
 
 ### 1.4 Estándares WCAG (nivel AA)
 
@@ -64,10 +64,10 @@
 
 | Material | Requisito | Implementación |
 |----------|-----------|----------------|
-| Plantilla de reporte final | Repositorio, despliegue y licencia (`LICENSE` en la raíz) | `LICENSE` (propietaria, justificada en §2 de los términos) |
+| Plantilla de reporte final | Repositorio, despliegue y licencia (`LICENSE` en la raíz) | `LICENSE` (MIT: el código puede reutilizarse con fines académicos; la marca queda reservada) |
 | Plantilla de reporte final | Especificación de endpoints | `docs/API.md` (generada desde las rutas) |
 | Plantilla de reporte final | Cifrado (AES-256), OWASP Top 10, RBAC, sanitización | `core/crypto.ts`; SEGURIDAD.md §3; `safeText`/Zod en toda entrada |
-| U4 — Auditoría de código (CodeQL) | SAST | `.github/workflows/codeql.yml` (security-extended, cada push y cada lunes) |
+| U4 — Auditoría de código (CodeQL) | SAST | `.github/workflows/codeql.yml` (security-extended, cada push y cada lunes). Primer análisis: 2 avisos, ambos revisados: vista previa de imagen local (se añadió una comprobación `blob:`) y SHA-1 que exige la API de Have I Been Pwned (falso positivo, documentado) |
 | Plantilla (pruebas con OWASP ZAP) | DAST | `.github/workflows/zap.yml` (baseline pasivo, solo manual y contra nuestro entorno) |
 | U3 — Enumeración web | Cabeceras HSTS, CSP, X-Frame-Options, X-Content-Type-Options; sin rutas expuestas | Verificadas (SEGURIDAD.md §11, §14); la API responde 404 fuera de `/api`; `robots.txt` |
 | U3 — Hacking ético / GRC | Política de divulgación responsable | `/.well-known/security.txt` (RFC 9116) |

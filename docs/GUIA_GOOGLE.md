@@ -59,7 +59,7 @@ No toques **Acceso a datos** (*Data Access*): Sonora solo pide tu nombre, tu cor
 
 ## Paso 4. Ponerlos en Railway
 
-1. Entra en **https://railway.com** (con GitHub o con el enlace que te llega al correo) y abre el proyecto **«ethicode»**, que es el de Sonora.
+1. Entra en **https://railway.com** (con GitHub o con el enlace que te llega al correo) y abre el proyecto de Sonora.
 2. Arriba, abre **Settings** del proyecto → **Shared Variables** (variables compartidas del entorno *production*).
 3. Pulsa **New Variable** dos veces:
 

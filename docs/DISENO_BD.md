@@ -464,3 +464,11 @@ Dueño: módulo `privacy`. Detalle y justificación en [CUMPLIMIENTO.md](CUMPLIM
 | `arco_requests` | `right_type`, `details_encrypted`, `status`, `due_at` (20 días hábiles), `response`, `resolved_by`, `resolved_at` | CHECK de coherencia estado/fecha; índices: abiertas por vencimiento (parcial) y del usuario por fecha |
 
 `discoveries` (migración 0017) sin el trigger `assert_active_actor` desde la 0020: solo la llena el trigger de `likes`, que ya lo comprueba.
+
+## 12. Comentarios, notificaciones e inicio de la vista previa (migraciones 0021 y 0022)
+
+| Tabla / columna | Reglas | Índices |
+|-----------------|--------|---------|
+| `comments` (`post_id`, `author_id`, `body` 1–500) | Trigger: solo quien puede ver el post y no en posts borrados u ocultos; `assert_active_actor` (ahora reconoce `author_id` de comments); contador en `post_stats.comment_count` | `(post_id, created_at, id)`, `(author_id, created_at DESC)` |
+| `notifications` (`user_id`, `actor_id`, `kind`, `post_id`, `comment_id`, `read_at`) | Las crean triggers de follows, likes, saves, comments y post_mentions; CHECKs de coherencia por tipo; nunca a uno mismo | Bandeja `(user_id, created_at DESC, id DESC)`, no leídas (parcial), únicos parciales anti-duplicados, FKs |
+| `posts.preview_start_ms` | 0–25 000 ms | — |
