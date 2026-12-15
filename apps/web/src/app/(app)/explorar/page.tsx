@@ -3,13 +3,14 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2Icon, SearchIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { Loader2Icon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useGenres, usePlayerMode } from "@/lib/hooks";
 import type { FeedPage, PostView } from "@/lib/types";
 import { usePlayer } from "@/stores/player";
 import { ExploreCanvas } from "@/components/explore/explore-canvas";
 import { PostSheet } from "@/components/explore/post-sheet";
+import { SearchSuggest } from "@/components/app/search-suggest";
 
 /** Cuántos posts distintos se cargan para tejer el lienzo. */
 const TARGET = 150;
@@ -23,10 +24,11 @@ function Explore() {
   const { current, play } = usePlayer();
   const [open, setOpen] = useState<PostView | null>(null);
   const [sound, setSound] = useState(false);
-  const [q, setQ] = useState("");
 
   const feed = useInfiniteQuery({
     queryKey: ["explore-canvas", genre],
+    // No se reordena al volver a la pestaña (al volver a entrar sí se actualiza)
+    refetchOnWindowFocus: false,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => {
       const u = new URLSearchParams({ limit: "50" });
@@ -77,23 +79,13 @@ function Explore() {
       {/* Barra flotante: buscar, género y modo sonido */}
       <div className="absolute inset-x-0 bottom-24 z-20 flex justify-center px-3 sm:bottom-28">
         <div className="flex w-full max-w-2xl items-center gap-2 rounded-full p-1.5 glass-strong">
-          <form
-            role="search"
+          <SearchSuggest
+            enabled
+            above
             className="relative min-w-0 flex-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (q.trim().length >= 2) router.push(`/search?q=${encodeURIComponent(q.trim())}`);
-            }}
-          >
-            <SearchIcon className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-white/60" />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Busca canciones, artistas o personas"
-              aria-label="Buscar"
-              className="h-11 w-full rounded-full bg-white/[0.07] pl-10 pr-4 text-[15px] outline-none placeholder:text-white/55 focus-visible:ring-2 focus-visible:ring-white/50"
-            />
-          </form>
+            inputClassName="h-11 w-full rounded-full bg-white/[0.07] pl-10 pr-9 text-[15px] outline-none placeholder:text-white/55 focus-visible:ring-2 focus-visible:ring-white/50"
+            placeholder="Busca canciones, artistas o personas"
+          />
           <select
             aria-label="Género"
             value={genre ?? ""}

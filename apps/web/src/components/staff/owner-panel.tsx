@@ -7,8 +7,8 @@ import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import type { DayCount, GrantedBadge, GrantedBadges, NewMember, Page, StaffMetrics } from "@/lib/types";
 import { UserAvatar } from "@/components/app/user-avatar";
+import { UserPicker } from "@/components/app/user-picker";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 const n = (x: number) => x.toLocaleString("es-MX");
 
@@ -144,7 +144,11 @@ export function BadgeGrants() {
 
   async function find(e: React.FormEvent) {
     e.preventDefault();
-    const u = username.trim().replace(/^@/, "");
+    await load(username);
+  }
+
+  async function load(name: string) {
+    const u = name.trim().replace(/^@/, "");
     if (!u) return;
     try {
       setPerson(await api<GrantedBadges>(`/api/staff/badges?username=${encodeURIComponent(u)}`));
@@ -173,7 +177,15 @@ export function BadgeGrants() {
         Las insignias de rol (Dev, Moderación) y las que se ganan personalizando el perfil se asignan solas. Aquí das o quitas las especiales.
       </p>
       <form onSubmit={(e) => void find(e)} className="flex max-w-md gap-2">
-        <Input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="@usuario" aria-label="Usuario" />
+        <UserPicker
+          value={username}
+          onChange={setUsername}
+          onPick={(u) => {
+            setUsername(`@${u.username}`);
+            void load(u.username);
+          }}
+          label="Usuario"
+        />
         <Button type="submit">Buscar</Button>
       </form>
       {person && (

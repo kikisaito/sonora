@@ -79,7 +79,20 @@ function toSuggestions(r: SearchResults): Suggestion[] {
  * (personas, canciones, artistas y hashtags). Enter sin elegir nada abre la
  * página de resultados completa.
  */
-export function SearchSuggest({ enabled }: { enabled: boolean }) {
+export function SearchSuggest({
+  enabled,
+  className = "relative hidden max-w-md flex-1 md:block",
+  inputClassName = "h-10 w-full rounded-full border border-transparent bg-white/[0.07] pl-9 pr-9 text-sm outline-none placeholder:text-white/55 focus-visible:border-white/30",
+  placeholder = "Canciones, artistas, personas, #hashtags…",
+  above = false,
+}: {
+  enabled: boolean;
+  className?: string;
+  inputClassName?: string;
+  placeholder?: string;
+  /** El menú se abre hacia arriba (para barras pegadas abajo, como la de Explorar). */
+  above?: boolean;
+}) {
   const router = useRouter();
   const listId = useId();
   const box = useRef<HTMLFormElement>(null);
@@ -137,7 +150,7 @@ export function SearchSuggest({ enabled }: { enabled: boolean }) {
   return (
     <form
       ref={box}
-      className="relative hidden max-w-md flex-1 md:block"
+      className={className}
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
@@ -145,7 +158,7 @@ export function SearchSuggest({ enabled }: { enabled: boolean }) {
         go(active >= 0 && active < items.length ? items[active].href : all.href);
       }}
     >
-      <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <input
         value={q}
         onChange={(e) => {
@@ -155,7 +168,7 @@ export function SearchSuggest({ enabled }: { enabled: boolean }) {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        placeholder="Canciones, artistas, personas, #hashtags…"
+        placeholder={placeholder}
         aria-label="Buscar"
         role="combobox"
         aria-expanded={show}
@@ -163,11 +176,11 @@ export function SearchSuggest({ enabled }: { enabled: boolean }) {
         aria-autocomplete="list"
         aria-activedescendant={show && active >= 0 ? `${listId}-${active}` : undefined}
         autoComplete="off"
-        className="h-10 w-full rounded-full border border-transparent bg-white/[0.07] pl-9 pr-9 text-sm outline-none placeholder:text-white/55 focus-visible:border-white/30"
+        className={inputClassName}
       />
       {loading && <Loader2Icon className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-white/55" />}
       {show && (
-        <ul id={listId} role="listbox" aria-label="Coincidencias" className="glass-strong absolute inset-x-0 top-12 z-50 max-h-[70vh] overflow-y-auto rounded-[22px] p-1.5 shadow-2xl">
+        <ul id={listId} role="listbox" aria-label="Coincidencias" className={`glass-strong absolute inset-x-0 z-50 ${above ? "bottom-full mb-2 max-h-[55vh]" : "top-12 max-h-[70vh]"} overflow-y-auto rounded-[22px] p-1.5 shadow-2xl`}>
           {items.map((s, i) => (
             <li
               key={s.key}

@@ -25,6 +25,8 @@ export function PostFeed({ url, queryKey, empty }: { url: string; queryKey: unkn
   const me = useMe();
   const q = useInfiniteQuery({
     queryKey,
+    // No se reordena al volver a la pestaña (al volver a entrar sí se actualiza)
+    refetchOnWindowFocus: false,
     // Los muros exigen sesión: no se piden hasta saber que la hay (sin 401 en la consola)
     enabled: !!me.data?.onboarded,
     initialPageParam: { cursor: null as string | null, session: null as string | null },
