@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   /**
-   * Modo mismo origen (docs/ARQUITECTURA.md §4): con API_PROXY_URL, /api/* se
+   * Modo mismo origen (docs/ARQUITECTURA.md §5): con API_PROXY_URL, /api/* se
    * reenvía a la API. El navegador solo ve la web: la cookie de sesión es de
    * primera parte. Sin la variable, la web llama a la API directamente (CORS).
    */
