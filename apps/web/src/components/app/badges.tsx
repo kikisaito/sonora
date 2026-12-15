@@ -43,7 +43,7 @@ export function BadgeRow({ badges, isMe }: { badges: Badge[]; isMe: boolean }) {
       {badges.length > 0 && (
         <ul className="flex flex-wrap justify-center gap-1.5" aria-label="Insignias">
           {badges.map((b) => (
-            <li key={b.id} title={b.description} className={`inline-flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-[13px] font-semibold ${b.kind === "role" ? "bg-white text-black" : "bg-white/[0.08] text-white"}`}>
+            <li key={b.id} title={b.description} className={`inline-flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-[13px] font-semibold ${b.kind === "role" ? "bg-white text-black" : "bg-white/[0.07] text-white"}`}>
               <Chapa art={b.art} size={22} />
               {b.label}
               <span className="sr-only">: {b.description}</span>
@@ -151,7 +151,7 @@ export function MyBadges({ open, onOpenChange, startWith = null }: { open: boole
                     type="button"
                     disabled={!b.earned}
                     onClick={() => setPicking(b.id)}
-                    className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left ${b.earned ? "bg-white/[0.08] hover:bg-white/[0.12]" : "cursor-default bg-white/[0.03] text-white/55"}`}
+                    className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left ${b.earned ? "bg-white/[0.07] hover:bg-white/10" : "cursor-default bg-white/[0.04] text-white/55"}`}
                   >
                     <span className="relative">
                       <Chapa art={b.art} size={48} dim={!b.earned} />
@@ -170,7 +170,7 @@ export function MyBadges({ open, onOpenChange, startWith = null }: { open: boole
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-white/60">Socio, Fundador, Artista y Colaborador las da el equipo de Sonora.</p>
+            <p className="text-xs text-white/65">Socio, Fundador, Artista y Colaborador las da el equipo de Sonora.</p>
           </>
         )}
       </DialogContent>

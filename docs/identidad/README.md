@@ -12,6 +12,9 @@ Dirección pedida por el cliente: **blanco y negro, con degradados y transparenc
 | Tipografía | **Bricolage Grotesque** (una sola familia, variable). Títulos con `.font-display`: compacta (`wdth` 82) y pesada. Texto corrido neutro. Se descarga al compilar con `next/font` y la sirve la web: el navegador nunca llama a Google |
 | Logotipo | Disco de surcos con muesca, en blanco |
 | Lo memorable | **Explorar**: lienzo infinito de portadas que se arrastra y se amplía, con **modo sonido** (suena lo que queda en el centro). **Perfil**: Space de fichas, collage de stickers y estado |
+| Movimiento | Controles con transición de 180–200 ms (curva `cubic-bezier(0.2, 0.8, 0.2, 1)`) solo en color, fondo, borde, opacidad y escala: nunca `transition-all` ni propiedades que recalculen la página. Al pulsar, botones y píldoras se hunden un poco (escala 0.96–0.97). Con «reducir movimiento» del sistema no hay animaciones |
+| Grises | Tres niveles de texto sobre negro: 85 %, 65 % (secundario) y 55 % (terciario). Fondos de vidrio al 4 %, 7 % y 10 %; el hover siempre sube un nivel |
+| Tamaños | Botones en píldora: 32 px (pequeño), 36 px (normal) y 44 px (grande); campos de 40 px. Espaciados de la escala 1, 1.5, 2, 3, 4, 6, 8 (×4 px) y radios de 22 px (paneles) y 28 px (tarjetas grandes) |
 | Evitar | Etiquetas en MAYÚSCULAS, separadores «·», rótulos «fig. —», hover animado en cada tarjeta, colores sueltos en componentes |
 
 Diseño hecho con las skills *frontend-design* (Anthropic, Vercel agent-eval y open-agents).

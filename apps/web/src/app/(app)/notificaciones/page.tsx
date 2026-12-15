@@ -60,14 +60,14 @@ export default function NotificationsPage() {
     <div className="mx-auto max-w-2xl">
       <h1 className="mb-6 font-display text-5xl tracking-tight">Notificaciones</h1>
       {q.isError && <p role="alert">{errorMessage(q.error)}</p>}
-      {q.isPending && <p className="text-white/60">Cargando…</p>}
+      {q.isPending && <p className="text-white/65">Cargando…</p>}
       {q.isSuccess && !items.length && (
         <p className="py-16 text-center text-white/65">Aquí verás quién te sigue y quién le da me gusta, guarda o comenta tus publicaciones.</p>
       )}
       <ul className="space-y-2">
         {items.map((n) => (
           <li key={n.id}>
-            <Link href={href(n, me?.username)} className={`flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-white/[0.08] ${n.read ? "" : "bg-white/[0.06]"}`}>
+            <Link href={href(n, me?.username)} className={`flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-white/10 ${n.read ? "" : "bg-white/[0.07]"}`}>
               {n.badge ? (
                 <img src={`/chapas/${n.badge.art}.webp`} alt="" className="size-[42px] shrink-0 rounded-full" />
               ) : n.actor ? (
@@ -85,7 +85,7 @@ export default function NotificationsPage() {
                   </p>
                 )}
                 {n.comment && <p className="mt-0.5 truncate text-white/70">{n.comment}</p>}
-                <p className="mt-0.5 text-xs text-white/60">
+                <p className="mt-0.5 text-xs text-white/65">
                   {when(n.createdAt)}
                   {!n.read && <span className="sr-only"> (nueva)</span>}
                 </p>

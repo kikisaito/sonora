@@ -17,7 +17,7 @@ function Stat({ label, value, note }: { label: string; value: number; note?: str
     <div className="glass rounded-[22px] p-4">
       <div className="font-display text-4xl leading-none">{n(value)}</div>
       <div className="mt-1 text-sm text-white/70">{label}</div>
-      {note && <div className="text-xs text-white/50">{note}</div>}
+      {note && <div className="text-xs text-white/55">{note}</div>}
     </div>
   );
 }
@@ -31,7 +31,7 @@ function Bars({ title, data }: { title: string; data: DayCount[] }) {
     <figure className="glass rounded-[22px] p-4">
       <figcaption className="mb-3 flex items-baseline justify-between gap-2">
         <span className="font-semibold">{title}</span>
-        <span className="text-sm text-white/60">{n(total)} en 30 días</span>
+        <span className="text-sm text-white/65">{n(total)} en 30 días</span>
       </figcaption>
       <ol className="flex h-32 items-end gap-[3px]" aria-label={title}>
         {data.map((d) => (
@@ -43,7 +43,7 @@ function Bars({ title, data }: { title: string; data: DayCount[] }) {
           </li>
         ))}
       </ol>
-      <div className="mt-1 flex justify-between text-[11px] text-white/50">
+      <div className="mt-1 flex justify-between text-[11px] text-white/55">
         <span>{data[0] && label(data[0].day)}</span>
         <span>Hoy</span>
       </div>
@@ -60,7 +60,7 @@ export function MetricsPanel() {
     getNextPageParam: (p) => p.nextCursor,
   });
   if (q.isError) return <p className="text-white/70">{errorMessage(q.error)}</p>;
-  if (!q.data) return <p className="text-white/60">Cargando métricas…</p>;
+  if (!q.data) return <p className="text-white/65">Cargando métricas…</p>;
   const m = q.data;
   const people = members.data?.pages.flatMap((p) => p.items) ?? [];
   return (
@@ -89,11 +89,11 @@ export function MetricsPanel() {
           <ol className="space-y-2">
             {m.topSongs.map((s, i) => (
               <li key={s.id} className="flex items-center gap-3">
-                <span className="w-5 text-right text-sm text-white/60">{i + 1}</span>
+                <span className="w-5 text-right text-sm text-white/65">{i + 1}</span>
                 {s.coverUrl ? <img src={s.coverUrl} alt="" className="size-10 rounded-md object-cover" /> : <span className="aurora size-10 rounded-md" />}
                 <Link href={`/song/${s.id}`} className="min-w-0 flex-1 hover:underline">
                   <div className="truncate font-medium">{s.title}</div>
-                  <div className="truncate text-sm text-white/60">{s.artists}</div>
+                  <div className="truncate text-sm text-white/65">{s.artists}</div>
                 </Link>
                 <span className="text-sm text-white/70">{n(s.posts)}</span>
               </li>
@@ -111,11 +111,11 @@ export function MetricsPanel() {
               <UserAvatar name={p.user.displayName} url={p.user.avatarUrl} size={36} />
               <Link href={`/u/${p.user.username}`} className="min-w-0 flex-1 hover:underline">
                 <div className="truncate font-medium">{p.user.displayName}</div>
-                <div className="truncate text-sm text-white/60">{p.user.username ? `@${p.user.username}` : "Sin terminar el alta"}</div>
+                <div className="truncate text-sm text-white/65">{p.user.username ? `@${p.user.username}` : "Sin terminar el alta"}</div>
               </Link>
               <div className="text-right text-sm">
                 <div>{new Date(p.joinedAt).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}</div>
-                <div className="text-white/60">{p.posts === 1 ? "1 publicación" : `${n(p.posts)} publicaciones`}</div>
+                <div className="text-white/65">{p.posts === 1 ? "1 publicación" : `${n(p.posts)} publicaciones`}</div>
               </div>
             </li>
           ))}
@@ -196,7 +196,7 @@ export function BadgeGrants() {
               <li key={g.id} className="glass flex items-center gap-3 rounded-[22px] p-4">
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{g.label}</div>
-                  <div className="text-sm text-white/60">{g.description}</div>
+                  <div className="text-sm text-white/65">{g.description}</div>
                 </div>
                 <Button size="sm" variant={has ? "secondary" : "default"} disabled={busy} onClick={() => void toggle(g.id, !has)}>
                   {has ? "Quitar" : `Dar a @${person.username}`}

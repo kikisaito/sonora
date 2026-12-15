@@ -395,7 +395,7 @@ export function ExploreCanvas({
             <div
               key={t.key}
               data-tile={t.key}
-              className={`group absolute overflow-hidden rounded-[18px] bg-white/[0.04] ring-1 transition-[box-shadow] ${active ? "ring-2 ring-white shadow-[0_0_60px_-10px_rgb(255_255_255/0.45)]" : "ring-white/10"}`}
+              className={`group absolute overflow-hidden rounded-[22px] bg-white/[0.04] ring-1 transition-[box-shadow] ${active ? "ring-2 ring-white shadow-[0_0_60px_-10px_rgb(255_255_255/0.45)]" : "ring-white/10"}`}
               style={{ left: t.x, top: t.y, width: TILE_W, height: t.h }}
             >
               {t.post.imageUrl ? (

@@ -46,11 +46,11 @@ export function TrackPicker({ onPick, placeholder = "Busca una canción o un art
       <ul className="max-h-80 space-y-1 overflow-y-auto">
         {shown.map((r) => (
           <li key={`${r.provider}:${r.providerTrackId}`}>
-            <button type="button" onClick={() => onPick(r)} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left hover:bg-white/[0.08] focus-visible:bg-white/[0.08] focus-visible:outline-none">
+            <button type="button" onClick={() => onPick(r)} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left hover:bg-white/10 focus-visible:bg-white/[0.07] focus-visible:outline-none">
               {r.coverUrl ? <img src={r.coverUrl} alt="" className="size-12 rounded-xl object-cover" /> : <span className="aurora size-12 rounded-xl" />}
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{r.title}</span>
-                <span className="block truncate text-sm text-white/60">{r.artistNames.join(", ")}</span>
+                <span className="block truncate text-sm text-white/65">{r.artistNames.join(", ")}</span>
               </span>
             </button>
           </li>

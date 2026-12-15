@@ -83,7 +83,7 @@ function Discoveries() {
       <div className="columns-[240px] gap-4">
         {items.map((d) => (
           <div key={d.song.id} className="mb-5 break-inside-avoid">
-            <div className="mb-2 flex items-center gap-2 px-1 text-sm text-white/60">
+            <div className="mb-2 flex items-center gap-2 px-1 text-sm text-white/65">
               <span className="min-w-0 flex-1 truncate">
                 {d.from ? (
                   <>
@@ -103,12 +103,12 @@ function Discoveries() {
             {d.post ? (
               <PostCard post={d.post} queue={posts} />
             ) : (
-              <Link href={`/song/${d.song.id}`} className="glass block overflow-hidden rounded-[26px]">
+              <Link href={`/song/${d.song.id}`} className="glass block overflow-hidden rounded-[28px]">
                 {d.song.coverUrl ? <img src={d.song.coverUrl} alt="" className="aspect-square w-full object-cover" /> : <div className="aurora aspect-square w-full" />}
                 <div className="p-4">
                   <div className="truncate font-semibold">{d.song.title}</div>
-                  <div className="truncate text-sm text-white/60">{d.song.artists.join(", ")}</div>
-                  <div className="mt-2 text-xs text-white/50">La publicación ya no está disponible. Ver la canción</div>
+                  <div className="truncate text-sm text-white/65">{d.song.artists.join(", ")}</div>
+                  <div className="mt-2 text-xs text-white/55">La publicación ya no está disponible. Ver la canción</div>
                 </div>
               </Link>
             )}

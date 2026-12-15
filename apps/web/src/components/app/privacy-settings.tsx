@@ -91,7 +91,7 @@ export function PrivacySection() {
 
   const s = settings.data;
   return (
-    <section id="privacidad" className="scroll-mt-24 space-y-6 rounded-[26px] p-6 glass" aria-labelledby="privacidad-titulo">
+    <section id="privacidad" className="scroll-mt-24 space-y-6 rounded-[28px] p-6 glass" aria-labelledby="privacidad-titulo">
       <h2 id="privacidad-titulo" className="font-display text-3xl">
         Privacidad y tus datos
       </h2>
@@ -160,7 +160,7 @@ export function PrivacySection() {
           <h3 className="font-semibold">Mis solicitudes</h3>
           <ul className="space-y-2">
             {requests.data.items.map((r) => (
-              <li key={r.id} className="rounded-xl bg-white/[0.05] p-3 text-sm">
+              <li key={r.id} className="rounded-xl bg-white/[0.04] p-3 text-sm">
                 <div className="flex flex-wrap justify-between gap-2">
                   <span className="font-semibold">{ARCO_LABELS[r.right].split(":")[0]}</span>
                   <span>

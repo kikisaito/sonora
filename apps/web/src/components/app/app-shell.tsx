@@ -81,7 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Logo compact />
             </span>
           </Link>
-          <nav aria-label="Secciones" className="flex shrink-0 items-center gap-1 rounded-full bg-white/[0.06] p-1">
+          <nav aria-label="Secciones" className="flex shrink-0 items-center gap-1 rounded-full bg-white/[0.07] p-1">
             {[
               { href: "/", label: "Inicio" },
               { href: "/explorar", label: "Explorar" },

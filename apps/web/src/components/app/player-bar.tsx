@@ -86,7 +86,7 @@ export function PlayerBar() {
       />
       {current && (
         <div className="fixed inset-x-2 bottom-2 z-40 sm:inset-x-4 sm:bottom-4" role="region" aria-label="Reproductor">
-          <div className="glass-strong relative mx-auto flex max-w-5xl items-center gap-3 overflow-hidden rounded-[24px] px-3 py-2.5 sm:gap-5 sm:px-4">
+          <div className="glass-strong relative mx-auto flex max-w-5xl items-center gap-3 overflow-hidden rounded-[22px] px-3 py-2.5 sm:gap-5 sm:px-4">
             {current.imageUrl && <img aria-hidden src={current.imageUrl} alt="" className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-150 object-cover opacity-35 blur-2xl" />}
             <Link href={`/p/${current.id}`} className="flex min-w-0 flex-1 items-center gap-3 sm:w-64 sm:flex-none">
               {current.imageUrl ? (

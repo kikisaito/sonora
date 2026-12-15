@@ -100,9 +100,9 @@ function LookControls({ kind, look, onChange }: { kind: TileKind; look: Look; on
 
 function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (
-    <div className="flex items-center justify-between rounded-2xl bg-white/[0.06] p-1.5 pl-4 ring-1 ring-white/10">
+    <div className="flex items-center justify-between rounded-2xl bg-white/[0.07] p-1.5 pl-4 ring-1 ring-white/10">
       <span className="text-sm font-medium">
-        {label} <span className="tabular-nums text-white/60">{value}</span>
+        {label} <span className="tabular-nums text-white/65">{value}</span>
       </span>
       <span className="flex gap-1">
         <button type="button" aria-label={`Menos ${label.toLowerCase()}`} disabled={value <= 1} onClick={() => onChange(value - 1)} className="grid size-9 place-items-center rounded-full bg-white/10 hover:bg-white/15 disabled:opacity-30">
@@ -234,13 +234,13 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {KINDS.map((k) => (
               <li key={k.kind}>
-                <button type="button" onClick={() => choose(k.kind)} className="flex h-full w-full items-center gap-3 rounded-2xl bg-white/[0.05] p-3 text-left hover:bg-white/[0.1]">
+                <button type="button" onClick={() => choose(k.kind)} className="flex h-full w-full items-center gap-3 rounded-2xl bg-white/[0.04] p-3 text-left hover:bg-white/10">
                   <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-black">
                     <k.Icon className="size-5" />
                   </span>
                   <span>
                     <span className="block font-semibold">{k.label}</span>
-                    <span className="block text-sm text-white/60">{k.hint}</span>
+                    <span className="block text-sm text-white/65">{k.hint}</span>
                   </span>
                 </button>
               </li>
@@ -260,7 +260,7 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
         )}
 
         {isMedia && !hasMedia && (
-          <label className={`grid cursor-pointer place-items-center gap-2 rounded-[22px] border border-dashed border-white/25 px-6 py-12 text-center hover:bg-white/[0.04] ${uploading ? "pointer-events-none opacity-70" : ""}`}>
+          <label className={`grid cursor-pointer place-items-center gap-2 rounded-[22px] border border-dashed border-white/25 px-6 py-12 text-center hover:bg-white/[0.07] ${uploading ? "pointer-events-none opacity-70" : ""}`}>
             {uploading ? <Loader2Icon className="size-7 animate-spin" /> : <UploadIcon className="size-7" />}
             <span className="font-semibold">{uploading ? "Subiendo…" : kind === "video" ? "Elige un vídeo" : "Elige una foto o un GIF"}</span>
             <span className="text-sm text-white/55">{kind === "video" ? "MP4, MOV o WebM · hasta 60 s y 20 MB" : "JPG, PNG, WebP o GIF · hasta 10 MB"}</span>
@@ -398,7 +398,7 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
       )}
 
       {tiles.length === 0 ? (
-        <div className="aurora grid place-items-center rounded-[26px] px-6 py-16 text-center ring-1 ring-white/10">
+        <div className="aurora grid place-items-center rounded-[28px] px-6 py-16 text-center ring-1 ring-white/10">
           <p className="max-w-sm text-white/70">
             {isMe ? "Tu Space está vacío. Agrega canciones, discos, fotos, vídeos y notas para que quien te visite sepa cómo suenas." : "Todavía no ha armado su Space."}
           </p>

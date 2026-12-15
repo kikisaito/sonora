@@ -13,6 +13,7 @@ import { PrivacySection } from "@/components/app/privacy-settings";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +23,7 @@ const ACCENTS = ["#ffffff", "#a3a3a3", "#8fa3bc", "#b59cdb", "#e07a8f", "#ff7a59
 
 function Card({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 space-y-4 rounded-[26px] p-6 glass">
+    <section id={id} className="scroll-mt-24 space-y-4 rounded-[28px] p-6 glass">
       <h2 className="font-display text-3xl">{title}</h2>
       {children}
     </section>
@@ -73,18 +74,18 @@ function ProfileForm({ p }: { p: Profile }) {
 
   return (
     <Card title="Perfil">
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-center gap-3">
         {<UserAvatar name={p.displayName} url={p.avatarUrl} size={72} />}
-        <label className="cursor-pointer text-sm text-primary hover:underline">
+        <label className="inline-flex h-9 cursor-pointer items-center rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/15 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/50">
           Cambiar foto
-          <input type="file" accept="image/*" hidden onChange={(e) => void upload("avatar", e.target.files?.[0])} />
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => void upload("avatar", e.target.files?.[0])} />
         </label>
-        <label className="cursor-pointer text-sm text-primary hover:underline">
+        <label className="inline-flex h-9 cursor-pointer items-center rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/15 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/50">
           Cambiar portada
-          <input type="file" accept="image/*" hidden onChange={(e) => void upload("banner", e.target.files?.[0])} />
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => void upload("banner", e.target.files?.[0])} />
         </label>
         {p.bannerUrl && (
-          <button className="text-sm text-muted-foreground hover:underline" onClick={() => void api("/api/me/banner", { method: "DELETE" }).then(() => qc.invalidateQueries())}>
+          <button type="button" className="inline-flex h-9 items-center rounded-full px-3 text-sm text-white/65 hover:bg-white/[0.07] hover:text-white" onClick={() => void api("/api/me/banner", { method: "DELETE" }).then(() => qc.invalidateQueries())}>
             Quitar portada
           </button>
         )}
@@ -355,7 +356,7 @@ function SecuritySection() {
             {!me.data.hasPassword && <p className="text-sm text-white/65">Entras con Google, así que no hace falta contraseña: se usa tu sesión actual.</p>}
             <div className="flex flex-wrap gap-2">
               {me.data.hasPassword && (
-                <Input type="password" placeholder="Tu contraseña de Sonora" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="max-w-xs" />
+                <PasswordInput placeholder="Tu contraseña de Sonora" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} wrapperClassName="max-w-xs" />
               )}
               {me.data.mfaEnabled ? (
                 <Button variant="destructive" disabled={me.data.hasPassword && !password} onClick={() => void disable()}>
@@ -395,8 +396,8 @@ function SecuritySection() {
       <div className="space-y-2 border-t pt-4">
         <h3 className="font-medium">Cambiar contraseña</h3>
         <div className="grid max-w-md gap-2">
-          <Input type="password" placeholder="Contraseña actual" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-          <Input type="password" placeholder="Contraseña nueva (12+ caracteres)" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+          <PasswordInput placeholder="Contraseña actual" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+          <PasswordInput placeholder="Contraseña nueva (12+ caracteres)" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
           <Button variant="secondary" className="justify-self-start" disabled={!pw.current || !pw.next} onClick={() => void changePassword()}>
             Cambiar contraseña
           </Button>

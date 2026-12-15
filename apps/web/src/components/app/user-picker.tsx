@@ -109,7 +109,7 @@ export function UserPicker({
               <UserAvatar name={u.displayName} url={u.avatarUrl} size={32} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{u.displayName}</span>
-                <span className={`block truncate text-xs ${active === i ? "text-black/60" : "text-white/60"}`}>@{u.username}</span>
+                <span className={`block truncate text-xs ${active === i ? "text-black/60" : "text-white/65"}`}>@{u.username}</span>
               </span>
             </li>
           ))}

@@ -107,7 +107,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
       <Link href={`/song/${post.song.id}`} className="block text-[15px] font-bold leading-snug hover:underline">
         {post.song.title}
       </Link>
-      <div className={`text-sm ${onImage ? "text-white/75" : "text-[var(--card-muted)]"}`}>
+      <div className={`text-sm ${onImage ? "text-white/70" : "text-[var(--card-muted)]"}`}>
         {post.song.artists.map((a, i) => (
           <span key={a.id}>
             {i > 0 && ", "}
@@ -131,7 +131,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
   return (
     <article
       inert={preview || undefined}
-      className={`group/card mb-5 break-inside-avoid overflow-hidden rounded-[26px] ring-1 ${look.className}`}
+      className={`group/card mb-5 break-inside-avoid overflow-hidden rounded-[28px] ring-1 ${look.className}`}
       style={look.style}
     >
       {quote ? (
@@ -171,7 +171,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
           {overlay && (
             // Texto encima: degradado para que se lea sobre cualquier foto
             <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-4 pb-4 pr-20 pt-20 text-white [&_a]:pointer-events-auto">
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {description(true)}
                 {titleBlock(true)}
               </div>
@@ -182,7 +182,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
       )}
       {embedUrl && embedOpen && <EmbedPlayer url={embedUrl} title={post.song.title} postId={post.id} compact={!embedOpenByDefault} />}
 
-      <div className={`space-y-3.5 p-4 ${quote ? "pt-1" : ""}`}>
+      <div className={`space-y-4 p-4 ${quote ? "pt-1" : ""}`}>
         {!quote && !overlay && (
           <>
             {titleBlock(false)}

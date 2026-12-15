@@ -55,7 +55,7 @@ export function PostFeed({ url, queryKey, empty }: { url: string; queryKey: unkn
     return (
       <div className="columns-[250px] gap-5">
         {Array.from({ length: 8 }, (_, i) => (
-          <Skeleton key={i} className="mb-5 rounded-[26px]" style={{ height: 220 + ((i * 53) % 140) }} />
+          <Skeleton key={i} className="mb-5 rounded-[28px]" style={{ height: 220 + ((i * 53) % 140) }} />
         ))}
       </div>
     );
@@ -63,7 +63,7 @@ export function PostFeed({ url, queryKey, empty }: { url: string; queryKey: unkn
   if (q.isError) return <p className="py-16 text-center text-muted-foreground">{errorMessage(q.error)}</p>;
   if (!posts.length)
     return (
-      <div className="aurora grid place-items-center rounded-[26px] px-6 py-24 text-center text-muted-foreground ring-1 ring-white/10">
+      <div className="aurora grid place-items-center rounded-[28px] px-6 py-24 text-center text-muted-foreground ring-1 ring-white/10">
         <p className="max-w-sm rounded-xl bg-background/80 px-4 py-3 backdrop-blur">{empty}</p>
       </div>
     );

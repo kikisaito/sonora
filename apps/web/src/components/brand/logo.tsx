@@ -26,7 +26,7 @@ export function LogoMark({ className, title }: { className?: string; title?: str
 /** Logotipo con el nombre en Instrument Serif. */
 export function Logo({ className, compact }: { className?: string; compact?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-2.5 text-foreground ${className ?? ""}`}>
+    <span className={`inline-flex items-center gap-3 text-foreground ${className ?? ""}`}>
       <LogoMark className="size-8 shrink-0" />
       {!compact && <span className="font-display text-[1.6rem] leading-none">sonora</span>}
     </span>

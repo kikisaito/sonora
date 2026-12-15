@@ -69,7 +69,7 @@ export function LyricsPicker({
                       aria-pressed={value === l.t}
                       className={`flex w-full items-baseline gap-3 rounded-xl px-3 py-1.5 text-left text-sm ${value === l.t ? "bg-white text-black" : "hover:bg-white/10"}`}
                     >
-                      <span className={`w-9 shrink-0 font-mono text-[11px] tabular-nums ${value === l.t ? "text-black/60" : "text-white/50"}`}>{fmt(l.t)}</span>
+                      <span className={`w-9 shrink-0 font-mono text-[11px] tabular-nums ${value === l.t ? "text-black/60" : "text-white/55"}`}>{fmt(l.t)}</span>
                       <span>{l.text}</span>
                     </button>
                   </li>
@@ -78,7 +78,7 @@ export function LyricsPicker({
             </ul>
           )}
           {q.data && (
-            <p className="text-[11px] text-white/50">
+            <p className="text-[11px] text-white/55">
               Letra de{" "}
               <a href={q.data.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
                 LRCLIB
@@ -168,8 +168,8 @@ export function PostLyrics({ postId, timeMs }: { postId: string; timeMs: number 
       </button>
       {open && (
         <div id={`letra-${postId}`}>
-          {q.isPending && <p className="px-1 py-2 text-sm text-white/60">Cargando la letra…</p>}
-          {q.isSuccess && !lines.length && <p className="px-1 py-2 text-sm text-white/60">No hay letra para este fragmento.</p>}
+          {q.isPending && <p className="px-1 py-2 text-sm text-white/65">Cargando la letra…</p>}
+          {q.isSuccess && !lines.length && <p className="px-1 py-2 text-sm text-white/65">No hay letra para este fragmento.</p>}
           {lines.length > 0 && (
             <ol ref={box} aria-live="off" className="relative mt-1 max-h-48 space-y-1.5 overflow-y-auto px-1 py-2">
               {lines.map((l, i) => (
@@ -184,7 +184,7 @@ export function PostLyrics({ postId, timeMs }: { postId: string; timeMs: number 
             </ol>
           )}
           {q.data && (
-            <p className="px-1 text-[11px] text-white/50">
+            <p className="px-1 text-[11px] text-white/55">
               Letra de{" "}
               <a href={q.data.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
                 LRCLIB

@@ -21,7 +21,7 @@ export function NotificationsBell() {
     <Link
       href="/notificaciones"
       aria-label={n ? `Notificaciones: ${n} sin leer` : "Notificaciones"}
-      className="relative grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] hover:bg-white/[0.12] sm:size-10"
+      className="relative grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] hover:bg-white/10 sm:size-10"
     >
       <BellIcon className="size-4" />
       {n > 0 && (

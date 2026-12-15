@@ -65,7 +65,7 @@ function Explore() {
   return (
     <div className="fixed inset-x-0 bottom-0 top-[61px] z-10">
       {feed.isPending ? (
-        <div className="grid h-full place-items-center text-white/60">
+        <div className="grid h-full place-items-center text-white/65">
           <Loader2Icon className="size-6 animate-spin" />
         </div>
       ) : posts.length === 0 ? (

@@ -197,7 +197,7 @@ export function SearchSuggest({
         <ul id={listId} role="listbox" aria-label="Coincidencias" className={`glass-strong absolute inset-x-0 z-50 ${above ? "bottom-full mb-2 max-h-[55vh]" : "top-12 max-h-[70vh]"} overflow-y-auto rounded-[22px] p-1.5 shadow-2xl`}>
           {showRecent && (
             <>
-              <li role="presentation" className="flex items-center justify-between px-3 pb-1 pt-1.5 text-xs font-semibold text-white/60">
+              <li role="presentation" className="flex items-center justify-between px-3 pb-1 pt-1.5 text-xs font-semibold text-white/65">
                 Búsquedas recientes
                 <button
                   type="button"
@@ -223,7 +223,7 @@ export function SearchSuggest({
                   <ClockIcon className="size-4 shrink-0 opacity-70" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{s.label}</span>
-                    <span className={`block truncate text-xs ${active === i ? "text-black/60" : "text-white/60"}`}>{s.detail}</span>
+                    <span className={`block truncate text-xs ${active === i ? "text-black/60" : "text-white/65"}`}>{s.detail}</span>
                   </span>
                   <button
                     type="button"
@@ -254,18 +254,18 @@ export function SearchSuggest({
               <span className="shrink-0">{s.icon}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{s.label}</span>
-                <span className={`block truncate text-xs ${active === i ? "text-black/60" : "text-white/60"}`}>{s.detail}</span>
+                <span className={`block truncate text-xs ${active === i ? "text-black/60" : "text-white/65"}`}>{s.detail}</span>
               </span>
             </li>
           ))}
-          {typing && term.length >= 2 && r.isSuccess && !items.length && !loading && <li className="px-3 py-2 text-sm text-white/60">Sin coincidencias todavía</li>}
+          {typing && term.length >= 2 && r.isSuccess && !items.length && !loading && <li className="px-3 py-2 text-sm text-white/65">Sin coincidencias todavía</li>}
           {typing && <li
             id={`${listId}-${items.length}`}
             role="option"
             aria-selected={active === items.length}
             onPointerEnter={() => setActive(items.length)}
             onClick={() => go(all.href, { label: q.trim(), detail: "Búsqueda", href: all.href })}
-            className={`flex cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 text-sm ${active === items.length ? "bg-white text-black" : "text-white/80"}`}
+            className={`flex cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 text-sm ${active === items.length ? "bg-white text-black" : "text-white/85"}`}
           >
             <SearchIcon className="size-4 shrink-0" />
             <span className="min-w-0 truncate">

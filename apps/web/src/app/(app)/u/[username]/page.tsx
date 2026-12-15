@@ -105,7 +105,7 @@ function ProfilePageContent() {
     <div>
       <section className="relative isolate">
         {/* Aura: portadas desenfocadas y el color de la persona, detrás del vidrio */}
-        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden rounded-[32px]">
+        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden rounded-[28px]">
           {p.bannerUrl ? (
             <img src={p.bannerUrl} alt="" className="h-full w-full object-cover opacity-70 blur-2xl" />
           ) : (
@@ -121,7 +121,7 @@ function ProfilePageContent() {
           />
         </div>
 
-        <div className="glass flex flex-col items-center rounded-[32px] px-5 pb-8 pt-12 text-center">
+        <div className="glass flex flex-col items-center rounded-[28px] px-5 pb-8 pt-12 text-center">
           {/* Portada nítida como cabecera; la foto de perfil se monta encima */}
           {p.bannerUrl && (
             <div className="-mx-5 -mt-12 self-stretch overflow-hidden rounded-t-[32px]">
@@ -135,9 +135,9 @@ function ProfilePageContent() {
             <UserAvatar name={p.displayName} url={p.avatarUrl} size={112} className="relative ring-4 ring-white/90" />
           </div>
           <h1 className="font-display mt-6 flex items-center gap-2 text-5xl leading-none sm:text-6xl">
-            {p.displayName} {p.isPrivate && <LockIcon className="size-5 text-white/60" aria-label="Perfil privado" />}
+            {p.displayName} {p.isPrivate && <LockIcon className="size-5 text-white/65" aria-label="Perfil privado" />}
           </h1>
-          <div className="mt-2 text-white/60">@{p.username}</div>
+          <div className="mt-2 text-white/65">@{p.username}</div>
           <BadgeRow badges={p.badges} isMe={p.isMe} />
 
           {status ? (
@@ -169,14 +169,14 @@ function ProfilePageContent() {
 
           {p.bio && <p className="mt-4 max-w-xl whitespace-pre-wrap text-white/85">{p.bio}</p>}
           {p.location && (
-            <p className="mt-2 flex items-center gap-1 text-sm text-white/60">
+            <p className="mt-2 flex items-center gap-1 text-sm text-white/65">
               <MapPinIcon className="size-4" /> {p.location}
             </p>
           )}
           {p.favoriteGenres.length > 0 && (
             <div className="mt-4 flex flex-wrap justify-center gap-1.5">
               {p.favoriteGenres.map((g) => (
-                <span key={g.id} className="rounded-full bg-white/[0.08] px-3 py-1 text-[13px] text-white/75">
+                <span key={g.id} className="rounded-full bg-white/[0.07] px-3 py-1 text-[13px] text-white/70">
                   {g.name}
                 </span>
               ))}
@@ -186,15 +186,15 @@ function ProfilePageContent() {
           <div className="mt-6 flex gap-8 text-sm">
             <span>
               <b className="font-display block text-3xl leading-none">{p.stats.posts}</b>
-              <span className="text-white/60">publicaciones</span>
+              <span className="text-white/65">publicaciones</span>
             </span>
             <button onClick={() => setPeople("followers")} className="disabled:cursor-default" disabled={!p.canViewFull}>
               <b className="font-display block text-3xl leading-none">{p.stats.followers}</b>
-              <span className="text-white/60">seguidores</span>
+              <span className="text-white/65">seguidores</span>
             </button>
             <button onClick={() => setPeople("following")} className="disabled:cursor-default" disabled={!p.canViewFull}>
               <b className="font-display block text-3xl leading-none">{p.stats.following}</b>
-              <span className="text-white/60">siguiendo</span>
+              <span className="text-white/65">siguiendo</span>
             </button>
           </div>
 
@@ -259,14 +259,14 @@ function ProfilePageContent() {
                 </button>
               </div>
             ) : (
-              <p className="text-white/60">Cargando…</p>
+              <p className="text-white/65">Cargando…</p>
             )
           ) : (
             <PostFeed url={`/api/users/${username}/posts`} queryKey={["user-posts", username]} empty="Todavía no hay publicaciones." />
           )}
         </>
       ) : (
-        <div className="aurora mt-8 rounded-[26px] py-20 text-center text-white/70 ring-1 ring-white/10">
+        <div className="aurora mt-8 rounded-[28px] py-20 text-center text-white/70 ring-1 ring-white/10">
           <LockIcon className="mx-auto mb-3 size-8" />
           Este perfil es privado. Síguelo para ver su Space y lo que comparte.
         </div>

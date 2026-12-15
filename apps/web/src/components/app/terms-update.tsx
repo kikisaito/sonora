@@ -38,7 +38,7 @@ export function TermsUpdateDialog() {
     <Dialog open={open}>
       <DialogContent className="gap-4 p-6 sm:max-w-md [&>button]:hidden" onEscapeKeyDown={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
         <DialogTitle className="font-display text-2xl">Actualizamos nuestros documentos</DialogTitle>
-        <DialogDescription className="text-white/75">
+        <DialogDescription className="text-white/70">
           Publicamos la versión {LEGAL.version} del Aviso de privacidad y de los Términos de uso. Léelos y acéptalos para seguir usando Sonora.
         </DialogDescription>
         <ul className="space-y-1 text-sm">

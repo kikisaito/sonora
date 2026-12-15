@@ -91,14 +91,14 @@ export function Comments({ postId }: { postId: string }) {
           <UserAvatar name={c.author.displayName} url={c.author.avatarUrl} size={isReply ? 28 : 34} />
         </Link>
         <div className="min-w-0 flex-1">
-          <div className="rounded-2xl bg-white/[0.06] px-3 py-2">
+          <div className="rounded-2xl bg-white/[0.07] px-3 py-2">
             <div className="flex items-baseline gap-2 text-sm">
               <Link href={`/u/${c.author.username}`} className="truncate font-semibold hover:underline">
                 {c.author.displayName}
               </Link>
-              <span className="shrink-0 text-xs text-white/60">{when(c.createdAt)}</span>
+              <span className="shrink-0 text-xs text-white/65">{when(c.createdAt)}</span>
               {c.canDelete && (
-                <button type="button" onClick={() => void remove(c)} aria-label="Borrar comentario" className="ml-auto rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white">
+                <button type="button" onClick={() => void remove(c)} aria-label="Borrar comentario" className="ml-auto rounded-full p-1 text-white/65 hover:bg-white/10 hover:text-white">
                   <Trash2Icon className="size-3.5" />
                 </button>
               )}
@@ -147,7 +147,7 @@ export function Comments({ postId }: { postId: string }) {
           Escribe un comentario
         </label>
         {replyTo && (
-          <p className="flex items-center gap-2 text-xs text-white/75">
+          <p className="flex items-center gap-2 text-xs text-white/70">
             <CornerDownRightIcon className="size-3.5" /> Respondiendo a {replyTo.author.displayName}
             <button type="button" onClick={() => setReplyTo(null)} aria-label="Dejar de responder" className="rounded-full p-0.5 hover:bg-white/10">
               <XIcon className="size-3.5" />
@@ -164,7 +164,7 @@ export function Comments({ postId }: { postId: string }) {
           </div>
         )}
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-white/60">
+          <span className="text-xs text-white/65">
             {body.length}/{MAX}
           </span>
           <div className="flex items-center gap-2">

@@ -120,19 +120,19 @@ export default function OnboardingPage() {
             <Link href="/privacidad" target="_blank" className="text-primary underline">
               Aviso de privacidad
             </Link>
-            . <span className="text-white/60">(obligatorio)</span>
+            . <span className="text-white/65">(obligatorio)</span>
           </span>
         </label>
         <label className="flex items-start gap-3 text-sm">
           <Checkbox checked={adult} onCheckedChange={(v) => setAdult(v === true)} className="mt-0.5" aria-required="true" />
           <span>
-            Confirmo que tengo 18 años o más. <span className="text-white/60">(obligatorio)</span>
+            Confirmo que tengo 18 años o más. <span className="text-white/65">(obligatorio)</span>
           </span>
         </label>
         <label className="flex items-start gap-3 text-sm">
           <Checkbox checked={secondaryEmail} onCheckedChange={(v) => setSecondaryEmail(v === true)} className="mt-0.5" />
           <span>
-            Quiero recibir por correo novedades de Sonora. <span className="text-white/60">(opcional; puedes cambiarlo cuando quieras en Ajustes)</span>
+            Quiero recibir por correo novedades de Sonora. <span className="text-white/65">(opcional; puedes cambiarlo cuando quieras en Ajustes)</span>
           </span>
         </label>
       </fieldset>

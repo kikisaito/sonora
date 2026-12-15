@@ -134,6 +134,20 @@
   html {
     @apply font-sans;
   }
+  /*
+   * Movimiento de los controles: suave y barato. Solo se animan color, fondo,
+   * borde, opacidad y escala (no provocan recálculo de la página). Al pulsar,
+   * los botones redondos se hunden un poco. Quien pide menos movimiento no lo ve
+   * (regla de prefers-reduced-motion más abajo).
+   */
+  :where(button, a, [role="button"], summary, label, input[type="checkbox"], input[type="radio"]) {
+    transition-property: color, background-color, border-color, opacity, scale;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :where(button, a, [role="button"]):where(.rounded-full):active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.96;
+  }
   ::selection {
     background: rgb(255 255 255 / 0.85);
     color: #0a0a0a;

@@ -309,7 +309,7 @@ function PublishForm() {
             <GifPicker open={gifOpen} onOpenChange={setGifOpen} onPick={(g) => pickMedia({ gif: g })} />
           </fieldset>
 
-          <div className="space-y-3 rounded-[22px] bg-white/[0.03] p-4 ring-1 ring-white/10">
+          <div className="space-y-3 rounded-[22px] bg-white/[0.04] p-4 ring-1 ring-white/10">
             <h2 className="font-display text-2xl">Dale tu estilo</h2>
             <PostStylePicker value={style} onChange={setStyle} />
           </div>

@@ -39,7 +39,7 @@ export function cardLook(style: PostStyle): { className: string; style: CSSPrope
     };
   }
   return {
-    className: "bg-white/[0.045] ring-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]",
+    className: "bg-white/[0.04] ring-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]",
     style: vars("#ffffff", "rgb(255 255 255 / 0.6)", "rgb(255 255 255 / 0.1)", "rgb(255 255 255 / 0.05)"),
   };
 }
@@ -76,7 +76,7 @@ const STICKERS = ["🎧", "🔥", "💿", "🌙", "✨", "💔", "🕺", "🌧�
 export function PostStylePicker({ value, onChange }: { value: PostStyle; onChange: (s: PostStyle) => void }) {
   const set = (patch: Partial<PostStyle>) => onChange({ ...value, ...patch });
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Tarjeta</legend>
         <div className="flex flex-wrap gap-2">
@@ -86,7 +86,7 @@ export function PostStylePicker({ value, onChange }: { value: PostStyle; onChang
               type="button"
               aria-pressed={value.theme === t.value}
               onClick={() => set({ theme: t.value, color: t.value === "color" ? (value.color ?? SWATCHES[2]!) : value.color })}
-              className={`flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm ring-1 transition-colors ${value.theme === t.value ? "bg-white text-black ring-white" : "bg-white/[0.05] ring-white/10 hover:bg-white/10"}`}
+              className={`flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm ring-1 transition-colors ${value.theme === t.value ? "bg-white text-black ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
             >
               <span className={`size-6 rounded-full ring-1 ${t.preview}`} />
               {t.label}
@@ -106,7 +106,7 @@ export function PostStylePicker({ value, onChange }: { value: PostStyle; onChang
             type="button"
             aria-pressed={!value.sticker}
             onClick={() => set({ sticker: null })}
-            className={`h-10 rounded-full px-3.5 text-sm ring-1 ${!value.sticker ? "bg-white text-black ring-white" : "bg-white/[0.05] ring-white/10 hover:bg-white/10"}`}
+            className={`h-10 rounded-full px-3.5 text-sm ring-1 ${!value.sticker ? "bg-white text-black ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
           >
             Ninguno
           </button>
@@ -117,7 +117,7 @@ export function PostStylePicker({ value, onChange }: { value: PostStyle; onChang
               aria-label={`Sticker ${s}`}
               aria-pressed={value.sticker === s}
               onClick={() => set({ sticker: s })}
-              className={`grid size-10 place-items-center rounded-full text-xl ring-1 ${value.sticker === s ? "bg-white ring-white" : "bg-white/[0.05] ring-white/10 hover:bg-white/10"}`}
+              className={`grid size-10 place-items-center rounded-full text-xl ring-1 ${value.sticker === s ? "bg-white ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
             >
               {s}
             </button>
@@ -128,7 +128,7 @@ export function PostStylePicker({ value, onChange }: { value: PostStyle; onChang
             maxLength={16}
             value={value.sticker && !STICKERS.includes(value.sticker) ? value.sticker : ""}
             onChange={(e) => set({ sticker: e.target.value.trim() || null })}
-            className="h-10 w-20 rounded-full bg-white/[0.05] px-3 text-center text-lg ring-1 ring-white/10 outline-none placeholder:text-sm placeholder:text-white/55 focus-visible:ring-white/50"
+            className="h-10 w-20 rounded-full bg-white/[0.04] px-3 text-center text-lg ring-1 ring-white/10 outline-none placeholder:text-sm placeholder:text-white/55 focus-visible:ring-white/50"
           />
         </div>
       </fieldset>
@@ -140,7 +140,7 @@ function Segmented<T extends string>({ legend, options, value, onChange }: { leg
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">{legend}</legend>
-      <div className="flex flex-wrap gap-1 rounded-full bg-white/[0.05] p-1 ring-1 ring-white/10">
+      <div className="flex flex-wrap gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10">
         {options.map((o) => (
           <button
             key={o.value}

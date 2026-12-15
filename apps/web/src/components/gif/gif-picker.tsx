@@ -61,7 +61,7 @@ export function GifPicker({
         </DialogHeader>
         <div className="relative">
           <SearchIcon
-            className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/60"
+            className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/65"
             aria-hidden
           />
           <Input
@@ -100,7 +100,7 @@ export function GifPicker({
                     onPick(g);
                     onOpenChange(false);
                   }}
-                  className="block w-full overflow-hidden rounded-xl bg-white/5 outline-offset-2 focus-visible:outline-2 focus-visible:outline-white"
+                  className="block w-full overflow-hidden rounded-xl bg-white/[0.04] outline-offset-2 focus-visible:outline-2 focus-visible:outline-white"
                   aria-label={
                     g.title ? `Elegir: ${g.title}` : "Elegir este GIF"
                   }

@@ -113,7 +113,7 @@ export function SpaceTileView({ tile, interactive = true, className = "" }: { ti
         {veil}
         <span className="relative mt-auto p-4">
           <span className={`block truncate font-bold leading-tight ${big ? "font-display text-3xl" : "text-lg"}`}>{c.title}</span>
-          <span className="block truncate text-sm text-white/75">{c.sub}</span>
+          <span className="block truncate text-sm text-white/70">{c.sub}</span>
         </span>
       </>
     ) : (

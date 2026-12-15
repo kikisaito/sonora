@@ -97,11 +97,11 @@ function CatalogResults({ q }: { q: string }) {
       <p className="mb-4 text-sm text-white/55">Canciones de Deezer. Escúchalas y compártelas con un dato tuyo.</p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {r.data.slice(0, 12).map((t) => (
-          <li key={`${t.provider}:${t.providerTrackId}`} className="flex items-center gap-3 rounded-2xl bg-white/[0.05] p-2 ring-1 ring-white/10">
+          <li key={`${t.provider}:${t.providerTrackId}`} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] p-2 ring-1 ring-white/10">
             {t.coverUrl ? <img src={t.coverUrl} alt="" className="size-14 rounded-xl object-cover" /> : <div className="aurora size-14 rounded-xl" />}
             <div className="min-w-0 flex-1">
               <div className="truncate font-semibold">{t.title}</div>
-              <div className="truncate text-sm text-white/60">{t.artistNames.join(", ")}</div>
+              <div className="truncate text-sm text-white/65">{t.artistNames.join(", ")}</div>
             </div>
             {t.previewUrl && (
               <button type="button" onClick={() => toggle(t)} aria-label={playing === t.providerTrackId ? "Pausar" : "Escuchar"} className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-black">
@@ -155,15 +155,15 @@ function RecentList() {
       </div>
       <ul className="space-y-1">
         {list.map((r) => (
-          <li key={r.href} className="flex items-center gap-2 rounded-2xl hover:bg-white/[0.06]">
+          <li key={r.href} className="flex items-center gap-2 rounded-2xl hover:bg-white/10">
             <Link href={r.href} onClick={() => addRecent(userId, r)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
-              <ClockIcon className="size-4 shrink-0 text-white/60" />
+              <ClockIcon className="size-4 shrink-0 text-white/65" />
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{r.label}</span>
-                <span className="block truncate text-xs text-white/60">{r.detail}</span>
+                <span className="block truncate text-xs text-white/65">{r.detail}</span>
               </span>
             </Link>
-            <button type="button" aria-label={`Quitar «${r.label}» de recientes`} onClick={() => removeRecent(userId, r.href)} className="mr-2 rounded-full p-2 text-white/60 hover:bg-white/10 hover:text-white">
+            <button type="button" aria-label={`Quitar «${r.label}» de recientes`} onClick={() => removeRecent(userId, r.href)} className="mr-2 rounded-full p-2 text-white/65 hover:bg-white/10 hover:text-white">
               <XIcon className="size-4" />
             </button>
           </li>

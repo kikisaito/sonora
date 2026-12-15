@@ -99,14 +99,14 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
           </div>
 
           {post.description && (
-            <div className="rounded-2xl bg-white/[0.06] p-4 leading-relaxed">
+            <div className="rounded-2xl bg-white/[0.07] p-4 leading-relaxed">
               <PostText post={post} />
             </div>
           )}
 
           {mode === "embed" && post.source?.embedUrl && <EmbedPlayer url={post.source.embedUrl} title={post.song.title} postId={post.id} compact />}
 
-          <Link href={`/u/${post.author.username}`} className="flex items-center gap-3 text-sm text-white/75 hover:text-white">
+          <Link href={`/u/${post.author.username}`} className="flex items-center gap-3 text-sm text-white/70 hover:text-white">
             <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} size={32} />
             <span>
               Lo compartió <span className="font-semibold text-white">{post.author.displayName}</span>
@@ -114,7 +114,7 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
           </Link>
 
           {post.source && (
-            <p className="text-xs text-white/50">
+            <p className="text-xs text-white/55">
               {mode === "embed" ? "Reproductor de " : "Vista previa de "}
               {post.source.provider === "itunes" ? "Apple Music (cortesía de iTunes)" : "Deezer"}.{" "}
               {post.source.url && (
