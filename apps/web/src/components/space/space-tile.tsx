@@ -68,14 +68,16 @@ function LoopVideo({ src }: { src: string }) {
  */
 export function SpaceTileView({ tile, interactive = true, className = "" }: { tile: Tile; interactive?: boolean; className?: string }) {
   const color = colorLook(tile);
-  // Al ver el Space (no al editarlo), las fichas se elevan al pasar el cursor como las tarjetas de canción
-  const shell = `relative flex h-full min-h-0 flex-col overflow-hidden rounded-[22px] ${interactive ? "card-lift" : ""} ${THEME[tile.theme]} ${color.textClass ?? ""} ${className}`;
+  // Al ver el Space (no al editarlo), la ficha se eleva al pasar el cursor y se
+  // ilumina con un degradado del color que eligió la persona (blanco si no eligió)
+  const glow = { ...color.style, "--glow": safeHex(tile.color) ?? "#ffffff" } as CSSProperties;
+  const shell = `relative flex h-full min-h-0 flex-col overflow-hidden rounded-[22px] ${interactive ? "card-lift space-glow" : ""} ${THEME[tile.theme]} ${color.textClass ?? ""} ${className}`;
   const veil = color.veil && <span className="pointer-events-none absolute inset-0" style={{ background: color.veil }} />;
 
   if (tile.kind === "photo" || tile.kind === "video") {
     const m = tile.media;
     return (
-      <figure className={`${shell} bg-white/[0.04] text-white`} style={color.style}>
+      <figure className={`${shell} bg-white/[0.04] text-white`} style={glow}>
         {tile.gif ? (
           <>
             <img src={tile.gif.url} alt={tile.text ?? "GIF"} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
@@ -98,7 +100,7 @@ export function SpaceTileView({ tile, interactive = true, className = "" }: { ti
 
   if (tile.kind === "note") {
     return (
-      <div className={`${shell} justify-end p-5`} style={color.style}>
+      <div className={`${shell} justify-end p-5`} style={glow}>
         <p className={`leading-snug [overflow-wrap:anywhere] ${tile.cols > 1 && tile.rows > 1 ? "font-display text-3xl" : "text-lg"}`}>{tile.text}</p>
       </div>
     );
@@ -135,11 +137,11 @@ export function SpaceTileView({ tile, interactive = true, className = "" }: { ti
     );
 
   return interactive && c.href ? (
-    <Link href={c.href} className={`${shell} transition-transform active:scale-[0.98]`} style={color.style}>
+    <Link href={c.href} className={`${shell} transition-transform active:scale-[0.98]`} style={glow}>
       {body}
     </Link>
   ) : (
-    <div className={shell} style={color.style}>
+    <div className={shell} style={glow}>
       {body}
     </div>
   );

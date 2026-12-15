@@ -247,3 +247,37 @@
   }
 }
 
+/*
+ * Space: al pasar el cursor, la ficha se ilumina con el color que eligió la
+ * persona (--glow, blanco si no eligió): un degradado que aclara la ficha desde
+ * arriba y un resplandor del mismo tono alrededor. Solo se anima la opacidad
+ * de la capa y la sombra.
+ */
+.space-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(130% 85% at 50% -10%, color-mix(in srgb, var(--glow) 55%, transparent), transparent 65%),
+    linear-gradient(to top, color-mix(in srgb, var(--glow) 28%, transparent), transparent 55%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 450ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (hover: hover) {
+  .space-glow:hover::after {
+    opacity: 1;
+    transition-duration: 220ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .card-lift.space-glow:hover {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--glow) 65%, transparent),
+      0 0 42px -4px color-mix(in srgb, var(--glow) 55%, transparent),
+      0 26px 70px -16px color-mix(in srgb, var(--glow) 50%, transparent);
+  }
+}
+
