@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BookmarkIcon, LogOutIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, UserIcon } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { isStaff, useMe } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { NotificationsBell } from "./notifications-bell";
 import { PlayerBar } from "./player-bar";
 import { TermsUpdateDialog } from "./terms-update";
+import { SearchSuggest } from "./search-suggest";
 import { UserAvatar } from "./user-avatar";
 import { Logo, LogoMark } from "@/components/brand/logo";
 
@@ -50,7 +50,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const qc = useQueryClient();
   const pathname = usePathname();
-  const [q, setQ] = useState("");
 
   const account = me.data;
 
@@ -98,17 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
-          <form
-            className="relative hidden max-w-md flex-1 md:block"
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (q.trim().length >= 2) router.push(`/search?q=${encodeURIComponent(q.trim())}`);
-            }}
-          >
-            <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Canciones, artistas, personas, #hashtags…" className="h-10 rounded-full border-transparent bg-white/[0.07] pl-9 placeholder:text-white/55 focus-visible:border-white/30" aria-label="Buscar" />
-          </form>
+          <SearchSuggest enabled={!!account} />
           <Link href="/search" aria-label="Buscar" className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] md:hidden">
             <SearchIcon className="size-4" />
           </Link>
