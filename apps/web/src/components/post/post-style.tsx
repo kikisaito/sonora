@@ -86,7 +86,7 @@ export function PostStylePicker({ value, onChange }: { value: PostStyle; onChang
               type="button"
               aria-pressed={value.theme === t.value}
               onClick={() => set({ theme: t.value, color: t.value === "color" ? (value.color ?? SWATCHES[2]!) : value.color })}
-              className={`flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm ring-1 transition-colors ${value.theme === t.value ? "bg-white text-black ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
+              className={`flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm ring-1 ${value.theme === t.value ? "bg-white text-black ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
             >
               <span className={`size-6 rounded-full ring-1 ${t.preview}`} />
               {t.label}
@@ -148,7 +148,7 @@ function Segmented<T extends string>({ legend, options, value, onChange }: { leg
             title={o.hint}
             aria-pressed={value === o.value}
             onClick={() => onChange(o.value)}
-            className={`flex-1 rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${value === o.value ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
+            className={`flex-1 rounded-full px-3 py-1.5 text-sm font-medium ${value === o.value ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
           >
             {o.label}
           </button>

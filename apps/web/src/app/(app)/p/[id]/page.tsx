@@ -1,5 +1,6 @@
 "use client";
 
+import { fullDate, timeAgo } from "@/lib/time";
 import { Suspense } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -37,12 +38,15 @@ function PostPageContent() {
       <div className="max-w-md">
         <PostCard post={p} queue={[p]} embedOpenByDefault />
         <p className="text-xs text-muted-foreground">
-          Publicado el{" "}
-          {new Date(p.createdAt).toLocaleDateString("es", {
+          Publicado{" "}
+          <time dateTime={p.createdAt} title={fullDate(p.createdAt)} suppressHydrationWarning>
+            {timeAgo(p.createdAt)}
+          </time>{" "}
+          ({new Date(p.createdAt).toLocaleDateString("es", {
             day: "numeric",
             month: "long",
             year: "numeric",
-          })}
+          })})
           {p.editedAt && " (editado)"}.{" "}
           {p.stats.plays === 1
             ? "1 reproducción"

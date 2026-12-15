@@ -130,7 +130,7 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
               <button
                 type="button"
                 onClick={() => void play(post, [post])}
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-black transition-transform active:scale-95"
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-black active:scale-95"
               >
                 {isPlaying ? <PauseIcon className="size-4 fill-current" /> : <PlayIcon className="size-4 fill-current" />}
                 {isPlaying ? "Pausar" : "Escuchar"}
@@ -140,7 +140,7 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
               type="button"
               onClick={() => void toggle("save")}
               aria-pressed={post.viewer.saved}
-              className={`inline-flex h-12 items-center gap-2 rounded-full px-6 font-semibold transition-transform active:scale-95 ${mode === "preview" ? "bg-white/10 hover:bg-white/15" : "bg-white text-black"}`}
+              className={`inline-flex h-12 items-center gap-2 rounded-full px-6 font-semibold active:scale-95 ${mode === "preview" ? "bg-white/10 hover:bg-white/15" : "bg-white text-black"}`}
             >
               <BookmarkIcon className="size-4" fill={post.viewer.saved ? "currentColor" : "none"} />
               {post.viewer.saved ? "Guardado" : "Guardar"}

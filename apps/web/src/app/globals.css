@@ -135,18 +135,37 @@
     @apply font-sans;
   }
   /*
-   * Movimiento de los controles: suave y barato. Solo se animan color, fondo,
-   * borde, opacidad y escala (no provocan recálculo de la página). Al pulsar,
-   * los botones redondos se hunden un poco. Quien pide menos movimiento no lo ve
-   * (regla de prefers-reduced-motion más abajo).
+   * Movimiento de los controles: se nota, pero es barato. Solo se animan
+   * color, fondo, borde, opacidad, escala y sombra (nada recalcula la página).
+   * - Al pasar el cursor por un botón o píldora, crece un poco y se ilumina.
+   * - Al salir, vuelve despacio: un desvanecido (la salida dura más que la entrada).
+   * - Al pulsar, se hunde.
+   * Solo con ratón (en táctil no se queda «pegado») y nunca con «reducir movimiento».
    */
   :where(button, a, [role="button"], summary, label, input[type="checkbox"], input[type="radio"]) {
-    transition-property: color, background-color, border-color, opacity, scale;
-    transition-duration: 180ms;
-    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition-property: color, background-color, border-color, opacity, scale, box-shadow;
+    /* Salida: pausada y pareja, para que se vea el desvanecido */
+    transition-duration: 450ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
-  :where(button, a, [role="button"]):where(.rounded-full):active:not(:disabled, [aria-disabled="true"]) {
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    :where(button, a, [role="button"], label):where(.rounded-full, [data-slot="button"]):not(:disabled, [aria-disabled="true"]):hover {
+      scale: 1.05;
+      box-shadow:
+        0 0 0 1px rgb(255 255 255 / 0.1),
+        0 10px 28px -10px rgb(255 255 255 / 0.35);
+      /* Entrada: rápida, para que responda al instante */
+      transition-duration: 180ms;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    /* Los botones anchos crecen menos (un 5 % de un botón de lado a lado es mucho) */
+    :where(button, a, [role="button"]):where(.w-full, .flex-1):where(.rounded-full, [data-slot="button"]):not(:disabled):hover {
+      scale: 1.015;
+    }
+  }
+  :where(button, a, [role="button"], label):where(.rounded-full, [data-slot="button"]):active:not(:disabled, [aria-disabled="true"]) {
     scale: 0.96;
+    transition-duration: 90ms;
   }
   ::selection {
     background: rgb(255 255 255 / 0.85);

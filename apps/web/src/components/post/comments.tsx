@@ -1,5 +1,6 @@
 "use client";
 
+import { timeAgo } from "@/lib/time";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,13 +16,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 const MAX = 500;
 
-function when(iso: string): string {
-  const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return "ahora";
-  if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `hace ${Math.floor(s / 3600)} h`;
-  return new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
-}
 
 /** Conversación de una publicación: lista (de la más antigua a la más nueva) y caja para comentar. */
 export function Comments({ postId }: { postId: string }) {
@@ -96,7 +90,7 @@ export function Comments({ postId }: { postId: string }) {
               <Link href={`/u/${c.author.username}`} className="truncate font-semibold hover:underline">
                 {c.author.displayName}
               </Link>
-              <span className="shrink-0 text-xs text-white/65">{when(c.createdAt)}</span>
+              <span className="shrink-0 text-xs text-white/65">{timeAgo(c.createdAt)}</span>
               {c.canDelete && (
                 <button type="button" onClick={() => void remove(c)} aria-label="Borrar comentario" className="ml-auto rounded-full p-1 text-white/65 hover:bg-white/10 hover:text-white">
                   <Trash2Icon className="size-3.5" />

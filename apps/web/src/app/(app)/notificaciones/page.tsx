@@ -1,5 +1,6 @@
 "use client";
 
+import { timeAgo } from "@/lib/time";
 import { useEffect } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,14 +22,6 @@ const TEXT: Record<NotificationView["kind"], string> = {
   badge: "",
 };
 
-function when(iso: string): string {
-  const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return "ahora";
-  if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
-  if (s < 86400) return `hace ${Math.floor(s / 3600)} h`;
-  if (s < 7 * 86400) return `hace ${Math.floor(s / 86400)} d`;
-  return new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
-}
 
 /** Adónde lleva cada notificación. */
 function href(n: NotificationView, me: string | null | undefined): string {
@@ -86,7 +79,7 @@ export default function NotificationsPage() {
                 )}
                 {n.comment && <p className="mt-0.5 truncate text-white/70">{n.comment}</p>}
                 <p className="mt-0.5 text-xs text-white/65">
-                  {when(n.createdAt)}
+                  {timeAgo(n.createdAt)}
                   {!n.read && <span className="sr-only"> (nueva)</span>}
                 </p>
               </div>

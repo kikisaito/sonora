@@ -13,6 +13,7 @@ import { EmbedPlayer } from "./embed-player";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/app/user-avatar";
+import { fullDate, timeAgo } from "@/lib/time";
 import { PostText } from "./post-text";
 import { PostMedia } from "./post-media";
 import { ReportDialog } from "./report-dialog";
@@ -117,6 +118,11 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
           </span>
         ))}
       </div>
+      {!preview && (
+        <time dateTime={post.createdAt} title={fullDate(post.createdAt)} suppressHydrationWarning className={`block pt-0.5 text-xs ${onImage ? "text-white/55" : "text-[var(--card-muted)] opacity-80"}`}>
+          {timeAgo(post.createdAt)}
+        </time>
+      )}
     </div>
   );
 
@@ -196,7 +202,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
               <Link
                 key={g.id}
                 href={`/explorar?genero=${g.slug}`}
-                className="rounded-full border border-[var(--card-line)] px-2.5 py-0.5 text-[13px] text-[var(--card-muted)] transition-colors hover:text-[var(--card-fg)]"
+                className="rounded-full border border-[var(--card-line)] px-2.5 py-0.5 text-[13px] text-[var(--card-muted)] hover:text-[var(--card-fg)]"
               >
                 {g.name}
               </Link>
@@ -228,7 +234,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
             onClick={() => void toggle("like")}
             aria-pressed={post.viewer.liked}
             aria-label="Me gusta"
-            className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.liked ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
+            className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.liked ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
           >
             <HeartIcon className="size-4" fill={post.viewer.liked ? "currentColor" : "none"} />
             {post.stats.likes}
@@ -236,7 +242,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
           <Link
             href={`/p/${post.id}#comentarios`}
             aria-label={`Comentarios (${post.stats.comments})`}
-            className="flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums transition-colors hover:text-[var(--card-fg)] focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums hover:text-[var(--card-fg)] focus-visible:outline-2 focus-visible:outline-ring"
           >
             <MessageCircleIcon className="size-4" />
             {post.stats.comments}
@@ -245,7 +251,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
             onClick={() => void toggle("save")}
             aria-pressed={post.viewer.saved}
             aria-label="Guardar"
-            className={`rounded-full p-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.saved ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
+            className={`rounded-full p-1.5 focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.saved ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
           >
             <BookmarkIcon className="size-4" fill={post.viewer.saved ? "currentColor" : "none"} />
           </button>

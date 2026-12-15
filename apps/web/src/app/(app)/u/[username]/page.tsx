@@ -242,7 +242,7 @@ function ProfilePageContent() {
                 role="tab"
                 aria-selected={shownTab === v}
                 onClick={() => setTab(v)}
-                className={`h-10 flex-1 rounded-full text-sm font-semibold transition-colors ${shownTab === v ? "bg-white text-black" : "text-white/65 hover:text-white"}`}
+                className={`h-10 flex-1 rounded-full text-sm font-semibold ${shownTab === v ? "bg-white text-black" : "text-white/65 hover:text-white"}`}
               >
                 {label}
               </button>

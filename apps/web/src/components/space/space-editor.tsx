@@ -300,7 +300,7 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
                 onClose();
                 reset();
               }}
-              className="h-12 rounded-full bg-white font-semibold text-black transition-transform active:scale-[0.98]"
+              className="h-12 rounded-full bg-white font-semibold text-black active:scale-[0.98]"
             >
               Agregar a Space
             </button>

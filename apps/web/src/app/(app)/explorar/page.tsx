@@ -104,7 +104,7 @@ function Explore() {
               type="button"
               onClick={toggleSound}
               aria-pressed={sound}
-              className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors ${sound ? "bg-white text-black" : "bg-white/[0.07] hover:bg-white/15"}`}
+              className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${sound ? "bg-white text-black" : "bg-white/[0.07] hover:bg-white/15"}`}
             >
               {sound ? <Volume2Icon className="size-4" /> : <VolumeXIcon className="size-4" />}
               <span className="hidden sm:inline">{sound ? "Sonido activado" : "Explorar con sonido"}</span>

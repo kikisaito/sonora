@@ -28,7 +28,7 @@ function Wave({ seed, progress, children }: { seed: string; progress: number; ch
   return (
     <div className="relative flex h-8 flex-1 items-center gap-[2px]">
       {bars.map((a, k) => (
-        <span key={k} className={`w-full rounded-full transition-colors ${k / BARS <= p ? "bg-white" : "bg-white/20"}`} style={{ height: `${a * 100}%` }} />
+        <span key={k} className={`w-full rounded-full ${k / BARS <= p ? "bg-white" : "bg-white/20"}`} style={{ height: `${a * 100}%` }} />
       ))}
       <span aria-hidden className="pointer-events-none absolute -bottom-0.5 -top-0.5 w-[2px] rounded-full bg-primary" style={{ left: `${p * 100}%` }} />
       {children}
