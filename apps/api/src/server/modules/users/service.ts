@@ -7,7 +7,7 @@ import { UUID_RE } from "../../core/pagination";
 import type { Viewer } from "../../core/viewer";
 import { revokeUserSessions } from "../auth";
 import { getSong, type SongInfo } from "../catalog";
-import { badgesFor, type Badge } from "../badges";
+import { awardBadges, badgesFor, type Badge } from "../badges";
 import { discardUpload, publicUrl, publicUrls, uploadImage } from "../media";
 import { recordConsents, type RequestMeta } from "../privacy";
 import { onboardingSchema, profileUpdateSchema, TERMS_VERSION, usernameSchema, type OnboardingInput, type ProfileUpdateInput } from "./schemas";
@@ -279,6 +279,7 @@ export async function updateProfile(viewer: Viewer, input: ProfileUpdateInput): 
   } catch (e) {
     throw fromDbError(e);
   }
+  await awardBadges(viewer.id); // Con identidad
 }
 
 /** Perfil público ↔ privado. La BD acepta solicitudes pendientes y recalcula los posts descubribles. */
@@ -299,6 +300,7 @@ async function setImage(viewer: Viewer, column: "avatar_path" | "banner_path", k
     await discardUpload(path);
     throw fromDbError(e);
   }
+  await awardBadges(viewer.id); // Con identidad
   return (await publicUrl(path))!;
 }
 

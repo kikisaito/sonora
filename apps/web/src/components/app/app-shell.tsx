@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { NotificationsBell } from "./notifications-bell";
 import { PlayerBar } from "./player-bar";
 import { TermsUpdateDialog } from "./terms-update";
+import { NewBadgeNotice } from "./badges";
 import { SearchSuggest } from "./search-suggest";
 import { UserAvatar } from "./user-avatar";
 import { Logo, LogoMark } from "@/components/brand/logo";
@@ -66,6 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Saltar al contenido
       </a>
       <TermsUpdateDialog />
+      <NewBadgeNotice />
       <Suspense fallback={<LoadingCover />}>
         <AuthGate />
       </Suspense>

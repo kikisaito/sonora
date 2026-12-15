@@ -7,6 +7,7 @@ import { validate } from "../../core/validate";
 import type { Viewer } from "../../core/viewer";
 import { resolveTrack, songIdsFor } from "../catalog";
 import { discardUpload, uploadImage, uploadVideo } from "../media";
+import { awardBadges } from "../badges";
 import { resolveGif } from "../gifs";
 import { hydratePosts, type PostView } from "./hydrate";
 import { createPostSchema, editPostSchema, type CreatePostInput, type EditPostInput, type StyleInput } from "./schemas";
@@ -100,6 +101,8 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
       await writeTextLinks(tx, post.id, d.description);
       return post.id;
     });
+    // Primera canción, Melómano, Ecléctico, Constante…
+    await awardBadges(viewer.id);
     return (await hydratePosts(viewer, [postId]))[0]!;
   } catch (e) {
     if (upload) await discardUpload(upload.path);

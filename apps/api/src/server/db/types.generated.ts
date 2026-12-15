@@ -39,7 +39,7 @@ export type ModerationAction = "change_role" | "delete_post" | "dismiss_report" 
 
 export type MusicProvider = "deezer" | "itunes";
 
-export type NotificationKind = "comment" | "follow" | "follow_accepted" | "follow_request" | "like" | "mention" | "save";
+export type NotificationKind = "badge" | "comment" | "follow" | "follow_accepted" | "follow_request" | "like" | "mention" | "save";
 
 export type PgbossJobState = "active" | "cancelled" | "completed" | "created" | "failed" | "retry";
 
@@ -209,7 +209,8 @@ export interface ModerationLog {
 }
 
 export interface Notifications {
-  actor_id: string;
+  actor_id: string | null;
+  badge: string | null;
   comment_id: string | null;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -658,10 +659,19 @@ export interface UserArtistAffinity {
   user_id: string;
 }
 
+export interface UserBadgeArt {
+  art: string;
+  badge: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface UserBadges {
   badge: string;
   granted_at: Generated<Timestamp>;
   granted_by: string | null;
+  seen_at: Timestamp | null;
+  source: Generated<string>;
   user_id: string;
 }
 
@@ -805,6 +815,7 @@ export interface DB {
   storage_deletions: StorageDeletions;
   two_factors: TwoFactors;
   user_artist_affinity: UserArtistAffinity;
+  user_badge_art: UserBadgeArt;
   user_badges: UserBadges;
   user_favorite_genres: UserFavoriteGenres;
   user_genre_affinity: UserGenreAffinity;

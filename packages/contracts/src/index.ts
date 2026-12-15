@@ -71,7 +71,7 @@ export interface Profile extends UserCard {
 
 // ───────────────────────── Insignias ─────────────────────────
 
-/** role: Dev o Moderación. granted: las da la cuenta dueña. earned: se ganan personalizando el perfil. */
+/** role: Dev o Moderación. granted: las da la cuenta dueña. earned: se ganan usando Sonora (se guardan). */
 export type BadgeKind = "role" | "granted" | "earned";
 export type GrantedBadge = "socio" | "fundador" | "artista" | "colaborador";
 
@@ -80,12 +80,29 @@ export interface Badge {
   kind: BadgeKind;
   label: string;
   description: string;
+  /** Chapa del catálogo con que se muestra: /chapas/<art>.webp */
+  art: string;
 }
 
-/** GET /api/me/badges: todas, con las que tengo y lo que me falta. */
+/** Una insignia con mi progreso: las que tengo y lo que me falta. */
 export interface BadgeProgress extends Badge {
   earned: boolean;
   hint: string | null;
+  earnedAt: IsoDate | null;
+}
+
+/** Una chapa del catálogo fijo (no se pueden subir). */
+export interface ChapaView {
+  id: string;
+  label: string;
+}
+
+/** GET /api/me/badges */
+export interface MyBadges {
+  badges: BadgeProgress[];
+  catalog: ChapaView[];
+  /** Conseguidas y sin ver: la web muestra «¡Nueva insignia!». POST /api/me/badges/seen las marca. */
+  unseen: Badge[];
 }
 
 /** GET/POST /api/staff/badges */
@@ -467,13 +484,16 @@ export interface CommentView {
   canDelete: boolean;
 }
 
-export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention";
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "badge";
 
 /** GET /api/me/notifications */
 export interface NotificationView {
   id: string;
   kind: NotificationKind;
-  actor: UserCard;
+  /** null en las de Sonora (insignias). */
+  actor: UserCard | null;
+  /** Insignia ganada u otorgada (kind "badge"). */
+  badge: { id: string; label: string; art: string } | null;
   post: { id: string; title: string; coverUrl: string | null } | null;
   comment: string | null;
   createdAt: IsoDate;

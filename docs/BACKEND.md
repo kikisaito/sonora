@@ -333,8 +333,11 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 **Sin tablas.** **API:** `getMetrics`, `listNewMembers`. Solo rol `dev` con MFA (API y BD: `is_staff` + rol). Conteos, altas y publicaciones por día (30 días, hora de CDMX), canciones más compartidas en publicaciones **públicas** y la lista de quién se unió (nombre, @usuario, avatar, fecha, publicaciones). Nunca correos, IP ni contenido privado. Cada consulta: `securityLog("staff_metrics_viewed")`; límite `staff.metrics`.
 
 ### 20. `badges` ✅: insignias
-**Dueño de:** `user_badges` (migración 0025). **API:** `badgesFor`, `myBadges`, `grantedBadgesOf`, `setGrantedBadge`.
-- De rol (calculadas): Dev y Moderación. Otorgadas por la cuenta dueña: Socio, Fundador, Artista, Colaborador (el trigger `user_badges_check` exige dev con MFA). Ganadas (calculadas): Con cara, Con estilo, Presentado, Con himno, Curador, Primera canción, Melómano, Conversador y Perfil completo.
+**Dueño de:** `user_badges` y `user_badge_art` (migraciones 0025 y 0026). **API:** `badgesFor`, `myBadges`, `awardBadges`, `awardRecentActivity`, `markBadgesSeen`, `setBadgeArt`, `grantedBadgesOf`, `setGrantedBadge`, `badgeLabel`.
+- De rol (calculadas): Dev y Moderación. Otorgadas por la cuenta dueña: Socio, Fundador, Artista, Colaborador (el trigger `user_badges_check` exige dev con MFA).
+- Ganadas (se guardan para siempre, `source = 'earned'`): Primera canción, Con identidad (foto, portada, color, presentación e himno), Curador (6 fichas), Melómano (25 canciones), Ecléctico (5 géneros), Constante (7 días distintos), Conversador (25 comentarios), Buen oído (10 me gusta en una publicación), Descubridor (5 descubrimientos gracias a ti) y Comunidad (10 seguidores). Los conteos paran en el umbral.
+- Cuándo se dan: `awardBadges` tras publicar, comentar, editar el perfil o las fotos y guardar el Space (nunca lanza); las que dependen de otras personas, el worker cada 10 min (`badges-award`). Al guardarse, el trigger `user_badges_notify` crea la notificación `kind: "badge"` (sin actor) y la web muestra «¡Nueva insignia!» hasta `POST /api/me/badges/seen`.
+- Chapas: cada insignia se muestra con una chapa del catálogo fijo `CHAPAS` (archivos en `apps/web/public/chapas/`, sin marcas ni personas reales). `setBadgeArt` solo acepta ids del catálogo y solo para insignias que la persona tiene.
 - En un perfil privado que no sigues solo salen las de rol y las otorgadas.
 
 ### Respuestas a comentarios

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "@/lib/api";
 import type { NotificationView, Page } from "@/lib/types";
+import { useMe } from "@/lib/hooks";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
 
@@ -17,6 +18,7 @@ const TEXT: Record<NotificationView["kind"], string> = {
   comment: "comentó tu publicación",
   reply: "respondió a tu comentario",
   mention: "te mencionó en una publicación",
+  badge: "",
 };
 
 function when(iso: string): string {
@@ -29,14 +31,16 @@ function when(iso: string): string {
 }
 
 /** Adónde lleva cada notificación. */
-function href(n: NotificationView): string {
+function href(n: NotificationView, me: string | null | undefined): string {
+  if (n.kind === "badge") return me ? `/u/${me}?insignias=1` : "/";
   if (n.kind === "follow_request") return "/settings";
   if (n.post) return `/p/${n.post.id}${n.kind === "comment" ? "#comentarios" : ""}`;
-  return `/u/${n.actor.username}`;
+  return n.actor ? `/u/${n.actor.username}` : "/";
 }
 
 export default function NotificationsPage() {
   const qc = useQueryClient();
+  const me = useMe().data;
   const q = useInfiniteQuery({
     queryKey: ["notifications"],
     initialPageParam: null as string | null,
@@ -63,13 +67,23 @@ export default function NotificationsPage() {
       <ul className="space-y-2">
         {items.map((n) => (
           <li key={n.id}>
-            <Link href={href(n)} className={`flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-white/[0.08] ${n.read ? "" : "bg-white/[0.06]"}`}>
-              <UserAvatar name={n.actor.displayName} url={n.actor.avatarUrl} size={42} />
+            <Link href={href(n, me?.username)} className={`flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-white/[0.08] ${n.read ? "" : "bg-white/[0.06]"}`}>
+              {n.badge ? (
+                <img src={`/chapas/${n.badge.art}.webp`} alt="" className="size-[42px] shrink-0 rounded-full" />
+              ) : n.actor ? (
+                <UserAvatar name={n.actor.displayName} url={n.actor.avatarUrl} size={42} />
+              ) : null}
               <div className="min-w-0 flex-1 text-sm">
-                <p>
-                  <span className="font-semibold">{n.actor.displayName}</span> {TEXT[n.kind]}
-                  {n.post?.title ? <span className="text-white/65"> «{n.post.title}»</span> : null}
-                </p>
+                {n.badge ? (
+                  <p>
+                    Ganaste la insignia <span className="font-semibold">{n.badge.label}</span>. Elige su chapa.
+                  </p>
+                ) : (
+                  <p>
+                    <span className="font-semibold">{n.actor?.displayName}</span> {TEXT[n.kind]}
+                    {n.post?.title ? <span className="text-white/65"> «{n.post.title}»</span> : null}
+                  </p>
+                )}
                 {n.comment && <p className="mt-0.5 truncate text-white/70">{n.comment}</p>}
                 <p className="mt-0.5 text-xs text-white/60">
                   {when(n.createdAt)}

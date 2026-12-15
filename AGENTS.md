@@ -106,7 +106,7 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 | `notifications` | Bandeja de notificaciones (las crean triggers) | notifications |
 | `gifs` | Buscador de GIPHY; resuelve el GIF elegido a partir de su id | — |
 | `metrics` | Panel de métricas de la cuenta dueña (solo conteos y datos públicos) | — |
-| `badges` | Insignias: de rol, otorgadas y ganadas personalizando el perfil | user_badges |
+| `badges` | Insignias: de rol, otorgadas y ganadas usando Sonora (con aviso), y la chapa elegida del catálogo | user_badges, user_badge_art |
 
 El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas programadas están en `src/worker/jobs.ts`.
 

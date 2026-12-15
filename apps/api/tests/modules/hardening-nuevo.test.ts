@@ -11,7 +11,7 @@ import { resetBreakers } from "@/server/core/http-client";
 import { resetLocalRateLimits } from "@/server/core/rate-limit";
 import { auth } from "@/server/modules/auth";
 import { isStale } from "@/server/modules/auth/two-factor-fresh";
-import { badgesFor, setGrantedBadge } from "@/server/modules/badges";
+import { awardBadges, badgesFor, setGrantedBadge } from "@/server/modules/badges";
 import { addComment, deleteComment, listComments } from "@/server/modules/comments";
 import { clearGifCache, resolveGif, searchGifs } from "@/server/modules/gifs";
 import { mp4DurationSeconds, webmDurationSeconds } from "@/server/modules/media";
@@ -219,7 +219,10 @@ describe("insignias y métricas", () => {
       .values(Array.from({ length: 400 }, (_, i) => ({ post_id: post.id, author_id: ana.id, body: `c${i}` })))
       .execute();
     const t0 = Date.now();
-    for (let i = 0; i < 20; i++) await badgesFor(ana.id, true);
+    for (let i = 0; i < 20; i++) {
+      await awardBadges(ana.id);
+      await badgesFor(ana.id, true);
+    }
     expect(Date.now() - t0).toBeLessThan(3000);
     expect((await badgesFor(ana.id, true)).map((b) => b.id)).toContain("conversador");
   });

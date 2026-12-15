@@ -1,3 +1,4 @@
+import { awardBadges } from "../badges";
 import { GIF_ID_RE, resolveGif, storedGifView } from "../gifs";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -278,6 +279,7 @@ export async function saveSpace(viewer: Viewer, input: SpaceInput): Promise<Prof
         .execute();
     }
   });
+  await awardBadges(viewer.id); // Curador
   const me = await db().selectFrom("users").select("username").where("id", "=", viewer.id).executeTakeFirstOrThrow();
   return getSpace(viewer, me.username!);
 }

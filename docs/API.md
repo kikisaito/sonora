@@ -142,7 +142,9 @@ Al publicar (`POST /api/posts`), `previewStartSec` (0–25) indica desde qué se
 | Método y ruta | Qué hace |
 |---------------|----------|
 | `POST /api/posts/:id/comments` | Con `parentId`, responde a ese comentario (un solo nivel) |
-| `GET /api/me/badges` | Todas las insignias con las que tengo y lo que me falta |
+| `GET /api/me/badges` | `MyBadges`: todas las insignias con mi progreso, el catálogo de chapas y las nuevas sin ver (antes comprueba si gané alguna) |
+| `POST /api/me/badges/seen` | Marca como vistas las nuevas (cierra «¡Nueva insignia!») |
+| `PUT /api/me/badges/art` | Elige la chapa de una insignia que tengo: `{ badge, art }`, solo del catálogo |
 | `GET /api/staff/metrics` | Métricas (solo rol dev con MFA) |
 | `GET /api/staff/members` | Quién se ha unido: nombre, @usuario y fecha (solo rol dev con MFA) |
 | `GET /api/staff/badges?username=` · `POST /api/staff/badges` | Ver, dar o quitar insignias especiales (`{ username, badge, granted }`) |

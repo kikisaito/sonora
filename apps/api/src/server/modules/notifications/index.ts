@@ -8,15 +8,19 @@ import { db } from "../../core/db";
 import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
 import { rateLimit } from "../../core/rate-limit";
 import type { Viewer } from "../../core/viewer";
+import { badgeLabel } from "../badges";
 import { getUserCards, type UserCard } from "../users";
 
 /** "reply": alguien respondió a tu comentario (en la BD es un "comment" cuyo comentario responde a uno tuyo). */
-export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention";
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "badge";
 
 export interface NotificationView {
   id: string;
   kind: NotificationKind;
-  actor: UserCard;
+  /** Quién lo hizo; null en las de Sonora (insignias). */
+  actor: UserCard | null;
+  /** Insignia ganada u otorgada (solo kind "badge"). */
+  badge: { id: string; label: string; art: string } | null;
   /** Publicación relacionada (me gusta, guardado, comentario, mención). */
   post: { id: string; title: string; coverUrl: string | null } | null;
   /** Texto del comentario (recortado). */
@@ -38,7 +42,8 @@ export async function listNotifications(viewer: Viewer, cursor?: string | null, 
     .leftJoin("songs as s", "s.id", "p.song_id")
     .leftJoin("comments as cm", "cm.id", "n.comment_id")
     .leftJoin("comments as parent", "parent.id", "cm.parent_id")
-    .select(["n.id", "n.kind", "n.actor_id", "n.post_id", "n.created_at as createdAt", "n.read_at", "s.title", "s.cover_url", "cm.body", "parent.author_id as parent_author"])
+    .leftJoin("user_badge_art as ba", (j) => j.onRef("ba.user_id", "=", "n.user_id").onRef("ba.badge", "=", "n.badge"))
+    .select(["n.id", "n.kind", "n.actor_id", "n.post_id", "n.created_at as createdAt", "n.read_at", "s.title", "s.cover_url", "cm.body", "parent.author_id as parent_author", "n.badge", "ba.art"])
     .where("n.user_id", "=", viewer.id)
     // Una mención en un post que ya no puedo ver deja de mostrarse
     .where((eb) => eb.or([eb("n.post_id", "is", null), eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("n.post_id")])]))
@@ -48,25 +53,29 @@ export async function listNotifications(viewer: Viewer, cursor?: string | null, 
     .limit(size + 1)
     .execute();
   const page = toPage(rows, size);
-  const cards = await getUserCards(page.items.map((r) => r.actor_id));
+  const cards = await getUserCards(page.items.flatMap((r) => (r.actor_id ? [r.actor_id] : [])));
   return {
     nextCursor: page.nextCursor,
     // Las de cuentas suspendidas o borradas no se muestran
-    items: page.items.flatMap((r) =>
-      cards.has(r.actor_id)
+    items: page.items.flatMap((r) => {
+      const badge = r.badge ? badgeLabel(r.badge, r.art) : null;
+      // Sin actor solo las de insignia (y solo si la insignia existe)
+      const ok = r.actor_id ? cards.has(r.actor_id) : Boolean(badge);
+      return ok
         ? [
             {
               id: r.id,
-              kind: r.kind === "comment" && r.parent_author === viewer.id ? ("reply" as const) : r.kind,
-              actor: cards.get(r.actor_id)!,
+              kind: r.kind === "comment" && r.parent_author === viewer.id ? ("reply" as const) : (r.kind as NotificationKind),
+              actor: r.actor_id ? cards.get(r.actor_id)! : null,
+              badge,
               post: r.post_id ? { id: r.post_id, title: r.title ?? "", coverUrl: r.cover_url } : null,
               comment: r.body ? (r.body.length > 140 ? `${r.body.slice(0, 139)}…` : r.body) : null,
               createdAt: r.createdAt,
               read: r.read_at !== null,
             },
           ]
-        : [],
-    ),
+        : [];
+    }),
   };
 }
 
@@ -74,11 +83,12 @@ export async function listNotifications(viewer: Viewer, cursor?: string | null, 
 export async function unreadCount(viewer: Viewer): Promise<{ unread: number }> {
   const r = await db()
     .selectFrom("notifications as n")
-    .innerJoin("users as a", "a.id", "n.actor_id")
+    .leftJoin("users as a", "a.id", "n.actor_id")
     .select((eb) => eb.fn.countAll<string>().as("n"))
     .where("n.user_id", "=", viewer.id)
     .where("n.read_at", "is", null)
-    .where("a.status", "=", "active")
+    // Las de insignia no tienen actor
+    .where((eb) => eb.or([eb("a.status", "=", "active"), eb("n.actor_id", "is", null)]))
     .executeTakeFirstOrThrow();
   return { unread: Math.min(Number(r.n), 99) };
 }

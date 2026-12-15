@@ -8,7 +8,7 @@
  */
 import type { GifPage } from "@/server/modules/gifs";
 import type { NewMember, StaffMetrics } from "@/server/modules/metrics";
-import type { Badge, BadgeProgress } from "@/server/modules/badges";
+import type { Badge, BadgeProgress, MyBadges } from "@/server/modules/badges";
 import type * as C from "@sonora/contracts";
 import type { ArtistInfo, Playable, SongInfo, TrackSearchResult } from "../modules/catalog";
 import type { CollectionItem, Discovery } from "../modules/interactions";
@@ -56,6 +56,7 @@ export const contractChecks = [
   ok<Conforms<Jsonify<NewMember>, C.NewMember>>(),
   ok<Conforms<Jsonify<BadgeProgress>, C.BadgeProgress>>(),
   ok<Conforms<Jsonify<Badge>, C.Badge>>(),
+  ok<Conforms<Jsonify<MyBadges>, C.MyBadges>>(),
   ok<Conforms<Jsonify<NotificationView>, C.NotificationView>>(),
   ok<Conforms<Jsonify<ArcoRequest>, C.ArcoRequest>>(),
   ok<Conforms<Jsonify<StaffArcoRequest>, C.StaffArcoRequest>>(),

@@ -14,6 +14,7 @@ import { processRecoQueue } from "../server/modules/reco";
 import { purgeDeactivatedAccounts, purgeExpiredUsernameReservations } from "../server/modules/users";
 import { purgeExpiredStatuses, purgeOrphanMedia } from "../server/modules/space";
 import { purgeOldNotifications } from "../server/modules/notifications";
+import { awardRecentActivity } from "../server/modules/badges";
 
 export interface JobDefinition {
   name: string;
@@ -37,6 +38,12 @@ export const JOBS: JobDefinition[] = [
       }
       return { processed };
     },
+  },
+  {
+    name: "badges-award",
+    cron: "*/10 * * * *",
+    description: "Da las insignias que dependen de otras personas (me gusta, seguidores, descubrimientos) a quien recibió algo hace poco",
+    run: async () => ({ awarded: await awardRecentActivity(15) }),
   },
   {
     name: "daily-purge",

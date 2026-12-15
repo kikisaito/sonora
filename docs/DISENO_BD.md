@@ -486,4 +486,7 @@ Dueño: módulo `privacy`. Detalle y justificación en [CUMPLIMIENTO.md](CUMPLIM
 | Tabla / columna | Reglas | Índices |
 |-----------------|--------|---------|
 | `comments.parent_id` | Un solo nivel y del mismo post (`comments_reply_check`); `ON DELETE CASCADE` | `comments_parent` (parcial) |
-| `user_badges` (`user_id`, `badge`, `granted_by`, `granted_at`) | `badge` ∈ socio, fundador, artista, colaborador; `user_badges_check`: quien la da es dev activo con MFA | PK `(user_id, badge)` |
+| `user_badges` (`user_id`, `badge`, `source`, `granted_by`, `granted_at`, `seen_at`) | `source` granted: `badge` ∈ socio, fundador, artista, colaborador y quien la da es dev activo con MFA; `source` earned: una de las 10 ganadas, sin `granted_by` y con la cuenta activa (`user_badges_check`). Al insertar avisa (`user_badges_notify`); al borrar, quita el aviso | PK `(user_id, badge)` |
+| `user_badge_art` (`user_id`, `badge`, `art`) (0026) | La chapa elegida; `art` con formato de id (el catálogo lo valida la API); `assert_active_actor` | PK `(user_id, badge)` |
+| `notifications` (0026) | `kind = 'badge'` con `badge` y sin `actor_id` (`notifications_badge_check`, `notifications_actor_check`); una por insignia (`notifications_once_badge`) | |
+| Índices para el worker de insignias (0026) | | `likes_recent`, `follows_recent_accepted`, `discoveries_recent` |

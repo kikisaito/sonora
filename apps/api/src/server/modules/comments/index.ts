@@ -14,6 +14,7 @@ import { validate } from "../../core/validate";
 import { isStaff, type Viewer } from "../../core/viewer";
 import { getVisiblePostRef } from "../posts";
 import { getUserCards, type UserCard } from "../users";
+import { awardBadges } from "../badges";
 import { resolveGif, storedGifView } from "../gifs";
 
 export const MAX_COMMENT_LENGTH = 500;
@@ -86,6 +87,7 @@ export async function addComment(viewer: Viewer, postId: string, input: CommentI
     .values({ post_id: postId, author_id: viewer.id, body, parent_id: parentId ?? null, ...gif })
     .returning(["id", "created_at"])
     .executeTakeFirstOrThrow();
+  await awardBadges(viewer.id);
   const card = (await getUserCards([viewer.id])).get(viewer.id)!;
   return { id: row.id, postId, body, parentId: parentId ?? null, gif: gif && storedGifView(gif), author: card, createdAt: row.created_at, canDelete: true };
 }

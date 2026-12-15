@@ -16,7 +16,9 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 const code = (c: string) => (e: unknown) => e instanceof AppError && e.code === c;
-const kinds = async (u: Parameters<typeof listNotifications>[0]) => (await listNotifications(u)).items.map((n) => `${n.kind}:${n.actor.username}`);
+/** Avisos de actividad: los de insignias (publicar da «Primera canción») se prueban aparte. */
+const activity = async (u: Parameters<typeof listNotifications>[0]) => (await listNotifications(u)).items.filter((n) => n.kind !== "badge");
+const kinds = async (u: Parameters<typeof listNotifications>[0]) => (await activity(u)).map((n) => `${n.kind}:${n.actor?.username}`);
 
 describe("comentarios", () => {
   it("se publican, se listan en orden, cuentan en el post y avisan al autor", async () => {
@@ -31,7 +33,7 @@ describe("comentarios", () => {
     ]);
     expect((await getPost(beto, p.id)).stats.comments).toBe(2);
     // El autor recibe el comentario de beto, no el suyo
-    const n = (await listNotifications(ana)).items;
+    const n = (await activity(ana));
     expect(n).toHaveLength(1);
     expect(n[0]).toMatchObject({ kind: "comment", actor: { id: beto.id }, comment: "¡Qué temazo!", post: { id: p.id } });
   });
@@ -64,7 +66,7 @@ describe("comentarios", () => {
     expect((await listComments(ana, p.id)).items).toEqual([]);
     expect((await getPost(ana, p.id)).stats.comments).toBe(0);
     // La notificación del comentario borrado desaparece
-    expect((await listNotifications(ana)).items).toEqual([]);
+    expect((await activity(ana))).toEqual([]);
   });
 
   it("una cuenta suspendida no puede comentar y sus comentarios no se muestran", async () => {
@@ -74,7 +76,7 @@ describe("comentarios", () => {
     await ownerQuery(`update users set status = 'suspended', suspended_at = now() where id = '${beto.id}'`);
     await expect(addComment(beto, p.id, { body: "después" })).rejects.toThrow();
     expect((await listComments(ana, p.id)).items).toEqual([]);
-    expect((await listNotifications(ana)).items).toEqual([]);
+    expect((await activity(ana))).toEqual([]);
   });
 });
 
@@ -125,16 +127,17 @@ describe("notificaciones", () => {
     const p = await publish(ana);
     await like(beto, p.id);
     await like(carla, p.id);
-    expect(await unreadCount(ana)).toEqual({ unread: 2 });
+    // Dos me gusta y el aviso de «Primera canción» (sin actor: también cuenta)
+    expect(await unreadCount(ana)).toEqual({ unread: 3 });
     await markAllRead(ana);
     expect(await unreadCount(ana)).toEqual({ unread: 0 });
-    expect((await listNotifications(ana)).items.every((n) => n.read)).toBe(true);
+    expect((await activity(ana)).every((n) => n.read)).toBe(true);
   });
 
   it("son privadas de cada persona", async () => {
     const [ana, beto, carla] = await Promise.all([createUser(), createUser(), createUser()]);
     await like(beto, (await publish(ana)).id);
-    expect((await listNotifications(carla)).items).toEqual([]);
+    expect((await activity(carla))).toEqual([]);
     expect(await unreadCount(carla)).toEqual({ unread: 0 });
   });
 });
