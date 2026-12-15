@@ -7,6 +7,7 @@ import type { PostView } from "@/lib/types";
 import { usePlayerMode } from "@/lib/hooks";
 import { usePlayer } from "@/stores/player";
 import { Button } from "@/components/ui/button";
+import { PostLyrics } from "./lyrics";
 
 const fmt = (s: number) =>
   Number.isFinite(s)
@@ -177,6 +178,7 @@ export function SongPanel({ post }: { post: PostView }) {
         {post.previewStartSec > 0 &&
           ` La publicación empieza en 0:${String(post.previewStartSec).padStart(2, "0")}.`}
       </p>
+      {post.hasLyrics && <PostLyrics postId={post.id} timeMs={active && mode === "preview" ? time * 1000 : null} />}
     </section>
   );
 }

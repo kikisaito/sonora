@@ -90,6 +90,7 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
           ...gif,
           description: d.description || null,
           preview_start_ms: d.previewStartSec * 1000,
+          lyrics_offset_ms: d.lyricsOffsetMs ?? null,
           visibility: d.visibility,
           audience_group_id: d.visibility === "group" ? d.audienceGroupId : null,
           audience_mode: d.visibility === "custom" ? d.audienceMode : null,
@@ -136,6 +137,7 @@ export async function editPost(viewer: Viewer, postId: string, input: EditPostIn
         .updateTable("posts")
         .set({
           ...(d.description !== undefined && { description: d.description || null }),
+          ...(d.lyricsOffsetMs !== undefined && { lyrics_offset_ms: d.lyricsOffsetMs }),
           visibility,
           audience_group_id: visibility === "group" ? (d.audienceGroupId ?? p.audience_group_id) : null,
           audience_mode: visibility === "custom" ? (d.audienceMode ?? p.audience_mode) : null,

@@ -39,6 +39,10 @@ export interface PostView {
   hashtags: string[];
   /** Segundo de la vista previa en el que empieza a sonar. */
   previewStartSec: number;
+  /** Quien publicó marcó dónde empieza la letra: GET /api/posts/:id/lyrics. */
+  hasLyrics: boolean;
+  /** Milisegundo de la canción que suena al inicio de la vista previa (para editarlo). */
+  lyricsOffsetMs: number | null;
   stats: { likes: number; plays: number; saves: number | null; comments: number };
   viewer: { liked: boolean; saved: boolean; isAuthor: boolean };
   /** Solo para el autor. */
@@ -61,7 +65,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
     .leftJoin("provider_tracks as pt", "pt.id", "p.track_id")
     .select([
       "p.id", "p.author_id", "p.song_id", "p.image_path", "p.description", "p.visibility", "p.audience_group_id",
-      "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count", "s.comment_count", "p.preview_start_ms",
+      "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count", "s.comment_count", "p.preview_start_ms", "p.lyrics_offset_ms",
       "so.title", "so.album_title", "so.cover_url", "pt.provider", "pt.provider_url", "pt.provider_track_id",
       "p.card_theme", "p.card_color", "p.card_layout", "p.text_style", "p.sticker",
       "p.video_path", "p.gif_id", "p.gif_url", "p.gif_width", "p.gif_height",
@@ -139,6 +143,8 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
           .map((m) => ({ start: m.start_offset, length: m.length, userId: m.mentioned_user_id, username: m.username! })),
         hashtags: tags.filter((t) => t.post_id === p.id).map((t) => t.tag),
         previewStartSec: Math.round(p.preview_start_ms / 1000),
+        hasLyrics: p.lyrics_offset_ms !== null,
+        lyricsOffsetMs: p.lyrics_offset_ms,
         stats: { likes: p.like_count, plays: p.play_count, saves: isAuthor ? p.save_count : null, comments: p.comment_count },
         viewer: { liked: likedSet.has(p.id), saved: savedSet.has(p.id), isAuthor },
         audience: isAuthor ? { visibility: p.visibility, groupId: p.audience_group_id, mode: p.audience_mode } : null,

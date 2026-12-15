@@ -33,12 +33,13 @@ sonora/
             │ (Next.js, solo /api)      │──────▶│ S3: fotos y vídeos       │
             ├──────────────────────────┤──────▶│ Resend: correo           │
             │ Railway · sonora-worker   │──────▶│ Deezer · iTunes · GIPHY  │
-            │ (pg-boss: tareas)         │──────▶│ Google (inicio de sesión)│
+            │ (pg-boss: tareas)         │──────▶│ LRCLIB (letras)          │
+            │                           │──────▶│ Google (inicio de sesión)│
             └──────────────────────────┘        └──────────────────────────┘
 ```
 
 - **Web (Vercel):** sirve las pantallas y las imágenes fijas (chapas de insignias, iconos). Reenvía `/api/*` a Railway: para el navegador web y API son **el mismo origen**, así que la cookie de sesión es de primera parte. Las direcciones `*.vercel.app` redirigen (308) a `sonora.kikisait0.me` (`lib/canonical.ts`).
-- **API (Railway, `sonora-api`):** las 74 rutas HTTP. Es lo único que toca la base de datos, el almacenamiento y los servicios externos.
+- **API (Railway, `sonora-api`):** las 76 rutas HTTP. Es lo único que toca la base de datos, el almacenamiento y los servicios externos.
 - **Worker (Railway, `sonora-worker`):** antes de arrancar aplica las migraciones (dbmate), ajusta el rol de mínimo privilegio y asigna el staff. Después ejecuta las tareas programadas (`src/worker/jobs.ts`): recomendaciones cada 5 min, insignias cada 10 min, limpieza del almacenamiento cada hora, purgas diarias, particiones de reproducciones y disponibilidad del catálogo.
 - **Orden de despliegue:** primero el worker (migraciones) y después la API. La web se despliega sola desde `main`.
 - **En local:** la web en `localhost:3000` llama a la API en `localhost:4000` directamente (CORS); Postgres, S3 (RustFS) y correo (Mailpit) en Docker.
@@ -60,16 +61,16 @@ Arquitectura en capas. Cada capa solo conoce a la de abajo:
 
 | Capa | Dónde | Responsabilidad | No puede |
 |------|-------|-----------------|----------|
-| **Entrada HTTP** | `src/app/api/**/route.ts` (74 rutas), `src/proxy.ts` | Traducir HTTP: nivel de acceso, leer el cuerpo, llamar a **un** caso de uso y devolver JSON. Proxy: CORS, tamaño máximo del cuerpo (21 MB en las rutas con vídeo), límites por IP con la IP real del visitante (`core/ip-guard.ts`) | Tener reglas de negocio ni consultas a la BD |
+| **Entrada HTTP** | `src/app/api/**/route.ts` (76 rutas), `src/proxy.ts` | Traducir HTTP: nivel de acceso, leer el cuerpo, llamar a **un** caso de uso y devolver JSON. Proxy: CORS, tamaño máximo del cuerpo (21 MB en las rutas con vídeo), límites por IP con la IP real del visitante (`core/ip-guard.ts`) | Tener reglas de negocio ni consultas a la BD |
 | **Transversal HTTP** | `src/server/http/route.ts` | El envoltorio `route(access, fn)`: sesión, origen (CSRF), errores seguros, `no-store` | Saber de módulos concretos |
 | **Casos de uso y dominio** | `src/server/modules/<módulo>/` | Reglas de negocio y validación (Zod). Cada módulo expone su API pública en `index.ts` | Leer cookies o cabeceras (recibe un `Viewer`); importar de `src/app` |
 | **Acceso a datos** | dentro de cada módulo (Kysely) + reglas SQL en `db/migrations` | Cada tabla tiene **un único módulo dueño** que escribe en ella. La privacidad se decide en la BD (`can_view_post`, `can_view_profile`) | Escribir en tablas de otro módulo |
 | **Infraestructura** | `src/server/core` (env, db, errores, límites, logs, salud, `http-client.ts`), adaptadores en módulos (`catalog/providers`, `media`, `mail`, `gifs`) | Conexiones; terceros solo con `fetchJson` (tiempo límite, tamaño máximo y cortacircuitos) | Tener reglas de negocio |
 | **Worker** | `src/worker` | Tareas programadas (pg-boss) que llaman a los mismos módulos | Saltarse los módulos |
 
-**Los 20 módulos:** `auth`, `users`, `social`, `catalog`, `media`, `posts`, `interactions`, `playback`, `feed`, `reco`, `search`, `moderation`, `space`, `mail`, `privacy`, `comments`, `notifications`, `gifs`, `metrics` y `badges`. Qué tablas es dueño cada uno: [AGENTS.md](../AGENTS.md) y [BACKEND.md](BACKEND.md).
+**Los 21 módulos:** `auth`, `users`, `social`, `catalog`, `media`, `posts`, `interactions`, `playback`, `feed`, `reco`, `search`, `moderation`, `space`, `mail`, `privacy`, `comments`, `notifications`, `gifs`, `metrics`, `badges` y `lyrics`. Qué tablas es dueño cada uno: [AGENTS.md](../AGENTS.md) y [BACKEND.md](BACKEND.md).
 
-**Por qué el acceso a datos va dentro de cada módulo** y no en una capa de "repositorios" aparte: con 20 módulos y un único dueño por tabla, separar repositorios duplicaría cada consulta sin ganar aislamiento. El límite que importa (nadie más toca mis tablas) ya lo impone la regla del módulo dueño. Si un módulo crece mucho, se le añade un `repository.ts` interno sin cambiar su `index.ts`.
+**Por qué el acceso a datos va dentro de cada módulo** y no en una capa de "repositorios" aparte: con 21 módulos y un único dueño por tabla, separar repositorios duplicaría cada consulta sin ganar aislamiento. El límite que importa (nadie más toca mis tablas) ya lo impone la regla del módulo dueño. Si un módulo crece mucho, se le añade un `repository.ts` interno sin cambiar su `index.ts`.
 
 **Puertos y adaptadores donde hay terceros:** la música entra por la interfaz `MusicProvider` (Deezer e iTunes son adaptadores intercambiables); el correo por `mail` (API de Resend o SMTP); las imágenes y vídeos por `media` (S3); los GIF por `gifs` (GIPHY, solo con el id: nunca se acepta una URL del cliente). Cambiar de proveedor no toca los casos de uso.
 
@@ -91,7 +92,7 @@ Identidad visual y reglas de estilo: [identidad/README.md](identidad/README.md) 
 
 ## 4. La base de datos (PostgreSQL)
 
-- **Esquema en SQL puro**, en `apps/api/db/migrations` (26 migraciones, unas 50 tablas). Nunca se edita una migración publicada; después de cambiar el esquema se regeneran los tipos (`npm run db:types`). Detalle de cada tabla: [DISENO_BD.md](DISENO_BD.md).
+- **Esquema en SQL puro**, en `apps/api/db/migrations` (27 migraciones, unas 50 tablas). Nunca se edita una migración publicada; después de cambiar el esquema se regeneran los tipos (`npm run db:types`). Detalle de cada tabla: [DISENO_BD.md](DISENO_BD.md).
 - **Áreas:** cuentas y sesiones; perfil, insignias y chapas; seguir y grupos de audiencia; catálogo canónico (canciones, artistas, géneros, pistas del proveedor); publicaciones con foto, vídeo o GIF; me gusta, guardados, reproducciones y comentarios con respuestas; notificaciones; feed y recomendaciones; Space; moderación; privacidad (consentimientos, preferencias, ARCO); límites de peticiones.
 - **Reglas en la propia BD** (no se reimplementan en TypeScript):
   - Privacidad: `can_view_post`, `can_view_profile` y `posts.is_discoverable` filtran toda consulta de posts o perfiles.

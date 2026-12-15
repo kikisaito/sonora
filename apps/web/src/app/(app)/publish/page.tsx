@@ -13,6 +13,7 @@ import { usePlayer } from "@/stores/player";
 import { PostCard } from "@/components/post/post-card";
 import { DEFAULT_STYLE, PostStylePicker } from "@/components/post/post-style";
 import { EmbedPlayer } from "@/components/post/embed-player";
+import { LyricsPicker, lyricsOffset } from "@/components/post/lyrics";
 import { audiencePayload, VisibilityPicker, type Audience } from "@/components/post/visibility-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +39,8 @@ function PublishForm() {
   const [track, setTrack] = useState<TrackSearchResult | null>(null);
   // Segundo de la vista previa de 30 s en el que empezará a sonar el post
   const [startSec, setStartSec] = useState(0);
+  // Línea de la letra que suena al empezar (opcional): null = sin letra
+  const [lyricLine, setLyricLine] = useState<number | null>(null);
   const [description, setDescription] = useState("");
   // Lo que acompaña a la canción: foto, vídeo corto o GIF (como mucho uno)
   const [image, setImage] = useState<File | null>(null);
@@ -124,7 +127,7 @@ function PublishForm() {
       const form = new FormData();
       form.set(
         "data",
-        JSON.stringify({ provider: track.provider, providerTrackId: track.providerTrackId, description: description || null, style, previewStartSec: startSec, gifId: gif?.id ?? null, ...audiencePayload(audience) }),
+        JSON.stringify({ provider: track.provider, providerTrackId: track.providerTrackId, description: description || null, style, previewStartSec: startSec, lyricsOffsetMs: lyricsOffset(lyricLine, startSec), gifId: gif?.id ?? null, ...audiencePayload(audience) }),
       );
       if (image) form.set("image", image);
       if (video) form.set("video", video);
@@ -155,6 +158,8 @@ function PublishForm() {
         mentions: [],
         hashtags: [],
         previewStartSec: startSec,
+        hasLyrics: false,
+        lyricsOffsetMs: null,
         stats: { likes: 0, plays: 0, saves: null, comments: 0 },
         viewer: { liked: false, saved: false, isAuthor: false },
         audience: null,
@@ -215,6 +220,7 @@ function PublishForm() {
               stopPreview();
               setTrack(null);
               setStartSec(0);
+              setLyricLine(null);
             }}
             aria-label="Cambiar de canción"
           >
@@ -246,6 +252,7 @@ function PublishForm() {
           </p>
         </div>
       )}
+      {track && <LyricsPicker source={{ provider: track.provider, trackId: track.providerTrackId }} value={lyricLine} onChange={setLyricLine} />}
       {track && mode === "embed" && track.embedUrl && (
         <div className="overflow-hidden rounded-xl">
           <EmbedPlayer url={track.embedUrl} title={track.title} compact />

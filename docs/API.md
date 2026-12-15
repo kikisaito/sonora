@@ -137,6 +137,14 @@ Al publicar (`POST /api/posts`), `previewStartSec` (0–25) indica desde qué se
 | `PUT /api/me/space` | Una ficha `photo` puede llevar `gifId` en lugar de `mediaId` |
 | `GET /api/config` | Incluye `gifs: true` si hay clave de GIPHY |
 
+## Letras (LRCLIB)
+
+| Método y ruta | Qué hace |
+|---------------|----------|
+| `GET /api/lyrics?songId=` · `?provider=&trackId=` | Letra completa con tiempos, para elegir con qué línea empieza el fragmento (`{ lyrics: LyricsView \| null }`) |
+| `GET /api/posts/:id/lyrics` | Solo las líneas del fragmento de la publicación, con los tiempos en la vista previa |
+| `POST /api/posts` · `PATCH /api/posts/:id` | Aceptan `lyricsOffsetMs` (opcional; `null` quita la letra) |
+
 ## Respuestas, insignias y panel de la cuenta dueña
 
 | Método y ruta | Qué hace |

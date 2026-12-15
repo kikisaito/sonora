@@ -272,6 +272,9 @@ export interface PostView {
   hashtags: string[];
   /** Segundo de la vista previa (0–25) en el que empieza a sonar. */
   previewStartSec: number;
+  /** Quien publicó marcó dónde empieza la letra: GET /api/posts/:id/lyrics. */
+  hasLyrics: boolean;
+  lyricsOffsetMs: number | null;
   stats: { likes: number; plays: number; saves: number | null; comments: number };
   viewer: { liked: boolean; saved: boolean; isAuthor: boolean };
   /** Solo para el autor. */
@@ -498,4 +501,19 @@ export interface NotificationView {
   comment: string | null;
   createdAt: IsoDate;
   read: boolean;
+}
+
+// ───────────────────────── Letras (LRCLIB) ─────────────────────────
+
+/** Una línea de la letra: `t` en milisegundos (en la canción completa o, en un post, en la vista previa). */
+export interface LyricLine {
+  t: number;
+  text: string;
+}
+
+/** GET /api/lyrics (letra completa para elegir el inicio) y GET /api/posts/:id/lyrics (solo el fragmento). */
+export interface LyricsView {
+  lines: LyricLine[];
+  source: "LRCLIB";
+  sourceUrl: string;
 }

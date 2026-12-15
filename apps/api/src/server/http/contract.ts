@@ -7,6 +7,7 @@
  * encajar con el contrato, `npm run typecheck` falla aquí.
  */
 import type { GifPage } from "@/server/modules/gifs";
+import type { LyricsView } from "@/server/modules/lyrics";
 import type { NewMember, StaffMetrics } from "@/server/modules/metrics";
 import type { Badge, BadgeProgress, MyBadges } from "@/server/modules/badges";
 import type * as C from "@sonora/contracts";
@@ -57,6 +58,7 @@ export const contractChecks = [
   ok<Conforms<Jsonify<BadgeProgress>, C.BadgeProgress>>(),
   ok<Conforms<Jsonify<Badge>, C.Badge>>(),
   ok<Conforms<Jsonify<MyBadges>, C.MyBadges>>(),
+  ok<Conforms<Jsonify<LyricsView>, C.LyricsView>>(),
   ok<Conforms<Jsonify<NotificationView>, C.NotificationView>>(),
   ok<Conforms<Jsonify<ArcoRequest>, C.ArcoRequest>>(),
   ok<Conforms<Jsonify<StaffArcoRequest>, C.StaffArcoRequest>>(),

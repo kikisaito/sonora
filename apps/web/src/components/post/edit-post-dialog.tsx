@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { audiencePayload, VisibilityPicker, type Audience } from "./visibility-picker";
 import { DEFAULT_STYLE, PostStylePicker } from "./post-style";
+import { LyricsPicker, lyricsOffset } from "./lyrics";
 
 /** Editar texto, estilo y visibilidad (la canción y la foto no cambian). */
 export function EditPostDialog({
@@ -31,6 +32,8 @@ export function EditPostDialog({
   });
   const [style, setStyle] = useState<PostStyle>(post.style ?? DEFAULT_STYLE);
   const [saving, setSaving] = useState(false);
+  // La línea guardada es el inicio de la letra + el segundo en que empieza la publicación
+  const [lyricLine, setLyricLine] = useState<number | null>(post.lyricsOffsetMs === null ? null : post.lyricsOffsetMs + post.previewStartSec * 1000);
 
   async function save() {
     setSaving(true);
@@ -38,7 +41,7 @@ export function EditPostDialog({
       const payload = audiencePayload(audience);
       // Sin tocar la lista personalizada si no se eligieron personas nuevas
       if (audience.visibility === "custom" && !audience.audienceUsers?.length) delete (payload as { audienceUserIds?: unknown }).audienceUserIds;
-      const updated = await api<PostView>(`/api/posts/${post.id}`, { method: "PATCH", body: { description, style, ...payload } });
+      const updated = await api<PostView>(`/api/posts/${post.id}`, { method: "PATCH", body: { description, style, lyricsOffsetMs: lyricsOffset(lyricLine, post.previewStartSec), ...payload } });
       onSaved(updated);
       toast.success("Publicación actualizada");
       onOpenChange(false);
@@ -61,6 +64,7 @@ export function EditPostDialog({
           <Textarea id="edit-desc" value={description} maxLength={280} onChange={(e) => setDescription(e.target.value)} />
           <div className="text-right text-xs text-muted-foreground">{description.length}/280</div>
         </div>
+        <LyricsPicker source={{ songId: post.song.id }} value={lyricLine} onChange={setLyricLine} />
         <PostStylePicker value={style} onChange={setStyle} />
         <VisibilityPicker value={audience} onChange={setAudience} />
         <DialogFooter>

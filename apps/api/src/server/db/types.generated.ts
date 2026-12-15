@@ -476,6 +476,7 @@ export interface Posts {
   id: Generated<string>;
   image_path: string | null;
   is_discoverable: Generated<boolean>;
+  lyrics_offset_ms: number | null;
   preview_start_ms: Generated<number>;
   song_id: string;
   sticker: string | null;
@@ -610,6 +611,13 @@ export interface SongArtists {
 export interface SongGenres {
   genre_id: number;
   song_id: string;
+}
+
+export interface SongLyrics {
+  fetched_at: Generated<Timestamp>;
+  lines: Json | null;
+  song_id: string;
+  source: string | null;
 }
 
 export interface Songs {
@@ -810,6 +818,7 @@ export interface DB {
   sessions: Sessions;
   song_artists: SongArtists;
   song_genres: SongGenres;
+  song_lyrics: SongLyrics;
   songs: Songs;
   space_media: SpaceMedia;
   storage_deletions: StorageDeletions;

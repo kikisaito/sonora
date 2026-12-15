@@ -22,6 +22,9 @@ export const styleSchema = z
   .refine((s) => s.theme !== "color" || Boolean(s.color), "Elige un color para la tarjeta");
 export type StyleInput = z.output<typeof styleSchema>;
 
+/** Milisegundo de la canción completa que suena al inicio de la vista previa (lo marca quien publica eligiendo una línea de la letra). null = sin letra. */
+const lyricsOffsetMs = z.number().int("Inicio de la letra no válido").min(-600_000).max(3_600_000).nullish();
+
 const audience = {
   visibility: z.enum(["public", "followers", "group", "custom"]).default("public"),
   /** Obligatorio con visibility = "group". */
@@ -49,6 +52,7 @@ export const createPostSchema = z
     previewStartSec: z.number().int("El inicio debe ser un segundo entero").min(0).max(25, "El inicio puede ser como máximo el segundo 25").default(0),
     /** GIF de GIPHY en lugar de foto o vídeo: solo el id (la URL la resuelve el servidor). */
     gifId: z.string().regex(/^[A-Za-z0-9]{1,40}$/, "GIF no válido").nullish(),
+    lyricsOffsetMs,
     ...audience,
   })
   .superRefine(checkAudience);
@@ -58,6 +62,7 @@ export const editPostSchema = z
   .object({
     description,
     style: styleSchema.optional(),
+    lyricsOffsetMs,
     ...audience,
     // Sin valor por defecto: si no se envía, la visibilidad no cambia
     visibility: z.enum(["public", "followers", "group", "custom"]).optional(),

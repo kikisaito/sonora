@@ -73,3 +73,13 @@ Esto **no** resuelve los conflictos de fondo de la tabla.
 | Límites de la clave gratuita (beta: pocas peticiones por hora) | Caché en memoria de 10 min por búsqueda y por id, y límite `gif.search` de 30 por minuto y usuario. Para más tráfico hay que pedir a GIPHY la clave de producción |
 
 Seguridad: el cliente solo envía el **id** del GIF; la API lo consulta a GIPHY y guarda la URL que GIPHY devuelve, tras comprobar que es `https://media*.giphy.com`. La BD repite esa comprobación con un `CHECK`. Sin `GIPHY_API_KEY`, el buscador no aparece (`/api/config` → `gifs: false`).
+
+## LRCLIB (letras sincronizadas)
+
+Las letras salen de [LRCLIB](https://lrclib.net), una base de letras sincronizadas gratuita, sin clave y aportada por la comunidad. Módulo `lyrics` de la API.
+
+- **Riesgo aceptado (decisión del 16/12/2026):** las letras tienen derechos de autor y LRCLIB no tiene licencia de las editoriales. Para reducirlo, una publicación **solo muestra las líneas de su fragmento de 30 s** (nunca la letra completa), con atribución y enlace a LRCLIB, y la canción completa sigue enlazada al proveedor. Quien publica ve la letra completa solo para elegir dónde empieza. Si Sonora crece, la alternativa con licencia es Musixmatch (de pago para letras sincronizadas).
+- **Qué se envía:** título, artista, álbum y duración de la canción. Ningún dato de personas.
+- **Llamadas:** solo con `fetchJson` (tiempo límite, tamaño máximo y cortacircuitos). Se guarda la letra por canción en `song_lyrics`; si no hay, se vuelve a buscar pasada una semana. Varias peticiones a la vez por la misma canción hacen una sola búsqueda.
+- **Sincronización:** Deezer e iTunes no dicen en qué parte de la canción empieza su vista previa, así que quien publica toca la línea que suena al empezar su publicación (`posts.lyrics_offset_ms`). Es opcional: sin marcarla, la publicación no tiene letra.
+- **Texto de terceros:** se limpia (controles, bidi, invisibles) y se acota a 400 líneas de 200 caracteres.

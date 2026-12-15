@@ -340,5 +340,11 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 - Chapas: cada insignia se muestra con una chapa del catálogo fijo `CHAPAS` (archivos en `apps/web/public/chapas/`, sin marcas ni personas reales). `setBadgeArt` solo acepta ids del catálogo y solo para insignias que la persona tiene.
 - En un perfil privado que no sigues solo salen las de rol y las otorgadas.
 
+### 21. `lyrics` ✅: letras sincronizadas (LRCLIB)
+**Dueño de:** `song_lyrics` (migración 0027). **API:** `lyricsForSong`, `lyricsForPicker`, `lyricsForPost`, `parseLrc`, `clipLines`.
+- `lyricsForPicker` (`GET /api/lyrics`): letra completa con tiempos para elegir la línea de inicio al publicar o editar (límite `catalog.search`).
+- `lyricsForPost` (`GET /api/posts/:id/lyrics`): solo las líneas del fragmento de 30 s, con los tiempos ya en la vista previa; exige `can_view_post` y que el post tenga `lyrics_offset_ms`.
+- `posts.lyrics_offset_ms` lo escribe el módulo `posts` (`createPost`, `editPost`); `PostView` trae `hasLyrics` y `lyricsOffsetMs`. Detalle del proveedor: [PROVEEDORES.md](PROVEEDORES.md).
+
 ### Respuestas a comentarios
 `comments.parent_id` (migración 0024), un solo nivel y del mismo post (trigger `comments_reply_check`). El autor del comentario recibe un aviso que la API presenta como `kind: "reply"`; el autor del post, «comentó tu publicación» (nunca dos avisos a la misma persona).

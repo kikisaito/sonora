@@ -490,3 +490,10 @@ Dueño: módulo `privacy`. Detalle y justificación en [CUMPLIMIENTO.md](CUMPLIM
 | `user_badge_art` (`user_id`, `badge`, `art`) (0026) | La chapa elegida; `art` con formato de id (el catálogo lo valida la API); `assert_active_actor` | PK `(user_id, badge)` |
 | `notifications` (0026) | `kind = 'badge'` con `badge` y sin `actor_id` (`notifications_badge_check`, `notifications_actor_check`); una por insignia (`notifications_once_badge`) | |
 | Índices para el worker de insignias (0026) | | `likes_recent`, `follows_recent_accepted`, `discoveries_recent` |
+
+## 15. Letras (migración 0027)
+
+| Tabla / columna | Reglas | Índices |
+|-----------------|--------|---------|
+| `song_lyrics` (`song_id`, `lines`, `source`, `fetched_at`) | Caché por canción. `lines` es un arreglo JSON de `{ t, text }` (como mucho 400) o NULL si LRCLIB no la tiene; `source` = `lrclib` cuando hay letra | PK `song_id` (borrado en cascada con la canción) |
+| `posts.lyrics_offset_ms` | Milisegundo de la canción completa que suena al inicio de la vista previa (entre −10 min y 1 h). NULL = sin letra | |
