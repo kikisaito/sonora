@@ -9,6 +9,7 @@ import { api, errorMessage } from "@/lib/api";
 import type { GifView, PostStyle, PostView, TrackSearchResult } from "@/lib/types";
 import { useGifsEnabled, useMe, usePlayerMode } from "@/lib/hooks";
 import { GifPicker } from "@/components/gif/gif-picker";
+import { usePlayer } from "@/stores/player";
 import { PostCard } from "@/components/post/post-card";
 import { DEFAULT_STYLE, PostStylePicker } from "@/components/post/post-style";
 import { EmbedPlayer } from "@/components/post/embed-player";
@@ -95,6 +96,24 @@ function PublishForm() {
     a.src = r.previewUrl;
     void a.play();
     setPreviewing(r.providerTrackId);
+  }
+
+  /** Suena la preview de la canción elegida desde el segundo indicado (la línea de inicio). */
+  function playFrom(sec: number) {
+    const a = audio.current;
+    if (!a || !track?.previewUrl) return;
+    // Que no suenen dos cosas a la vez
+    const player = usePlayer.getState();
+    if (player.playing) player.toggle();
+    if (a.src.split("#")[0] !== track.previewUrl) a.src = `${track.previewUrl}#t=${sec}`;
+    else a.currentTime = sec;
+    if (a.paused) void a.play().catch(() => setPreviewing(null));
+    setPreviewing(track.providerTrackId);
+  }
+
+  function stopPreview() {
+    audio.current?.pause();
+    setPreviewing(null);
   }
 
   async function submit(e: React.FormEvent) {
@@ -193,6 +212,7 @@ function PublishForm() {
             variant="ghost"
             size="icon"
             onClick={() => {
+              stopPreview();
               setTrack(null);
               setStartSec(0);
             }}
@@ -208,24 +228,21 @@ function PublishForm() {
             <label htmlFor="inicio" className="text-sm font-semibold">
               Empieza en 0:{String(startSec).padStart(2, "0")}
             </label>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                const a = audio.current;
-                if (!a || !track.previewUrl) return;
-                a.src = `${track.previewUrl}#t=${startSec}`;
-                void a.play();
-                setPreviewing(track.providerTrackId);
-              }}
-            >
-              Escuchar desde aquí
+            <Button type="button" size="sm" variant="secondary" onClick={() => (previewing === track.providerTrackId ? stopPreview() : playFrom(startSec))}>
+              {previewing === track.providerTrackId ? <PauseIcon /> : <PlayIcon />}
+              {previewing === track.providerTrackId ? "Pausar" : "Escuchar"}
             </Button>
           </div>
-          <input id="inicio" type="range" min={0} max={25} step={1} value={startSec} onChange={(e) => setStartSec(Number(e.target.value))} className="w-full accent-white" />
+          <input id="inicio" type="range" min={0} max={25} step={1} value={startSec} onChange={(e) => {
+              const sec = Number(e.target.value);
+              setStartSec(sec);
+              // Suena desde ahí mientras mueves la línea, sin pulsar nada más
+              playFrom(sec);
+            }}
+            className="w-full accent-white"
+          />
           <p className="text-xs text-white/65">
-            Deezer e iTunes solo dan un fragmento de 30 segundos de cada canción. Elige desde qué momento de ese fragmento empieza a sonar tu publicación.
+            Deezer e iTunes solo dan un fragmento de 30 segundos de cada canción. Mueve la línea: la canción suena desde ese punto y así empezará tu publicación.
           </p>
         </div>
       )}

@@ -22,7 +22,8 @@ export function useGenres() {
 }
 
 function usePublicConfig() {
-  return useQuery({ queryKey: ["config"], queryFn: () => api<PublicConfig>("/api/config"), staleTime: Infinity });
+  // Se vuelve a pedir cada 5 min (y al volver a la pestaña): así aparece una función nueva, como los GIF, sin recargar
+  return useQuery({ queryKey: ["config"], queryFn: () => api<PublicConfig>("/api/config"), staleTime: 5 * 60_000 });
 }
 
 /** "preview" (nuestro reproductor) o "embed" (reproductores oficiales). Mientras carga, null. */
