@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { PauseIcon, PlayIcon, PlusIcon, SearchIcon } from "lucide-react";
+import { ClockIcon, PauseIcon, PlayIcon, PlusIcon, SearchIcon, XIcon } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import type { SearchResults, TrackSearchResult } from "@/lib/types";
 import { PostCard } from "@/components/post/post-card";
 import { UserAvatar } from "@/components/app/user-avatar";
+import { useMe } from "@/lib/hooks";
+import { addRecent, clearRecent, removeRecent, useRecentSearches } from "@/lib/recent-searches";
 
 function Section({ title, children, show }: { title: string; children: React.ReactNode; show: boolean }) {
   if (!show) return null;
@@ -130,16 +132,63 @@ function Results() {
   );
 }
 
+/** Sin búsqueda: las recientes de este dispositivo (se guardan al abrir un resultado). */
+function RecentList() {
+  const userId = useMe().data?.id;
+  const list = useRecentSearches(userId);
+  if (!list.length) return <p className="text-muted-foreground">Escribe al menos 2 letras: los resultados aparecen mientras escribes.</p>;
+  return (
+    <section aria-labelledby="recientes">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 id="recientes" className="text-sm font-semibold text-white/65">
+          Búsquedas recientes
+        </h2>
+        <button
+          type="button"
+          onClick={() => {
+            clearRecent(userId);
+          }}
+          className="rounded-full px-3 py-1 text-sm text-white/65 hover:bg-white/10 hover:text-white"
+        >
+          Borrar
+        </button>
+      </div>
+      <ul className="space-y-1">
+        {list.map((r) => (
+          <li key={r.href} className="flex items-center gap-2 rounded-2xl hover:bg-white/[0.06]">
+            <Link href={r.href} onClick={() => addRecent(userId, r)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
+              <ClockIcon className="size-4 shrink-0 text-white/60" />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{r.label}</span>
+                <span className="block truncate text-xs text-white/60">{r.detail}</span>
+              </span>
+            </Link>
+            <button type="button" aria-label={`Quitar «${r.label}» de recientes`} onClick={() => removeRecent(userId, r.href)} className="mr-2 rounded-full p-2 text-white/60 hover:bg-white/10 hover:text-white">
+              <XIcon className="size-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Found({ q }: { q: string }) {
+  const userId = useMe().data?.id;
   const r = useQuery({ queryKey: ["search", q], queryFn: () => api<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`), enabled: q.length >= 2, placeholderData: keepPreviousData });
-  if (q.length < 2) return <p className="text-muted-foreground">Escribe al menos 2 letras: los resultados aparecen mientras escribes.</p>;
+  if (q.length < 2) return <RecentList />;
   if (r.isPending) return <p className="text-muted-foreground">Buscando…</p>;
   if (r.isError) return <p className="text-muted-foreground">{errorMessage(r.error)}</p>;
   const d = r.data;
   const nothing = !d.songs.length && !d.artists.length && !d.users.length && !d.hashtags.length && !d.posts.length;
 
   return (
-    <div>
+    <div onClickCapture={(e) => {
+      // Abrir un resultado lo guarda en las búsquedas recientes
+      const a = (e.target as HTMLElement).closest("a");
+      const href = a?.getAttribute("href");
+      if (a && href?.startsWith("/") && !href.startsWith("/publish")) addRecent(userId, { label: (a.textContent ?? "").trim().slice(0, 80) || q, detail: `Buscaste «${q}»`, href });
+    }}>
       <h1 className="mb-8 font-display text-5xl tracking-tight">Resultados para “{q}”</h1>
       {nothing && <p className="mb-8 text-muted-foreground">Nadie en Sonora ha compartido algo así todavía. Mira el catálogo y sé quien lo publique.</p>}
       <Section title="Personas" show={d.users.length > 0}>

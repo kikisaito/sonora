@@ -3,9 +3,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { HashIcon, Loader2Icon, MicIcon, SearchIcon } from "lucide-react";
+import { ClockIcon, HashIcon, Loader2Icon, MicIcon, SearchIcon, XIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import type { SearchResults } from "@/lib/types";
+import { useMe } from "@/lib/hooks";
+import { addRecent, clearRecent, readRecent, removeRecent, type RecentSearch } from "@/lib/recent-searches";
 import { UserAvatar } from "./user-avatar";
 
 interface Suggestion {
@@ -94,6 +96,8 @@ export function SearchSuggest({
   above?: boolean;
 }) {
   const router = useRouter();
+  const userId = useMe().data?.id;
+  const [recent, setRecent] = useState<RecentSearch[]>([]);
   const listId = useId();
   const box = useRef<HTMLFormElement>(null);
   const [q, setQ] = useState("");
@@ -109,9 +113,12 @@ export function SearchSuggest({
   });
   const items = term.length >= 2 && r.data ? toSuggestions(r.data) : [];
   const all = { key: "all", href: `/search?q=${encodeURIComponent(q.trim())}` };
-  // La última opción siempre es «ver todos los resultados»
-  const count = items.length + 1;
-  const show = open && q.trim().length >= 2;
+  const typing = q.trim().length >= 2;
+  // Sin escribir nada: las búsquedas recientes de este dispositivo
+  const showRecent = open && !q.trim() && recent.length > 0;
+  // Escribiendo: la última opción siempre es «ver todos los resultados»
+  const count = showRecent ? recent.length : items.length + 1;
+  const show = (open && typing) || showRecent;
 
   // Cerrar al hacer clic fuera
   useEffect(() => {
@@ -123,7 +130,8 @@ export function SearchSuggest({
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
-  function go(href: string) {
+  function go(href: string, remember?: RecentSearch) {
+    if (remember) addRecent(userId, remember);
     setOpen(false);
     setActive(-1);
     setQ("");
@@ -154,8 +162,10 @@ export function SearchSuggest({
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
+        if (showRecent && active >= 0) return go(recent[active]!.href, recent[active]);
         if (q.trim().length < 2) return;
-        go(active >= 0 && active < items.length ? items[active].href : all.href);
+        const s = active >= 0 && active < items.length ? items[active]! : null;
+        go(s ? s.href : all.href, s ? { label: s.label, detail: s.detail, href: s.href } : { label: q.trim(), detail: "Búsqueda", href: all.href });
       }}
     >
       <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -166,11 +176,15 @@ export function SearchSuggest({
           setOpen(true);
           setActive(-1);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          setRecent(readRecent(userId));
+          setOpen(true);
+        }}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
         aria-label="Buscar"
         role="combobox"
+        aria-haspopup="listbox"
         aria-expanded={show}
         aria-controls={listId}
         aria-autocomplete="list"
@@ -181,14 +195,60 @@ export function SearchSuggest({
       {loading && <Loader2Icon className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-white/55" />}
       {show && (
         <ul id={listId} role="listbox" aria-label="Coincidencias" className={`glass-strong absolute inset-x-0 z-50 ${above ? "bottom-full mb-2 max-h-[55vh]" : "top-12 max-h-[70vh]"} overflow-y-auto rounded-[22px] p-1.5 shadow-2xl`}>
-          {items.map((s, i) => (
+          {showRecent && (
+            <>
+              <li role="presentation" className="flex items-center justify-between px-3 pb-1 pt-1.5 text-xs font-semibold text-white/60">
+                Búsquedas recientes
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearRecent(userId);
+                    setRecent([]);
+                  }}
+                  className="rounded-full px-2 py-0.5 hover:bg-white/10 hover:text-white"
+                >
+                  Borrar
+                </button>
+              </li>
+              {recent.map((s, i) => (
+                <li
+                  key={s.href}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={active === i}
+                  onPointerEnter={() => setActive(i)}
+                  onClick={() => go(s.href, s)}
+                  className={`flex cursor-pointer items-center gap-3 rounded-2xl px-3 py-2 ${active === i ? "bg-white text-black" : ""}`}
+                >
+                  <ClockIcon className="size-4 shrink-0 opacity-70" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{s.label}</span>
+                    <span className={`block truncate text-xs ${active === i ? "text-black/60" : "text-white/60"}`}>{s.detail}</span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Quitar «${s.label}» de recientes`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setRecent(removeRecent(userId, s.href));
+                      setActive(-1);
+                    }}
+                    className="rounded-full p-1 opacity-70 hover:bg-black/10 hover:opacity-100"
+                  >
+                    <XIcon className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </>
+          )}
+          {typing && items.map((s, i) => (
             <li
               key={s.key}
               id={`${listId}-${i}`}
               role="option"
               aria-selected={active === i}
               onPointerEnter={() => setActive(i)}
-              onClick={() => go(s.href)}
+              onClick={() => go(s.href, { label: s.label, detail: s.detail, href: s.href })}
               className={`flex cursor-pointer items-center gap-3 rounded-2xl px-2 py-1.5 ${active === i ? "bg-white text-black" : ""}`}
             >
               <span className="shrink-0">{s.icon}</span>
@@ -198,20 +258,20 @@ export function SearchSuggest({
               </span>
             </li>
           ))}
-          {term.length >= 2 && r.isSuccess && !items.length && !loading && <li className="px-3 py-2 text-sm text-white/60">Sin coincidencias todavía</li>}
-          <li
+          {typing && term.length >= 2 && r.isSuccess && !items.length && !loading && <li className="px-3 py-2 text-sm text-white/60">Sin coincidencias todavía</li>}
+          {typing && <li
             id={`${listId}-${items.length}`}
             role="option"
             aria-selected={active === items.length}
             onPointerEnter={() => setActive(items.length)}
-            onClick={() => go(all.href)}
+            onClick={() => go(all.href, { label: q.trim(), detail: "Búsqueda", href: all.href })}
             className={`flex cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 text-sm ${active === items.length ? "bg-white text-black" : "text-white/80"}`}
           >
             <SearchIcon className="size-4 shrink-0" />
             <span className="min-w-0 truncate">
               Ver todos los resultados de «{q.trim()}»
             </span>
-          </li>
+          </li>}
         </ul>
       )}
     </form>
