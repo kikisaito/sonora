@@ -387,7 +387,7 @@ Cada capa solo conoce a la de abajo.
 flowchart TB
   subgraph Entrada HTTP
     P["proxy.ts<br/>CORS · tamaño del cuerpo · límite por IP · 404 fuera de /api"]
-    R["app/api/**/route.ts (62 rutas)<br/>una línea por ruta: route(acceso, caso de uso)"]
+    R["app/api/**/route.ts (74 rutas)<br/>una línea por ruta: route(acceso, caso de uso)"]
   end
   subgraph Transversal HTTP
     RT["http/route.ts<br/>sesión → Viewer · CSRF (Origin) · errores seguros · no-store"]
@@ -603,16 +603,17 @@ Identidad v2 «Vidrio»: blanco y negro, superficies de vidrio (`.glass`, `.glas
 
 ```mermaid
 flowchart LR
-  U([Navegador]) --> V["Vercel<br/>web (Next.js)"]
+  U(["Navegador<br/>sonora.kikisait0.me"]) --> V["Vercel<br/>web (Next.js)"]
   V -->|"/api/* reenviado"| RA["Railway: sonora-api"]
   RW["Railway: sonora-worker<br/>migraciones + tareas"] --> PG
   RA --> PG[("Railway: Postgres")]
   RA --> B[("Railway: bucket sonora-media")]
-  RA --> ML["Railway: sonora-mail<br/>(Mailpit de pruebas)"]
+  RA --> EX["Resend · Deezer · iTunes<br/>GIPHY · Google"]
   RW --> B
 ```
 
-- **Modo mismo origen:** la web reenvía `/api/*` a la API. El navegador solo ve un dominio, así que la cookie de sesión funciona aunque Vercel y Railway sean sitios distintos. Con un dominio propio (`musica.kikisait0.me` y `api.musica.kikisait0.me`) se puede usar el modo de dos orígenes con CORS.
-- **Worker:** antes de arrancar aplica las migraciones, crea el usuario de mínimo privilegio de la API y, en pruebas, siembra los datos demo.
-- **Correo de pruebas:** Mailpit con panel protegido por contraseña, para leer los correos de verificación mientras no haya Resend configurado.
+- **Dominio propio:** `https://sonora.kikisait0.me` (CNAME a Vercel). Las direcciones `*.vercel.app` redirigen ahí (308).
+- **Modo mismo origen:** la web reenvía `/api/*` a la API. El navegador solo ve un dominio, así que la cookie de sesión es de primera parte aunque Vercel y Railway sean sitios distintos. La IP real del visitante llega en `x-vercel-forwarded-for`.
+- **Worker:** antes de arrancar aplica las migraciones, ajusta el rol de mínimo privilegio de la API y asigna el staff; después ejecuta las tareas programadas (recomendaciones, insignias, limpiezas). Se despliega antes que la API.
+- **Correo:** API de Resend con el dominio verificado.
 - Dónde está todo y cómo configurarlo: [CONFIGURACION.md](CONFIGURACION.md) y [ARQUITECTURA.md](ARQUITECTURA.md).
