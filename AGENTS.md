@@ -81,7 +81,7 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 15. **Hooks de Better Auth**: un solo `before` y un solo `after` en `auth/auth.ts`; cada medida (bloqueo por cuenta, contraseñas filtradas) es una función en su archivo que esos hooks llaman.
 16. **Atribución del proveedor**: todo lo que reproduce una preview muestra de dónde viene y enlaza a la canción completa (ver `docs/PROVEEDORES.md`).
 17. **Dos modos de reproducción** (`PLAYER_MODE`, `catalog/embed.ts`): cualquier pantalla nueva que suene debe funcionar en los dos. En `embed` ninguna URL de preview sale del servidor y las URLs de iframe solo se construyen con `embedUrl()`.
-18. **Identidad visual v2 «Vidrio»** (`docs/identidad/README.md`): blanco y negro; superficies con `.glass` / `.glass-strong`, huecos con `.aurora`; lo activo en blanco sólido con texto negro (`bg-white text-black`); títulos con `.font-display` (Bricolage Grotesque compacta). Sin colores sueltos salvo el tono del perfil que elige cada persona. Sin etiquetas en MAYÚSCULAS, separadores «·» ni hover animado en cada tarjeta (skills frontend-design).
+18. **Identidad visual v2 «Vidrio»** (`docs/identidad/README.md`): blanco y negro; superficies con `.glass` / `.glass-strong`, huecos con `.aurora`; lo activo en blanco sólido con texto negro (`bg-white text-black`); títulos con `.font-display` (Bricolage Grotesque compacta). Sin colores sueltos salvo el tono del perfil que elige cada persona. Sin etiquetas en MAYÚSCULAS ni separadores «·» (skills frontend-design). El movimiento (hover de botones y de las tarjetas de canción) sigue las reglas de la guía de identidad.
 
 ## Mapa de módulos (`src/server/modules/`)
 
