@@ -8,6 +8,7 @@ import { authClient, authErrorMessage } from "@/lib/auth-client";
 import { useGoogleSignIn } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 
 export default function RegisterPage() {
@@ -50,7 +51,7 @@ export default function RegisterPage() {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="password">Contraseña</Label>
-        <Input id="password" type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={form.password} onChange={set("password")} />
+        <PasswordInput id="password" required minLength={12} maxLength={128} autoComplete="new-password" value={form.password} onChange={set("password")} />
         <p className="text-xs text-muted-foreground">Al menos 12 caracteres. Una frase larga es más segura que símbolos raros.</p>
       </div>
       {error && (

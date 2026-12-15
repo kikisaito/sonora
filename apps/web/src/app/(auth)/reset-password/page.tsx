@@ -5,7 +5,7 @@ import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import { authClient, authErrorMessage } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 
 function ResetForm() {
@@ -30,7 +30,7 @@ function ResetForm() {
       <h1 className="font-display text-4xl leading-tight">Nueva contraseña</h1>
       <div className="space-y-1.5">
         <Label htmlFor="password">Contraseña nueva</Label>
-        <Input id="password" type="password" required minLength={12} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordInput id="password" required minLength={12} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
