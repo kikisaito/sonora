@@ -68,7 +68,8 @@ function LoopVideo({ src }: { src: string }) {
  */
 export function SpaceTileView({ tile, interactive = true, className = "" }: { tile: Tile; interactive?: boolean; className?: string }) {
   const color = colorLook(tile);
-  const shell = `relative flex h-full min-h-0 flex-col overflow-hidden rounded-[22px] ${THEME[tile.theme]} ${color.textClass ?? ""} ${className}`;
+  // Al ver el Space (no al editarlo), las fichas se elevan al pasar el cursor como las tarjetas de canción
+  const shell = `relative flex h-full min-h-0 flex-col overflow-hidden rounded-[22px] ${interactive ? "card-lift" : ""} ${THEME[tile.theme]} ${color.textClass ?? ""} ${className}`;
   const veil = color.veil && <span className="pointer-events-none absolute inset-0" style={{ background: color.veil }} />;
 
   if (tile.kind === "photo" || tile.kind === "video") {

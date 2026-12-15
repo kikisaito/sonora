@@ -137,7 +137,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
   return (
     <article
       inert={preview || undefined}
-      className={`group/card mb-5 break-inside-avoid overflow-hidden rounded-[28px] ring-1 ${preview || embedOpenByDefault ? "" : "post-card-lift"} ${look.className}`}
+      className={`group/card mb-5 break-inside-avoid overflow-hidden rounded-[28px] ring-1 ${preview || embedOpenByDefault ? "" : "card-lift"} ${look.className}`}
       style={look.style}
     >
       {quote ? (

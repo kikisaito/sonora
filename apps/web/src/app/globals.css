@@ -225,18 +225,18 @@
 }
 
 /*
- * Tarjetas de canción en los muros (pedido del cliente, 15/12/2026): al pasar
+ * Tarjetas de canción en los muros y fichas del Space (pedido del cliente, 15/12/2026): al pasar
  * el cursor se elevan y se iluminan; al salir bajan con un desvanecido pausado.
  * Solo desplazamiento y sombra (no recalculan la página); solo con ratón.
  * La sombra incluye el borde de 1 px (ring-1) que la tarjeta ya tenía.
  */
-.post-card-lift {
+.card-lift {
   transition:
     translate 450ms cubic-bezier(0.4, 0, 0.2, 1),
     box-shadow 450ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (hover: hover) {
-  .post-card-lift:hover {
+  .card-lift:hover {
     translate: 0 -6px;
     box-shadow:
       0 0 0 1px rgb(255 255 255 / 0.18),
