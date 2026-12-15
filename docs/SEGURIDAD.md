@@ -1,7 +1,7 @@
 # Sonora — Seguridad
 
 > Versión 1.6 · 14/12/2026 · Cumplimiento LFPDPPP (consentimiento trazable, ARCO, cifrado AES-256), SAST/DAST, estrés de los módulos nuevos y optimización (§15)
-> Versión 1.5 · 14/12/2026 · Hardening de API, web y Docker; subidas de fotos, GIFs y vídeos (§14)
+> Versión 1.6 · 15/12/2026 (hardening de lo nuevo al final) · antes 1.5 · 14/12/2026 · Hardening de API, web y Docker; subidas de fotos, GIFs y vídeos (§14)
 > Versión 1.4 · 13/12/2026 · Web y API separadas: CORS, CSRF por origen de la web, CSP propia de cada app (§13)
 > Versión 1.3 · 13/12/2026 · CSP con nonce, bloqueo por cuenta, contraseñas filtradas y passkeys (§11); nginx y MFA verificados en real
 > Versión 1.2 · 12/12/2026 · Anti-DoS (§7), inyección SQL en profundidad y mínimo privilegio (§8), MFA (§9)
@@ -431,3 +431,19 @@ Las cuentas creadas con Google no tienen contraseña de Sonora, y Better Auth pe
 
 **Riesgo que queda:** quien llame directamente a la dirección de Railway (sin pasar por Vercel) puede inventar `x-vercel-forwarded-for` y repartir sus intentos entre IP falsas. Sigue frenado por el bloqueo por cuenta (10 fallos → 15 min) y por los límites por usuario. Para cerrarlo del todo: que la API solo acepte peticiones de Vercel con un secreto compartido (transformación de cabeceras de Vercel) o un dominio propio para la API detrás de Cloudflare.
 
+
+### Hardening de lo nuevo: vídeos, GIF, respuestas, insignias y métricas (15/12/2026)
+
+Revisión módulo por módulo de lo añadido el 14 y 15/12, con escenarios no previstos, entradas hostiles y concurrencia (`tests/modules/hardening-nuevo.test.ts`, 18 casos; `name-change.test.ts`).
+
+| # | Módulo | Hallazgo | Corrección |
+|---|--------|----------|------------|
+| 1 | media (vídeos) | La duración de un MP4 se leía solo de `mvhd`: un archivo con esa cabecera manipulada (5 s) y una pista de 10 min pasaba el límite de 60 s | Se toma la mayor entre `mvhd` y el `mdhd` de cada pista; se rechazan los MP4 fragmentados (`moof`/`mvex`, su duración no está en la cabecera) y los de duración 0 |
+| 2 | media (vídeos) | Los **WebM no tenían ningún límite de duración** | `webmDurationSeconds` lee Segment › Info › Duration × TimecodeScale; un WebM sin duración se rechaza con un mensaje que sugiere MP4 |
+| 3 | media | Robustez de los analizadores | 3500 archivos mutados o aleatorios: nunca cuelgan ni lanzan, y nunca devuelven una duración no finita (< 5 s en total) |
+| 4 | gifs | 25 personas buscando lo mismo a la vez hacían 25 llamadas a GIPHY (la clave gratuita admite ~100 por hora) | Las peticiones iguales en curso se comparten (una sola llamada); nuevo tope por persona `gif.search.hour` (150/h) además del de 30/min |
+| 5 | badges | Cada visita a un perfil contaba **todos** los comentarios y posts de esa persona | Se cuenta solo hasta 10 (el umbral más alto): el coste no crece con la actividad |
+| 6 | auth (2FA) | Con `allowPasswordless`, en una cuenta de Google una **sesión robada** bastaba para quitar el segundo factor, ver el secreto TOTP o generar códigos de respaldo | `auth/two-factor-fresh.ts` (hook `before`): en cuentas sin contraseña, esas rutas exigen una sesión creada hace menos de 10 min; si no, 403 `STALE_SESSION` y `securityLog` |
+| 7 | web | Un cambio de nombre o de foto de otra persona no se veía hasta recargar (la web no volvía a pedir datos al volver a la pestaña) | `refetchOnWindowFocus` activado (los muros no, para no reordenarse); la configuración pública se renueva cada 5 min |
+
+Verificado sin cambios: responder mientras se borra el comentario nunca deja respuestas huérfanas y el contador cuadra; 50 comentarios a la vez; respuestas en un post privado que no ves, con un `parentId` de otro post, inventado o mal formado; borrar el post con su hilo; dar la misma insignia 15 veces a la vez (queda una); un `Viewer` falsificado no da insignias ni escribiendo directo en la tabla (trigger); el panel de métricas frena a partir de 20 por minuto. La API ya devolvía el nombre nuevo en posts, comentarios, avisos, perfil y búsqueda (`name-change.test.ts`).

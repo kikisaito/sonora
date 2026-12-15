@@ -6,6 +6,7 @@ import { env } from "../../core/env";
 import { clientIpHeaders } from "../../core/ip-guard";
 import { sendPasswordResetEmail, sendVerificationEmail } from "../mail";
 import { purgeUnverifiedUser, sendWelcomeIfNeeded } from "./accounts";
+import { requireFreshSessionFor2fa } from "./two-factor-fresh";
 import { createAuthMiddleware } from "better-auth/api";
 import { signUpResponse } from "./signup-privacy";
 import { rejectBreachedPassword } from "./breach";
@@ -58,6 +59,7 @@ function createAuth() {
       before: createAuthMiddleware(async (ctx) => {
         await lockoutBefore(ctx.path, ctx.body);
         await rejectBreachedPassword(ctx.path, ctx.body);
+        await requireFreshSessionFor2fa(ctx);
       }),
       after: createAuthMiddleware(async (ctx) => {
         await lockoutAfter(ctx.path, ctx.body, ctx.context.returned);

@@ -12,6 +12,7 @@
  * En un perfil privado que no sigues solo se ven las de rol y las otorgadas:
  * las de actividad dirían cuánto publica.
  */
+import { sql } from "kysely";
 import { z } from "zod";
 import { db } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
@@ -73,15 +74,20 @@ const EARNED: { id: string; label: string; description: string; hint: string; te
 const COMPLETE = { id: "perfil-completo", label: "Perfil completo", description: "Personalizó todo su perfil", hint: "Consigue Con cara, Con estilo, Presentado, Con himno y Curador" };
 const PROFILE_PARTS = ["con-cara", "con-estilo", "presentado", "con-himno", "curador"];
 
+/** Umbral más alto de las insignias que cuentan cosas. */
+const CAP = 10;
+
 async function facts(userIds: string[]): Promise<Map<string, Facts & { role: string }>> {
   if (!userIds.length) return new Map();
   const rows = await db()
     .selectFrom("users as u")
     .select(["u.id", "u.role", "u.avatar_path", "u.banner_path", "u.accent_color", "u.bio", "u.anthem_song_id"])
-    .select((eb) => [
-      eb.selectFrom("profile_tiles as t").select((e) => e.fn.countAll<string>().as("n")).whereRef("t.user_id", "=", "u.id").as("tiles"),
-      eb.selectFrom("posts as p").select((e) => e.fn.countAll<string>().as("n")).whereRef("p.author_id", "=", "u.id").where("p.deleted_at", "is", null).as("posts"),
-      eb.selectFrom("comments as c").select((e) => e.fn.countAll<string>().as("n")).whereRef("c.author_id", "=", "u.id").as("comments"),
+    .select(() => [
+      // Solo se cuenta hasta el umbral más alto (10): una cuenta con miles de
+      // comentarios no hace más cara cada visita a su perfil
+      sql<string>`(select count(*) from (select 1 from profile_tiles t where t.user_id = u.id limit ${CAP}) x)`.as("tiles"),
+      sql<string>`(select count(*) from (select 1 from posts p where p.author_id = u.id and p.deleted_at is null limit ${CAP}) x)`.as("posts"),
+      sql<string>`(select count(*) from (select 1 from comments c where c.author_id = u.id limit ${CAP}) x)`.as("comments"),
     ])
     .where("u.id", "in", userIds)
     .execute();

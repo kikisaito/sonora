@@ -22,6 +22,7 @@ export const authClient = createAuthClient({
 
 /** Traduce los códigos de error de Better Auth a mensajes en español. */
 const MESSAGES: Record<string, string> = {
+  STALE_SESSION: "Por seguridad, cierra sesión y vuelve a entrar para cambiar la verificación en dos pasos.",
   INVALID_EMAIL_OR_PASSWORD: "Email o contraseña incorrectos",
   EMAIL_NOT_VERIFIED: "Confirma tu correo antes de entrar (revisa tu bandeja)",
   USER_ALREADY_EXISTS: "Revisa tu correo para continuar",

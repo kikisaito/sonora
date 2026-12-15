@@ -20,6 +20,8 @@ export const LIMITS = {
   "catalog.search": { max: 60, windowSec: 60 },
   /** Buscar GIF en GIPHY (la clave gratuita admite pocas búsquedas por hora: además hay caché). */
   "gif.search": { max: 30, windowSec: 60 },
+  /** Tope por hora: una sola persona no puede agotar la cuota de GIPHY de todo Sonora. */
+  "gif.search.hour": { max: 150, windowSec: 3600 },
   "upload": { max: 30, windowSec: 3600 },
   "profile": { max: 60, windowSec: 3600 },
   "feed": { max: 240, windowSec: 60 },

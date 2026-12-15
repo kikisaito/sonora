@@ -108,18 +108,29 @@ function toView(g: GiphyGif): GifView | null {
 const CACHE_MS = 10 * 60_000;
 const CACHE_MAX = 500;
 const cache = new Map<string, { at: number; value: unknown }>();
+// La misma búsqueda pedida a la vez por muchas personas llama a GIPHY una sola vez
+const inflight = new Map<string, Promise<unknown>>();
 async function cached<T>(k: string, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(k);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value as T;
-  const value = await load();
-  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
-  cache.set(k, { at: Date.now(), value });
-  return value;
+  const pending = inflight.get(k);
+  if (pending) return pending as Promise<T>;
+  const p = load()
+    .then((value) => {
+      cache.delete(k);
+      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
+      cache.set(k, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => inflight.delete(k));
+  inflight.set(k, p);
+  return p;
 }
 
 /** Solo para pruebas. */
 export function clearGifCache(): void {
   cache.clear();
+  inflight.clear();
 }
 
 function toPage(
@@ -141,6 +152,7 @@ export async function searchGifs(
   offset = 0,
 ): Promise<GifPage> {
   await rateLimit("gif.search", viewer.id);
+  await rateLimit("gif.search.hour", viewer.id);
   const text = String(q ?? "")
     .normalize("NFKC")
     .replace(/\s+/g, " ")

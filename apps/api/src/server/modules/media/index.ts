@@ -176,42 +176,118 @@ export function sniffVideoType(buf: Buffer): VideoType | null {
 }
 
 /**
- * Duración en segundos de un MP4/MOV leyendo la caja moov/mvhd.
- * null si no se encuentra (archivo mal formado).
+ * Duración en segundos de un MP4/MOV: la mayor entre la de la película (mvhd)
+ * y la de cada pista (mdhd), para que una cabecera que miente no cuele un
+ * vídeo largo. null si el archivo está mal formado, si dura 0 o si es un MP4
+ * fragmentado (moof), cuya duración real no está en la cabecera.
  */
 export function mp4DurationSeconds(buf: Buffer): number | null {
-  const find = (start: number, end: number, type: string): [number, number] | null => {
+  const children = (start: number, end: number): { type: string; body: number; end: number }[] | null => {
+    const out: { type: string; body: number; end: number }[] = [];
     let off = start;
     while (off + 8 <= end) {
       let size = buf.readUInt32BE(off);
       let header = 8;
       if (size === 1) {
         if (off + 16 > end) return null;
-        size = Number(buf.readBigUInt64BE(off + 8));
+        const big = buf.readBigUInt64BE(off + 8);
+        if (big > BigInt(end - off)) return null;
+        size = Number(big);
         header = 16;
       } else if (size === 0) size = end - off;
       if (size < header || off + size > end) return null;
-      if (buf.toString("ascii", off + 4, off + 8) === type) return [off + header, off + size];
+      out.push({ type: buf.toString("latin1", off + 4, off + 8), body: off + header, end: off + size });
       off += size;
+      if (out.length > 10_000) return null;
     }
-    return null;
+    return out;
   };
-  const moov = find(0, buf.length, "moov");
-  if (!moov) return null;
-  const mvhd = find(moov[0], moov[1], "mvhd");
-  if (!mvhd) return null;
-  const [p, end] = mvhd;
-  const version = buf[p];
-  if (version === 1) {
-    if (p + 32 > end) return null;
-    const timescale = buf.readUInt32BE(p + 20);
-    const duration = Number(buf.readBigUInt64BE(p + 24));
+  // Cajas de versión 0/1 con timescale y duration (mvhd y mdhd comparten el formato)
+  const timed = (p: number, end: number): number | null => {
+    const version = buf[p];
+    if (version === 1) {
+      if (p + 32 > end) return null;
+      const timescale = buf.readUInt32BE(p + 20);
+      const duration = Number(buf.readBigUInt64BE(p + 24));
+      return timescale ? duration / timescale : null;
+    }
+    if (p + 20 > end) return null;
+    const timescale = buf.readUInt32BE(p + 12);
+    const duration = buf.readUInt32BE(p + 16);
     return timescale ? duration / timescale : null;
+  };
+  const top = children(0, buf.length);
+  if (!top || top.some((b) => b.type === "moof")) return null;
+  const moov = top.find((b) => b.type === "moov");
+  if (!moov) return null;
+  const inMoov = children(moov.body, moov.end);
+  const mvhd = inMoov?.find((b) => b.type === "mvhd");
+  if (!inMoov || !mvhd || inMoov.some((b) => b.type === "mvex")) return null;
+  let seconds = timed(mvhd.body, mvhd.end);
+  if (seconds === null) return null;
+  for (const trak of inMoov.filter((b) => b.type === "trak")) {
+    const mdia = children(trak.body, trak.end)?.find((b) => b.type === "mdia");
+    const mdhd = mdia && children(mdia.body, mdia.end)?.find((b) => b.type === "mdhd");
+    const d = mdhd ? timed(mdhd.body, mdhd.end) : null;
+    if (d !== null) seconds = Math.max(seconds, d);
   }
-  if (p + 20 > end) return null;
-  const timescale = buf.readUInt32BE(p + 12);
-  const duration = buf.readUInt32BE(p + 16);
-  return timescale ? duration / timescale : null;
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+/**
+ * Duración en segundos de un WebM (Segment > Info > Duration × TimecodeScale).
+ * null si no la declara (por ejemplo, grabaciones en directo) o está mal formado.
+ */
+export function webmDurationSeconds(buf: Buffer): number | null {
+  const vint = (off: number, keepMarker: boolean): { value: number; len: number; unknown: boolean } | null => {
+    if (off >= buf.length) return null;
+    const first = buf[off]!;
+    let len = 1;
+    while (len <= 8 && !(first & (0x80 >> (len - 1)))) len++;
+    if (len > 8 || off + len > buf.length) return null;
+    let value = keepMarker ? first : first & (0xff >> len);
+    let allOnes = value === 0xff >> len;
+    for (let i = 1; i < len; i++) {
+      value = value * 256 + buf[off + i]!;
+      if (buf[off + i] !== 0xff) allOnes = false;
+    }
+    return { value, len, unknown: !keepMarker && allOnes };
+  };
+  const walk = (start: number, end: number, visit: (id: number, body: number, end: number) => boolean | void): void => {
+    let off = start;
+    let guard = 0;
+    while (off < end && guard++ < 10_000) {
+      const id = vint(off, true);
+      if (!id) return;
+      const size = vint(off + id.len, false);
+      if (!size) return;
+      const body = off + id.len + size.len;
+      const stop = size.unknown ? end : Math.min(end, body + size.value);
+      if (body > end) return;
+      if (visit(id.value, body, stop) === true) return;
+      if (size.unknown) return;
+      off = stop;
+    }
+  };
+  let seconds: number | null = null;
+  walk(0, buf.length, (id, body, end) => {
+    if (id !== 0x18538067) return; // Segment
+    walk(body, end, (cid, cbody, cend) => {
+      if (cid === 0x1f43b675) return true; // Cluster: la cabecera ya pasó
+      if (cid !== 0x1549a966) return; // Info
+      let scale = 1_000_000;
+      let duration: number | null = null;
+      walk(cbody, cend, (iid, ibody, iend) => {
+        const n = iend - ibody;
+        if (iid === 0x2ad7b1 && n >= 1 && n <= 8) scale = buf.readUIntBE(ibody, Math.min(n, 6));
+        if (iid === 0x4489) duration = n === 4 ? buf.readFloatBE(ibody) : n === 8 ? buf.readDoubleBE(ibody) : null;
+      });
+      if (duration !== null) seconds = (duration * scale) / 1e9;
+      return true;
+    });
+    return true;
+  });
+  return seconds !== null && Number.isFinite(seconds) && seconds > 0 ? seconds : null;
 }
 
 /**
@@ -256,12 +332,13 @@ export async function uploadVideo(ownerId: string, input: Buffer): Promise<{ pat
   }
   const type = sniffVideoType(input);
   if (!type) throw new AppError("VALIDATION", "Formato de vídeo no admitido: usa MP4, MOV o WebM");
-  if (type !== "webm") {
-    const seconds = mp4DurationSeconds(input);
-    if (seconds === null) throw new AppError("VALIDATION", "El vídeo está dañado o incompleto");
-    if (seconds > MAX_VIDEO_SECONDS) throw new AppError("VALIDATION", `El vídeo puede durar como máximo ${MAX_VIDEO_SECONDS} segundos`);
-    scrubMp4Metadata(input);
+  // La duración se comprueba en todos los formatos: un WebM sin duración no se acepta
+  const seconds = type === "webm" ? webmDurationSeconds(input) : mp4DurationSeconds(input);
+  if (seconds === null) {
+    throw new AppError("VALIDATION", type === "webm" ? "No se pudo leer la duración del WebM: prueba con un MP4" : "El vídeo está dañado o incompleto");
   }
+  if (seconds > MAX_VIDEO_SECONDS) throw new AppError("VALIDATION", `El vídeo puede durar como máximo ${MAX_VIDEO_SECONDS} segundos`);
+  if (type !== "webm") scrubMp4Metadata(input);
   const path = `space/${ownerId}/${randomUUID()}.${type}`;
   await putObject(path, input, VIDEO_MIME[type]);
   return { path, mime: VIDEO_MIME[type], bytes: input.byteLength };
