@@ -12,6 +12,7 @@ import { PostCard } from "@/components/post/post-card";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BadgeGrants, MetricsPanel } from "@/components/staff/owner-panel";
 
 const REASON: Record<string, string> = { spam: "Spam", offensive: "Contenido ofensivo", impersonation: "Suplantación" };
 
@@ -150,7 +151,10 @@ function ArcoRequests() {
 
 export default function StaffPage() {
   const me = useMe();
-  const [tab, setTab] = useState<"reports" | "arco" | "log">("reports");
+  // Métricas e insignias: solo la cuenta dueña (rol dev); la API lo vuelve a comprobar
+  const owner = me.data?.role === "dev";
+  const [tab, setTab] = useState<"metrics" | "badges" | "reports" | "arco" | "log" | null>(null);
+  const current = tab ?? (owner ? "metrics" : "reports");
   if (!isStaff(me.data)) return <p className="py-16 text-center text-muted-foreground">Solo para el equipo de moderación.</p>;
   if (me.data?.mustEnableMfa) {
     return (
@@ -161,15 +165,27 @@ export default function StaffPage() {
   }
   return (
     <div>
-      <h1 className="mb-6 font-display text-5xl tracking-tight">Moderación</h1>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="mb-6">
-        <TabsList>
+      <h1 className="mb-6 font-display text-5xl tracking-tight">{owner ? "Panel de Sonora" : "Moderación"}</h1>
+      <Tabs value={current} onValueChange={(v) => setTab(v as typeof tab)} className="mb-6">
+        <TabsList className="flex-wrap">
+          {owner && <TabsTrigger value="metrics">Métricas</TabsTrigger>}
+          {owner && <TabsTrigger value="badges">Insignias</TabsTrigger>}
           <TabsTrigger value="reports">Reportes pendientes</TabsTrigger>
           <TabsTrigger value="arco">Solicitudes ARCO</TabsTrigger>
           <TabsTrigger value="log">Registro de auditoría</TabsTrigger>
         </TabsList>
       </Tabs>
-      {tab === "reports" ? <Reports /> : tab === "arco" ? <ArcoRequests /> : <Log />}
+      {current === "metrics" ? (
+        <MetricsPanel />
+      ) : current === "badges" ? (
+        <BadgeGrants />
+      ) : current === "reports" ? (
+        <Reports />
+      ) : current === "arco" ? (
+        <ArcoRequests />
+      ) : (
+        <Log />
+      )}
     </div>
   );
 }

@@ -10,7 +10,8 @@ import { rateLimit } from "../../core/rate-limit";
 import type { Viewer } from "../../core/viewer";
 import { getUserCards, type UserCard } from "../users";
 
-export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "mention";
+/** "reply": alguien respondió a tu comentario (en la BD es un "comment" cuyo comentario responde a uno tuyo). */
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention";
 
 export interface NotificationView {
   id: string;
@@ -36,7 +37,8 @@ export async function listNotifications(viewer: Viewer, cursor?: string | null, 
     .leftJoin("posts as p", "p.id", "n.post_id")
     .leftJoin("songs as s", "s.id", "p.song_id")
     .leftJoin("comments as cm", "cm.id", "n.comment_id")
-    .select(["n.id", "n.kind", "n.actor_id", "n.post_id", "n.created_at as createdAt", "n.read_at", "s.title", "s.cover_url", "cm.body"])
+    .leftJoin("comments as parent", "parent.id", "cm.parent_id")
+    .select(["n.id", "n.kind", "n.actor_id", "n.post_id", "n.created_at as createdAt", "n.read_at", "s.title", "s.cover_url", "cm.body", "parent.author_id as parent_author"])
     .where("n.user_id", "=", viewer.id)
     // Una mención en un post que ya no puedo ver deja de mostrarse
     .where((eb) => eb.or([eb("n.post_id", "is", null), eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("n.post_id")])]))
@@ -55,7 +57,7 @@ export async function listNotifications(viewer: Viewer, cursor?: string | null, 
         ? [
             {
               id: r.id,
-              kind: r.kind,
+              kind: r.kind === "comment" && r.parent_author === viewer.id ? ("reply" as const) : r.kind,
               actor: cards.get(r.actor_id)!,
               post: r.post_id ? { id: r.post_id, title: r.title ?? "", coverUrl: r.cover_url } : null,
               comment: r.body ? (r.body.length > 140 ? `${r.body.slice(0, 139)}…` : r.body) : null,

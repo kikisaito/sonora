@@ -75,12 +75,21 @@ export default function PrivacyPage() {
         <li>Crear y administrar tu cuenta, verificar tu correo e identificarte al iniciar sesión.</li>
         <li>Publicar tu contenido y tus comentarios y mostrarlos a las personas que elijas mediante la configuración de privacidad y visibilidad.</li>
         <li>
-          Notificarte la actividad relacionada con tu cuenta. Cuando sigues a alguien, das «me gusta», guardas o comentas una publicación, o mencionas a alguien, la persona
-          correspondiente recibe una notificación con tu nombre de usuario.
+          Notificarte la actividad relacionada con tu cuenta. Cuando sigues a alguien, das «me gusta», guardas, comentas o respondes un comentario, o mencionas a alguien,
+          la persona correspondiente recibe una notificación con tu nombre de usuario.
+        </li>
+        <li>
+          Mostrar insignias en tu perfil: las de rol del equipo, las que otorga el Responsable y las que se calculan a partir de cómo personalizas tu perfil y de tu
+          actividad (por ejemplo, haber publicado diez canciones). En un perfil privado, quien no te sigue solo ve las de rol y las otorgadas.
         </li>
         <li>Ordenar los muros y generar recomendaciones de música y de personas a partir de tus gustos y tu actividad, salvo que te opongas (apartado 6).</li>
         <li>Enviarte comunicaciones necesarias: verificación de correo, bienvenida, restablecimiento de contraseña y avisos de seguridad o de cambios a este aviso.</li>
         <li>Atender reportes de contenido, moderar la Plataforma, prevenir fraudes y abusos y garantizar la seguridad del servicio.</li>
+        <li>
+          Elaborar estadísticas internas del uso del servicio (número de cuentas, altas y publicaciones por día, canciones más compartidas en publicaciones públicas). Solo el
+          Responsable las consulta, con verificación en dos pasos; contienen conteos y, de cada cuenta, únicamente su nombre, su nombre de usuario y la fecha de alta, nunca
+          su correo, su dirección IP ni contenido privado.
+        </li>
         <li>Atender tus solicitudes de derechos ARCO y conservar la evidencia de tus consentimientos.</li>
         <li>Cumplir obligaciones legales y requerimientos de autoridades competentes.</li>
       </ul>

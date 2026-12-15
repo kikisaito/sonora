@@ -15,6 +15,7 @@ const TEXT: Record<NotificationView["kind"], string> = {
   like: "le dio me gusta a tu publicación",
   save: "guardó tu publicación",
   comment: "comentó tu publicación",
+  reply: "respondió a tu comentario",
   mention: "te mencionó en una publicación",
 };
 

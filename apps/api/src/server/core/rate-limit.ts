@@ -31,6 +31,10 @@ export const LIMITS = {
   "privacy": { max: 30, windowSec: 3600 },
   "privacy.export": { max: 5, windowSec: 3600 },
   "privacy.arco": { max: 5, windowSec: 86400 },
+  /** Panel de métricas (consultas de conteo): pocas veces por minuto. */
+  "staff.metrics": { max: 20, windowSec: 60 },
+  /** Dar o quitar insignias a mano. */
+  "staff.badges": { max: 60, windowSec: 3600 },
 } as const;
 
 export type LimitName = keyof typeof LIMITS;

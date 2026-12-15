@@ -14,6 +14,7 @@ import { ReportDialog } from "@/components/post/report-dialog";
 import { SpaceEditor } from "@/components/space/space-editor";
 import { StatusDialog } from "@/components/space/status-dialog";
 import { UserAvatar } from "@/components/app/user-avatar";
+import { BadgeRow } from "@/components/app/badges";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -137,6 +138,7 @@ function ProfilePageContent() {
             {p.displayName} {p.isPrivate && <LockIcon className="size-5 text-white/60" aria-label="Perfil privado" />}
           </h1>
           <div className="mt-2 text-white/60">@{p.username}</div>
+          <BadgeRow badges={p.badges} isMe={p.isMe} />
 
           {status ? (
             <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">

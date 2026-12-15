@@ -328,3 +328,14 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 
 ### Vídeos en publicaciones
 `createPost(viewer, input, image, video)`: un vídeo de hasta 60 s y 20 MB (`uploadVideo`, como en el Space; se borran los metadatos de ubicación). Foto, vídeo o GIF: como mucho uno. `PostView.videoUrl` es una URL firmada; la web lo reproduce sin sonido y solo mientras se ve (lo que suena es la canción).
+
+### 19. `metrics` ✅: panel de la cuenta dueña
+**Sin tablas.** **API:** `getMetrics`, `listNewMembers`. Solo rol `dev` con MFA (API y BD: `is_staff` + rol). Conteos, altas y publicaciones por día (30 días, hora de CDMX), canciones más compartidas en publicaciones **públicas** y la lista de quién se unió (nombre, @usuario, avatar, fecha, publicaciones). Nunca correos, IP ni contenido privado. Cada consulta: `securityLog("staff_metrics_viewed")`; límite `staff.metrics`.
+
+### 20. `badges` ✅: insignias
+**Dueño de:** `user_badges` (migración 0025). **API:** `badgesFor`, `myBadges`, `grantedBadgesOf`, `setGrantedBadge`.
+- De rol (calculadas): Dev y Moderación. Otorgadas por la cuenta dueña: Socio, Fundador, Artista, Colaborador (el trigger `user_badges_check` exige dev con MFA). Ganadas (calculadas): Con cara, Con estilo, Presentado, Con himno, Curador, Primera canción, Melómano, Conversador y Perfil completo.
+- En un perfil privado que no sigues solo salen las de rol y las otorgadas.
+
+### Respuestas a comentarios
+`comments.parent_id` (migración 0024), un solo nivel y del mismo post (trigger `comments_reply_check`). El autor del comentario recibe un aviso que la API presenta como `kind: "reply"`; el autor del post, «comentó tu publicación» (nunca dos avisos a la misma persona).

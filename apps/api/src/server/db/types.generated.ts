@@ -127,6 +127,7 @@ export interface Comments {
   gif_url: string | null;
   gif_width: number | null;
   id: Generated<string>;
+  parent_id: string | null;
   post_id: string;
 }
 
@@ -657,6 +658,13 @@ export interface UserArtistAffinity {
   user_id: string;
 }
 
+export interface UserBadges {
+  badge: string;
+  granted_at: Generated<Timestamp>;
+  granted_by: string | null;
+  user_id: string;
+}
+
 export interface UserFavoriteGenres {
   genre_id: number;
   user_id: string;
@@ -797,6 +805,7 @@ export interface DB {
   storage_deletions: StorageDeletions;
   two_factors: TwoFactors;
   user_artist_affinity: UserArtistAffinity;
+  user_badges: UserBadges;
   user_favorite_genres: UserFavoriteGenres;
   user_genre_affinity: UserGenreAffinity;
   user_identities: UserIdentities;

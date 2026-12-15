@@ -105,6 +105,8 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 | `comments` | Comentarios en los posts | comments |
 | `notifications` | Bandeja de notificaciones (las crean triggers) | notifications |
 | `gifs` | Buscador de GIPHY; resuelve el GIF elegido a partir de su id | — |
+| `metrics` | Panel de métricas de la cuenta dueña (solo conteos y datos públicos) | — |
+| `badges` | Insignias: de rol, otorgadas y ganadas personalizando el perfil | user_badges |
 
 El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas programadas están en `src/worker/jobs.ts`.
 
@@ -136,6 +138,7 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **Tipos globales de Next (`LayoutProps`, `PageProps`)** solo existen después de `next build`/`next typegen`; en CI el typecheck va antes, así que tipa las props a mano.
 - **Docker construye la ÚLTIMA etapa** por defecto: la de la app debe ir al final del Dockerfile.
 - **`env()` se guarda en caché**: para probar otra configuración usa `vi.stubEnv` + `resetEnvCache()`.
+- **Windows puede bloquear `dbmate.exe`** (Control de aplicaciones). No lo desactives: aplica las migraciones locales con `psql` dentro del contenedor (sección `migrate:up` en una transacción y la versión en `schema_migrations`) y ejecuta las pruebas con `npx vitest run`.
 - **Better Auth 1.7** ya impide unir Google a una cuenta sin verificar (`requireLocalEmailVerified`); la limpieza de esa cuenta se hace en `mapProfileToUser` de Google (`auth/auth.ts`).
 
 ## Pruebas

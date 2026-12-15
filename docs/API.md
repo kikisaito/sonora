@@ -137,3 +137,15 @@ Al publicar (`POST /api/posts`), `previewStartSec` (0–25) indica desde qué se
 | `PUT /api/me/space` | Una ficha `photo` puede llevar `gifId` en lugar de `mediaId` |
 | `GET /api/config` | Incluye `gifs: true` si hay clave de GIPHY |
 
+## Respuestas, insignias y panel de la cuenta dueña
+
+| Método y ruta | Qué hace |
+|---------------|----------|
+| `POST /api/posts/:id/comments` | Con `parentId`, responde a ese comentario (un solo nivel) |
+| `GET /api/me/badges` | Todas las insignias con las que tengo y lo que me falta |
+| `GET /api/staff/metrics` | Métricas (solo rol dev con MFA) |
+| `GET /api/staff/members` | Quién se ha unido: nombre, @usuario y fecha (solo rol dev con MFA) |
+| `GET /api/staff/badges?username=` · `POST /api/staff/badges` | Ver, dar o quitar insignias especiales (`{ username, badge, granted }`) |
+
+`Profile.badges` trae las insignias visibles del perfil.
+

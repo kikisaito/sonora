@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { SmileIcon, Trash2Icon, XIcon } from "lucide-react";
+import { CornerDownRightIcon, SmileIcon, Trash2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import type { CommentView, GifView, Page } from "@/lib/types";
@@ -28,6 +28,9 @@ export function Comments({ postId }: { postId: string }) {
   const qc = useQueryClient();
   const [body, setBody] = useState("");
   const [gif, setGif] = useState<GifView | null>(null);
+  // Respuesta: siempre al comentario principal (un solo nivel)
+  const [replyTo, setReplyTo] = useState<CommentView | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const [gifOpen, setGifOpen] = useState(false);
   const gifsEnabled = useGifsEnabled();
   const [busy, setBusy] = useState(false);
@@ -38,6 +41,18 @@ export function Comments({ postId }: { postId: string }) {
     getNextPageParam: (p) => p.nextCursor,
   });
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
+  // Las respuestas siempre llegan después de su comentario (orden de llegada)
+  const top = items.filter((c) => !c.parentId);
+  const replies = new Map<string, CommentView[]>();
+  for (const c of items) if (c.parentId) replies.set(c.parentId, [...(replies.get(c.parentId) ?? []), c]);
+
+  function reply(c: CommentView, isReply: boolean) {
+    const parent = isReply ? items.find((x) => x.id === c.parentId) ?? c : c;
+    setReplyTo(parent);
+    // Al responder a una respuesta se nombra a su autor
+    if (isReply && c.author.username && !body.includes(`@${c.author.username}`)) setBody(`@${c.author.username} ${body}`);
+    box.current?.focus();
+  }
 
   async function refresh() {
     await Promise.all([qc.invalidateQueries({ queryKey: ["comments", postId] }), qc.invalidateQueries({ queryKey: ["post", postId] })]);
@@ -48,9 +63,10 @@ export function Comments({ postId }: { postId: string }) {
     if (!body.trim() && !gif) return;
     setBusy(true);
     try {
-      await api(`/api/posts/${postId}/comments`, { method: "POST", body: { body, gifId: gif?.id ?? null } });
+      await api(`/api/posts/${postId}/comments`, { method: "POST", body: { body, gifId: gif?.id ?? null, parentId: replyTo?.id ?? null } });
       setBody("");
       setGif(null);
+      setReplyTo(null);
       await refresh();
     } catch (err) {
       toast.error(errorMessage(err));
@@ -68,6 +84,38 @@ export function Comments({ postId }: { postId: string }) {
     }
   }
 
+  function item(c: CommentView, isReply: boolean) {
+    return (
+      <div className="flex gap-3">
+        <Link href={`/u/${c.author.username}`} aria-label={`Perfil de ${c.author.displayName}`} className="shrink-0">
+          <UserAvatar name={c.author.displayName} url={c.author.avatarUrl} size={isReply ? 28 : 34} />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <div className="rounded-2xl bg-white/[0.06] px-3 py-2">
+            <div className="flex items-baseline gap-2 text-sm">
+              <Link href={`/u/${c.author.username}`} className="truncate font-semibold hover:underline">
+                {c.author.displayName}
+              </Link>
+              <span className="shrink-0 text-xs text-white/60">{when(c.createdAt)}</span>
+              {c.canDelete && (
+                <button type="button" onClick={() => void remove(c)} aria-label="Borrar comentario" className="ml-auto rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white">
+                  <Trash2Icon className="size-3.5" />
+                </button>
+              )}
+            </div>
+            {c.body && <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>}
+            {c.gif && (
+              <img src={c.gif.url} alt="GIF del comentario" width={c.gif.width} height={c.gif.height} loading="lazy" className="mt-1.5 block h-auto max-h-56 w-auto max-w-full rounded-xl" />
+            )}
+          </div>
+          <button type="button" onClick={() => reply(c, isReply)} className="ml-3 mt-1 text-xs font-semibold text-white/65 hover:text-white">
+            Responder
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <section id="comentarios" aria-labelledby="comentarios-titulo" className="scroll-mt-24 space-y-4">
       <h2 id="comentarios-titulo" className="font-display text-2xl">
@@ -76,28 +124,16 @@ export function Comments({ postId }: { postId: string }) {
       {q.isError && <p role="alert">{errorMessage(q.error)}</p>}
       {q.isSuccess && !items.length && <p className="text-sm text-white/65">Todavía no hay comentarios. Sé la primera persona en opinar.</p>}
       <ul className="space-y-3">
-        {items.map((c) => (
-          <li key={c.id} className="flex gap-3">
-            <Link href={`/u/${c.author.username}`} aria-label={`Perfil de ${c.author.displayName}`} className="shrink-0">
-              <UserAvatar name={c.author.displayName} url={c.author.avatarUrl} size={34} />
-            </Link>
-            <div className="min-w-0 flex-1 rounded-2xl bg-white/[0.06] px-3 py-2">
-              <div className="flex items-baseline gap-2 text-sm">
-                <Link href={`/u/${c.author.username}`} className="truncate font-semibold hover:underline">
-                  {c.author.displayName}
-                </Link>
-                <span className="shrink-0 text-xs text-white/60">{when(c.createdAt)}</span>
-                {c.canDelete && (
-                  <button type="button" onClick={() => void remove(c)} aria-label="Borrar comentario" className="ml-auto rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white">
-                    <Trash2Icon className="size-3.5" />
-                  </button>
-                )}
-              </div>
-              {c.body && <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>}
-              {c.gif && (
-                <img src={c.gif.url} alt="GIF del comentario" width={c.gif.width} height={c.gif.height} loading="lazy" className="mt-1.5 block h-auto max-h-56 w-auto max-w-full rounded-xl" />
-              )}
-            </div>
+        {top.map((c) => (
+          <li key={c.id} className="space-y-2">
+            {item(c, false)}
+            {(replies.get(c.id) ?? []).length > 0 && (
+              <ul className="ml-11 space-y-2" aria-label={`Respuestas a ${c.author.displayName}`}>
+                {replies.get(c.id)!.map((r) => (
+                  <li key={r.id}>{item(r, true)}</li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>
@@ -110,7 +146,15 @@ export function Comments({ postId }: { postId: string }) {
         <label htmlFor="nuevo-comentario" className="sr-only">
           Escribe un comentario
         </label>
-        <Textarea id="nuevo-comentario" value={body} onChange={(e) => setBody(e.target.value)} maxLength={MAX} rows={2} placeholder="Escribe un comentario…" />
+        {replyTo && (
+          <p className="flex items-center gap-2 text-xs text-white/75">
+            <CornerDownRightIcon className="size-3.5" /> Respondiendo a {replyTo.author.displayName}
+            <button type="button" onClick={() => setReplyTo(null)} aria-label="Dejar de responder" className="rounded-full p-0.5 hover:bg-white/10">
+              <XIcon className="size-3.5" />
+            </button>
+          </p>
+        )}
+        <Textarea ref={box} id="nuevo-comentario" value={body} onChange={(e) => setBody(e.target.value)} maxLength={MAX} rows={2} placeholder={replyTo ? "Escribe tu respuesta…" : "Escribe un comentario…"} />
         {gif && (
           <div className="relative inline-block">
             <img src={gif.previewUrl} alt="GIF elegido" className="block h-28 w-auto rounded-xl" />

@@ -480,3 +480,10 @@ Dueño: módulo `privacy`. Detalle y justificación en [CUMPLIMIENTO.md](CUMPLIM
 | `posts` | `video_path`, `gif_id`, `gif_url`, `gif_width`, `gif_height` | Como mucho uno de foto, vídeo o GIF (`num_nonnulls`); `gif_url` solo `https://media*.giphy.com/`; no se cambian al editar (trigger `posts_media_immutable`); el vídeo se encola para borrarse con el post (`posts_video_cleanup`) |
 | `comments` | `gif_id`, `gif_url`, `gif_width`, `gif_height` | Texto de 0–500 caracteres, pero no vacío si no hay GIF |
 | `profile_tiles` | `gif_id`, `gif_url`, `gif_width`, `gif_height` | Una ficha `photo` tiene un archivo subido **o** un GIF; `video`, solo archivo |
+
+## 14. Respuestas e insignias (migraciones 0024 y 0025)
+
+| Tabla / columna | Reglas | Índices |
+|-----------------|--------|---------|
+| `comments.parent_id` | Un solo nivel y del mismo post (`comments_reply_check`); `ON DELETE CASCADE` | `comments_parent` (parcial) |
+| `user_badges` (`user_id`, `badge`, `granted_by`, `granted_at`) | `badge` ∈ socio, fundador, artista, colaborador; `user_badges_check`: quien la da es dev activo con MFA | PK `(user_id, badge)` |

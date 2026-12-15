@@ -65,6 +65,68 @@ export interface Profile extends UserCard {
   stats: { followers: number; following: number; posts: number };
   /** Relación con quien mira (null si es su propio perfil). */
   relation: { following: "none" | "pending" | "accepted"; followsYou: boolean } | null;
+  /** Insignias (en un perfil privado que no sigo, solo las de rol y las otorgadas). */
+  badges: Badge[];
+}
+
+// ───────────────────────── Insignias ─────────────────────────
+
+/** role: Dev o Moderación. granted: las da la cuenta dueña. earned: se ganan personalizando el perfil. */
+export type BadgeKind = "role" | "granted" | "earned";
+export type GrantedBadge = "socio" | "fundador" | "artista" | "colaborador";
+
+export interface Badge {
+  id: string;
+  kind: BadgeKind;
+  label: string;
+  description: string;
+}
+
+/** GET /api/me/badges: todas, con las que tengo y lo que me falta. */
+export interface BadgeProgress extends Badge {
+  earned: boolean;
+  hint: string | null;
+}
+
+/** GET/POST /api/staff/badges */
+export interface GrantedBadges {
+  username: string;
+  badges: GrantedBadge[];
+}
+
+// ───────────────────────── Métricas (solo la cuenta dueña) ─────────────────────────
+
+export interface DayCount {
+  day: string;
+  count: number;
+}
+
+/** GET /api/staff/metrics: conteos y datos públicos; nada privado. */
+export interface StaffMetrics {
+  totals: {
+    users: number;
+    onboarded: number;
+    newLast7Days: number;
+    newLast30Days: number;
+    activeLast7Days: number;
+    posts: number;
+    comments: number;
+    likes: number;
+    plays: number;
+    follows: number;
+  };
+  signupsByDay: DayCount[];
+  postsByDay: DayCount[];
+  topSongs: { id: string; title: string; artists: string; coverUrl: string | null; posts: number }[];
+  generatedAt: IsoDate;
+}
+
+/** GET /api/staff/members: quién se ha unido (nombre, @usuario y fecha). */
+export interface NewMember {
+  user: UserCard;
+  joinedAt: IsoDate;
+  onboarded: boolean;
+  posts: number;
 }
 
 /** GET /api/me */
@@ -394,6 +456,8 @@ export interface CommentView {
   id: string;
   postId: string;
   body: string;
+  /** Comentario al que responde (un solo nivel), o null. */
+  parentId: string | null;
   /** GIF de GIPHY del comentario, si lo hay. */
   gif: GifRef | null;
   author: UserCard;
@@ -401,7 +465,7 @@ export interface CommentView {
   canDelete: boolean;
 }
 
-export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "mention";
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention";
 
 /** GET /api/me/notifications */
 export interface NotificationView {

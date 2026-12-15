@@ -7,6 +7,7 @@ import { UUID_RE } from "../../core/pagination";
 import type { Viewer } from "../../core/viewer";
 import { revokeUserSessions } from "../auth";
 import { getSong, type SongInfo } from "../catalog";
+import { badgesFor, type Badge } from "../badges";
 import { discardUpload, publicUrl, publicUrls, uploadImage } from "../media";
 import { recordConsents, type RequestMeta } from "../privacy";
 import { onboardingSchema, profileUpdateSchema, TERMS_VERSION, usernameSchema, type OnboardingInput, type ProfileUpdateInput } from "./schemas";
@@ -37,6 +38,8 @@ export interface Profile extends UserCard {
   stats: { followers: number; following: number; posts: number };
   /** Relación con quien mira (null si es su propio perfil). */
   relation: { following: "none" | "pending" | "accepted"; followsYou: boolean } | null;
+  /** Insignias (en un perfil privado que no sigo, solo las de rol y las otorgadas). */
+  badges: Badge[];
 }
 
 /** Tarjetas de usuario por id (lo usan otros módulos para pintar autores). */
@@ -119,6 +122,7 @@ async function loadProfile(viewer: Viewer, where: { id: string } | { username: s
     anthem: full && u.anthem_song_id ? await getSong(u.anthem_song_id).catch(() => null) : null,
     stats: { followers: u.follower_count, following: u.following_count, posts: u.post_count },
     relation: rel ? { following: mine?.status ?? "none", followsYou: rel.some((r) => r.follower_id === u.id) } : null,
+    badges: await badgesFor(u.id, full),
   };
 }
 
