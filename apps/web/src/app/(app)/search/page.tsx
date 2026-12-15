@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { PauseIcon, PlayIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import type { SearchResults, TrackSearchResult } from "@/lib/types";
@@ -24,6 +24,18 @@ function Section({ title, children, show }: { title: string; children: React.Rea
 function SearchBox({ initial }: { initial: string }) {
   const router = useRouter();
   const [value, setValue] = useState(initial);
+  const input = useRef<HTMLInputElement>(null);
+  // Si la búsqueda cambia desde fuera (cabecera, atrás), el campo la sigue; mientras escribes, no
+  useEffect(() => {
+    if (document.activeElement !== input.current) setValue(initial);
+  }, [initial]);
+  // Resultados mientras escribes: se actualiza la URL al dejar de teclear un momento
+  useEffect(() => {
+    const v = value.trim();
+    if (v === initial || (v.length > 0 && v.length < 2)) return;
+    const t = setTimeout(() => router.replace(v ? `/search?q=${encodeURIComponent(v)}` : "/search", { scroll: false }), 350);
+    return () => clearTimeout(t);
+  }, [value, initial, router]);
   return (
     <form
       role="search"
@@ -35,6 +47,7 @@ function SearchBox({ initial }: { initial: string }) {
     >
       <SearchIcon className="absolute left-5 top-1/2 size-5 -translate-y-1/2 text-white/55" />
       <input
+        ref={input}
         autoFocus={!initial}
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -58,6 +71,7 @@ function CatalogResults({ q }: { q: string }) {
     queryFn: () => api<{ results: TrackSearchResult[] }>(`/api/catalog/search?q=${encodeURIComponent(q)}`).then((x) => x.results),
     enabled: q.length >= 2,
     staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
   });
   if (!r.data?.length) return null;
 
@@ -110,15 +124,15 @@ function Results() {
   const q = useSearchParams().get("q") ?? "";
   return (
     <div>
-      <SearchBox key={q} initial={q} />
+      <SearchBox initial={q} />
       <Found q={q} />
     </div>
   );
 }
 
 function Found({ q }: { q: string }) {
-  const r = useQuery({ queryKey: ["search", q], queryFn: () => api<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`), enabled: q.length >= 2 });
-  if (q.length < 2) return <p className="text-muted-foreground">Escribe al menos 2 caracteres para buscar.</p>;
+  const r = useQuery({ queryKey: ["search", q], queryFn: () => api<SearchResults>(`/api/search?q=${encodeURIComponent(q)}`), enabled: q.length >= 2, placeholderData: keepPreviousData });
+  if (q.length < 2) return <p className="text-muted-foreground">Escribe al menos 2 letras: los resultados aparecen mientras escribes.</p>;
   if (r.isPending) return <p className="text-muted-foreground">Buscando…</p>;
   if (r.isError) return <p className="text-muted-foreground">{errorMessage(r.error)}</p>;
   const d = r.data;
