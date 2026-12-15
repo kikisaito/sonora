@@ -142,6 +142,13 @@ export async function getMyAccount(viewer: Pick<Viewer, "id">) {
     .where("id", "=", viewer.id)
     .executeTakeFirst();
   if (!u) throw new AppError("NOT_FOUND", "Cuenta no encontrada");
+  // Solo si existe; nunca se devuelve nada de la contraseña
+  const credential = await db()
+    .selectFrom("user_identities")
+    .select("id")
+    .where("user_id", "=", viewer.id)
+    .where("password_hash", "is not", null)
+    .executeTakeFirst();
   const nextUsernameChangeAt = u.username_changed_at ? new Date(u.username_changed_at.getTime() + 30 * 86_400_000) : null;
   return {
     id: u.id,
@@ -154,6 +161,8 @@ export async function getMyAccount(viewer: Pick<Viewer, "id">) {
     onboarded: u.onboarding_completed_at !== null,
     mustAcceptTerms: u.terms_version !== TERMS_VERSION,
     mfaEnabled: u.two_factor_enabled,
+    /** false = la cuenta entra solo con Google (no tiene contraseña de Sonora). */
+    hasPassword: Boolean(credential),
     accentColor: u.accent_color,
     /** Staff sin MFA: la app debe pedirle que lo active antes de moderar. */
     mustEnableMfa: (u.role === "admin" || u.role === "dev") && !u.two_factor_enabled,

@@ -310,7 +310,7 @@ function SecuritySection() {
   if (!me.data) return null;
 
   async function enable() {
-    const { data, error } = await authClient.twoFactor.enable({ password });
+    const { data, error } = await authClient.twoFactor.enable(me.data?.hasPassword ? { password } : {});
     if (error || !data) return toast.error(authErrorMessage(error));
     const uri = (data as { totpURI: string }).totpURI;
     setSetup({ qr: await QRCode.toDataURL(uri, { margin: 1, width: 220 }), secret: new URL(uri).searchParams.get("secret") ?? "", backupCodes: (data as { backupCodes: string[] }).backupCodes });
@@ -327,7 +327,7 @@ function SecuritySection() {
   }
 
   async function disable() {
-    const { error } = await authClient.twoFactor.disable({ password });
+    const { error } = await authClient.twoFactor.disable(me.data?.hasPassword ? { password } : {});
     if (error) return toast.error(authErrorMessage(error));
     toast.success("Verificación en dos pasos desactivada");
     setPassword("");
@@ -351,17 +351,22 @@ function SecuritySection() {
           {me.data.role !== "user" && " Es obligatoria para el staff."}
         </p>
         {!setup ? (
-          <div className="flex flex-wrap gap-2">
-            <Input type="password" placeholder="Tu contraseña" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="max-w-xs" />
-            {me.data.mfaEnabled ? (
-              <Button variant="destructive" disabled={!password} onClick={() => void disable()}>
-                Desactivar
-              </Button>
-            ) : (
-              <Button disabled={!password} onClick={() => void enable()}>
-                Activar
-              </Button>
-            )}
+          <div className="space-y-2">
+            {!me.data.hasPassword && <p className="text-sm text-white/65">Entras con Google, así que no hace falta contraseña: se usa tu sesión actual.</p>}
+            <div className="flex flex-wrap gap-2">
+              {me.data.hasPassword && (
+                <Input type="password" placeholder="Tu contraseña de Sonora" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="max-w-xs" />
+              )}
+              {me.data.mfaEnabled ? (
+                <Button variant="destructive" disabled={me.data.hasPassword && !password} onClick={() => void disable()}>
+                  Desactivar
+                </Button>
+              ) : (
+                <Button disabled={me.data.hasPassword && !password} onClick={() => void enable()}>
+                  Activar
+                </Button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="space-y-4 rounded-xl border p-4">
@@ -386,6 +391,7 @@ function SecuritySection() {
           </div>
         )}
       </div>
+      {me.data.hasPassword && (
       <div className="space-y-2 border-t pt-4">
         <h3 className="font-medium">Cambiar contraseña</h3>
         <div className="grid max-w-md gap-2">
@@ -396,6 +402,7 @@ function SecuritySection() {
           </Button>
         </div>
       </div>
+      )}
     </Card>
   );
 }

@@ -70,6 +70,18 @@ describe("activar MFA", () => {
     await verifiedAccount("ana@test.local");
     const { headers } = await signIn("ana@test.local");
     await expect(auth().api.enableTwoFactor({ body: { password: "otra-clave-incorrecta", method: "totp" }, headers })).rejects.toThrow();
+    // Sin contraseña tampoco: una cuenta que tiene contraseña siempre la necesita
+    await expect(auth().api.enableTwoFactor({ body: { method: "totp" }, headers })).rejects.toThrow();
+  });
+
+  it("una cuenta sin contraseña (creada con Google) lo activa con su sesión", async () => {
+    await verifiedAccount("google@test.local");
+    const { headers } = await signIn("google@test.local");
+    // Como si se hubiera creado con Google: sin contraseña de Sonora
+    const user = await db().selectFrom("users").select("id").where("email", "=", "google@test.local").executeTakeFirstOrThrow();
+    await db().updateTable("user_identities").set({ password_hash: null }).where("user_id", "=", user.id).execute();
+    const enabled = await asTotp(await auth().api.enableTwoFactor({ body: { method: "totp" }, headers }));
+    expect(enabled.totpURI).toContain("otpauth://");
   });
 
   it("el secreto y los códigos de respaldo se guardan cifrados", async () => {

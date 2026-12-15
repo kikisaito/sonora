@@ -417,3 +417,7 @@ Revisión como atacante, sin cuenta (contra producción) y con cuenta (en local,
 | Contraseñas | Hash scrypt de Better Auth con sal aleatoria por usuario (`sal:hash`, comprobado en la BD); nunca se guardan ni se pueden recuperar en claro. Al registrarse se rechazan las filtradas (HIBP) |
 | **Límites en todas las acciones** | **Hallazgo corregido**: 14 acciones de «deshacer» no tenían límite (quitar me gusta o guardado, descartar sugerencia, quitar seguidor, aceptar/rechazar solicitudes, grupos, quitar estado, avatar o portada, desactivar cuenta). Ahora cada una usa el límite de su familia (`interaction`, `follow`, `group`, `profile`); prueba en `dos.test.ts` |
 
+### Verificación en dos pasos para cuentas creadas con Google (15/12/2026)
+
+Las cuentas creadas con Google no tienen contraseña de Sonora, y Better Auth pedía una para activar la verificación en dos pasos: el staff que entra con Google no podía activarla. Ahora `twoFactor({ allowPasswordless: true })`: Better Auth **solo** omite la contraseña si la cuenta no tiene ninguna; las que sí tienen la siguen necesitando (prueba en `mfa.test.ts`). Ajustes oculta el campo y el cambio de contraseña en esas cuentas (`MyAccount.hasPassword`).
+

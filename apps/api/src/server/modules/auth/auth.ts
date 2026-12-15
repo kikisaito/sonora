@@ -145,6 +145,10 @@ function createAuth() {
     plugins: [
       twoFactor({
         issuer: "Sonora",
+        // Las cuentas creadas con Google no tienen contraseña: activan la
+        // verificación con su sesión. Las que sí tienen contraseña la siguen
+        // necesitando (Better Auth solo la omite si no existe).
+        allowPasswordless: true,
         totpOptions: { digits: 6, period: 30 },
         backupCodeOptions: { amount: 10, length: 10, storeBackupCodes: "encrypted" },
         accountLockout: { enabled: true, maxFailedAttempts: 10, durationSeconds: 900 },

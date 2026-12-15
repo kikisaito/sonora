@@ -141,6 +141,8 @@ export interface MyAccount {
   onboarded: boolean;
   mustAcceptTerms: boolean;
   mfaEnabled: boolean;
+  /** false = la cuenta entra solo con Google (no tiene contraseña de Sonora). */
+  hasPassword: boolean;
   accentColor: string | null;
   /** Staff sin MFA: hay que pedirle que lo active antes de moderar. */
   mustEnableMfa: boolean;
