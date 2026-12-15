@@ -3,6 +3,7 @@ import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import pg from "pg";
 import { env } from "../../core/env";
+import { clientIpHeaders } from "../../core/ip-guard";
 import { sendPasswordResetEmail, sendVerificationEmail } from "../mail";
 import { purgeUnverifiedUser, sendWelcomeIfNeeded } from "./accounts";
 import { createAuthMiddleware } from "better-auth/api";
@@ -69,6 +70,10 @@ function createAuth() {
       // Cookies: httpOnly siempre; Secure cuando la app va por https
       useSecureCookies: e.API_URL.startsWith("https://"),
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax" },
+      // IP real del visitante para los límites por IP (las mismas cabeceras que
+      // core/ip-guard). Sin esto Better Auth no la encuentra y todos comparten
+      // un solo contador por ruta: unos pocos intentos bloquean a todo el mundo.
+      ipAddress: { ipAddressHeaders: clientIpHeaders() },
     },
 
     // Better Auth sobre nuestras tablas (STACK.md §3)

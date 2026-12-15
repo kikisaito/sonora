@@ -112,16 +112,33 @@ export function createIpGuard(opts: GuardOptions = {}) {
 }
 
 /**
- * IP del cliente según la cabecera del proxy de confianza (CLIENT_IP_HEADER).
- * En x-forwarded-for se usa la ÚLTIMA entrada: la añade nuestro proxy; las
- * anteriores las puede inventar el cliente.
+ * Cabeceras de las que sale la IP del cliente, en orden (CLIENT_IP_HEADER, separadas por comas).
+ * Por defecto, el despliegue Vercel → Railway:
+ * - x-vercel-forwarded-for: la IP real del visitante; Vercel la pone y no deja que el cliente la invente.
+ * - x-real-ip: la pone Railway con quien se conecta a él (sirve si se llama a la API sin pasar por Vercel).
  */
-export function clientIp(headers: Headers, headerName = process.env.CLIENT_IP_HEADER || "x-forwarded-for"): string {
-  const raw = headers.get(headerName);
-  if (!raw) return "unknown";
-  const parts = raw.split(",").map((s) => s.trim()).filter(Boolean);
-  const ip = headerName.toLowerCase() === "x-forwarded-for" ? parts.at(-1) : parts[0];
-  return ip && ip.length <= 64 ? ip : "unknown";
+export const DEFAULT_CLIENT_IP_HEADERS = "x-vercel-forwarded-for,x-real-ip";
+
+export function clientIpHeaders(value = process.env.CLIENT_IP_HEADER || DEFAULT_CLIENT_IP_HEADERS): string[] {
+  return value.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+}
+
+const IP_RE = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:.]{2,45})$/i;
+
+/**
+ * IP del cliente: la primera cabecera de confianza que traiga una IP válida.
+ * En x-forwarded-for se usa la ÚLTIMA entrada (la añade el proxy; las
+ * anteriores las puede inventar el cliente); en las demás, la primera.
+ */
+export function clientIp(headers: Headers, headerNames: string | string[] = clientIpHeaders()): string {
+  for (const name of Array.isArray(headerNames) ? headerNames : clientIpHeaders(headerNames)) {
+    const raw = headers.get(name);
+    if (!raw) continue;
+    const parts = raw.split(",").map((s) => s.trim()).filter(Boolean);
+    const ip = name.toLowerCase() === "x-forwarded-for" ? parts.at(-1) : parts[0];
+    if (ip && IP_RE.test(ip)) return ip;
+  }
+  return "unknown";
 }
 
 /** Instancia del proceso. */

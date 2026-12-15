@@ -121,6 +121,18 @@ describe("limitador por IP en memoria (primera barrera)", () => {
     ).toBe("198.51.100.8");
     expect(clientIp(new Headers(), "x-forwarded-for")).toBe("unknown");
   });
+
+  it("detrás de Vercel → Railway usa la IP que pone Vercel; sin Vercel, la de Railway", async () => {
+    const { clientIp, DEFAULT_CLIENT_IP_HEADERS } = await loadGuard();
+    // Por Vercel: x-real-ip es la IP de Vercel (la pone Railway); la del visitante viene aparte
+    const viaVercel = new Headers({ "x-vercel-forwarded-for": "198.51.100.20", "x-real-ip": "54.215.251.72", "x-forwarded-for": "198.51.100.20, 54.215.251.72" });
+    expect(clientIp(viaVercel, DEFAULT_CLIENT_IP_HEADERS)).toBe("198.51.100.20");
+    // Directo a Railway: solo x-real-ip, que pone Railway con quien se conecta
+    expect(clientIp(new Headers({ "x-real-ip": "203.0.113.9" }), DEFAULT_CLIENT_IP_HEADERS)).toBe("203.0.113.9");
+    // Basura en la cabecera: se pasa a la siguiente
+    expect(clientIp(new Headers({ "x-vercel-forwarded-for": "<script>", "x-real-ip": "203.0.113.9" }), DEFAULT_CLIENT_IP_HEADERS)).toBe("203.0.113.9");
+    expect(clientIp(new Headers({ "x-vercel-forwarded-for": "2001:db8::1" }), DEFAULT_CLIENT_IP_HEADERS)).toBe("2001:db8::1");
+  });
 });
 
 describe("proxy de Next.js", () => {

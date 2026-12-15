@@ -421,3 +421,13 @@ Revisión como atacante, sin cuenta (contra producción) y con cuenta (en local,
 
 Las cuentas creadas con Google no tienen contraseña de Sonora, y Better Auth pedía una para activar la verificación en dos pasos: el staff que entra con Google no podía activarla. Ahora `twoFactor({ allowPasswordless: true })`: Better Auth **solo** omite la contraseña si la cuenta no tiene ninguna; las que sí tienen la siguen necesitando (prueba en `mfa.test.ts`). Ajustes oculta el campo y el cambio de contraseña en esas cuentas (`MyAccount.hasPassword`).
 
+### IP real del visitante detrás de Vercel → Railway (15/12/2026)
+
+**Hallazgo (registros de producción):** Better Auth avisaba de que no podía determinar la IP del cliente y usaba **un solo contador por ruta para todo el mundo**: 5 intentos de inicio de sesión por minuto entre todas las personas, y cualquiera podía agotarlos para bloquear a las demás. Nuestro limitador propio usaba la última entrada de `x-forwarded-for`, que detrás de Vercel es la IP de Vercel (pocas IP compartidas).
+
+**Causa:** la web reenvía `/api/*` a Railway. Railway pone en `X-Real-IP` a quien se conecta (Vercel) y `x-forwarded-for` llega con dos entradas (visitante y Vercel); Better Auth descarta las cabeceras con más de una IP si no se le dan proxies de confianza.
+
+**Corrección:** la IP sale, en orden, de `x-vercel-forwarded-for` (la pone Vercel con la IP real y no deja que el cliente la invente) y de `x-real-ip` (la pone Railway; sirve si se llama a la API directamente). Lo usan `core/ip-guard.ts` (`clientIp`, `clientIpHeaders`) y Better Auth (`advanced.ipAddress.ipAddressHeaders`). Configurable con `CLIENT_IP_HEADER` (lista separada por comas). Prueba en `dos.test.ts`.
+
+**Riesgo que queda:** quien llame directamente a la dirección de Railway (sin pasar por Vercel) puede inventar `x-vercel-forwarded-for` y repartir sus intentos entre IP falsas. Sigue frenado por el bloqueo por cuenta (10 fallos → 15 min) y por los límites por usuario. Para cerrarlo del todo: que la API solo acepte peticiones de Vercel con un secreto compartido (transformación de cabeceras de Vercel) o un dominio propio para la API detrás de Cloudflare.
+

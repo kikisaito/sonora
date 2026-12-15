@@ -93,7 +93,7 @@ Se despliegan **dos aplicaciones** (ver [ARQUITECTURA.md](ARQUITECTURA.md)):
 Ver [SEGURIDAD.md](SEGURIDAD.md) §7 y §8 y la carpeta `deploy/`:
 - CDN/WAF delante y nginx con `deploy/nginx.conf.example`;
 - usuario de BD `sonora_web` miembro de `sonora_app` para la app, y el dueño solo para migraciones;
-- `CLIENT_IP_HEADER` según el proxy;
+- `CLIENT_IP_HEADER` según el proxy (lista separada por comas; por defecto `x-vercel-forwarded-for,x-real-ip`, el caso Vercel → Railway);
 - copias de seguridad diarias (`deploy/backup.sh`);
 - el worker (`npm run worker`) como segundo proceso.
 
