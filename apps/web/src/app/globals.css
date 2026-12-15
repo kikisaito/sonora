@@ -148,25 +148,6 @@
     transition-duration: 450ms;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    :where(button, a, [role="button"], label):where(.rounded-full, [data-slot="button"]):not(:disabled, [aria-disabled="true"]):hover {
-      scale: 1.05;
-      box-shadow:
-        0 0 0 1px rgb(255 255 255 / 0.1),
-        0 10px 28px -10px rgb(255 255 255 / 0.35);
-      /* Entrada: rápida, para que responda al instante */
-      transition-duration: 180ms;
-      transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    /* Los botones anchos crecen menos (un 5 % de un botón de lado a lado es mucho) */
-    :where(button, a, [role="button"]):where(.w-full, .flex-1):where(.rounded-full, [data-slot="button"]):not(:disabled):hover {
-      scale: 1.015;
-    }
-  }
-  :where(button, a, [role="button"], label):where(.rounded-full, [data-slot="button"]):active:not(:disabled, [aria-disabled="true"]) {
-    scale: 0.96;
-    transition-duration: 90ms;
-  }
   ::selection {
     background: rgb(255 255 255 / 0.85);
     color: #0a0a0a;
@@ -215,4 +196,30 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/*
+ * Estado al pasar el cursor y al pulsar, fuera de las capas: así gana a las
+ * clases de cada botón (por ejemplo, una sombra propia como la del botón de
+ * play). Solo con ratón. Con «reducir movimiento» el cambio se ve igual pero
+ * sin animación (la regla de prefers-reduced-motion deja las transiciones en 0).
+ */
+@media (hover: hover) {
+  :where(button, a, [role="button"], label):where(.rounded-full, [data-slot="button"]):not(:disabled, [aria-disabled="true"]):hover {
+    scale: 1.05;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.12),
+      0 10px 28px -10px rgb(255 255 255 / 0.4);
+    /* Entrada: rápida, para que responda al instante */
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* Los botones anchos crecen menos (un 5 % de un botón de lado a lado es mucho) */
+  :where(button, a, [role="button"]):where(.w-full, .flex-1):where(.rounded-full, [data-slot="button"]):not(:disabled):hover {
+    scale: 1.03;
+  }
+}
+:where(button, a, [role="button"], label):where(.rounded-full, [data-slot="button"]):active:not(:disabled, [aria-disabled="true"]) {
+  scale: 0.96;
+  transition-duration: 90ms;
 }
