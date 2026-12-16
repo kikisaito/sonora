@@ -14,6 +14,7 @@ export {
   moderationDeletePost,
   getVisiblePostRef,
   getPost,
+  resolvePostId,
   pageOfVisiblePosts,
   listByAuthor,
   listBySong,

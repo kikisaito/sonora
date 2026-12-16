@@ -539,9 +539,9 @@ flowchart LR
 | **reco** | Recomendaciones | Afinidad por género y artista, similitud entre personas, «Personas que quizá conozcas» (en común y gustos). Se recalcula en el worker | user_*_affinity, user_similarity, pymk_*, reco_queue | `/api/suggestions` |
 | **search** | Búsqueda global | Canciones, artistas, personas, hashtags y publicaciones (texto completo en español y trigramas) | — | `/api/search` |
 | **moderation** | Reportes y staff | Reportar posts o personas; el staff (con MFA) ocultar, borrar, suspender, reactivar, cambiar roles y unir duplicados; registro inmutable. Equipo: la cuenta dueña invita a moderar y la persona acepta o rechaza desde un aviso | reports, moderation_log, staff_invitations | `/api/reports`, `/api/staff/*`, `/api/staff/team`, `/api/me/staff-invitation` |
-| **space** | Space del perfil | Mosaico de fichas (canción, álbum, artista, foto o GIF, vídeo, nota, encabezado) con ancho y alto de 1 a 4 celdas, tema y color propios; máximo 24 fichas y 48 archivos; guardar reemplaza todo; los archivos que ninguna ficha usa se borran a las 24 h. Estado de 24 h con canción opcional | profile_tiles, profile_status, space_media | `/api/users/:u/space`, `/api/me/space`, `/api/me/space/media`, `/api/me/status` |
+| **space** | Space del perfil | Mosaico de fichas (canción, álbum, artista, foto o GIF, vídeo, nota, encabezado) con ancho y alto de 1 a 4 celdas, tema y color propios; máximo 24 fichas y 48 archivos; guardar reemplaza todo; los archivos que ninguna ficha usa se borran a las 24 h. Estado de 24 h con canción opcional | profile_tiles, profile_status, space_media, profile_backdrop | `/api/users/:u/space`, `/api/me/space`, `/api/me/space/media`, `/api/me/status`, `/api/users/:u/status-song`, `/api/me/backdrop` |
 | **mail** | Correos | Verificación, bienvenida con términos y privacidad, recuperar contraseña. En producción por la API HTTP de Resend (Railway bloquea el SMTP); en local, SMTP a Mailpit | — | — |
-| **comments** | Conversación | Comentar con texto, GIF o los dos; responder a un comentario (un nivel); @menciones a quien se sigue mutuamente; borrar (quien lo escribió, el autor del post o el staff) | comments, comment_mentions | `/api/posts/:id/comments`, `/api/comments/:id` |
+| **comments** | Conversación | Comentar con texto, GIF o los dos; responder a un comentario (un nivel); @menciones a quien se sigue mutuamente; borrar (quien lo escribió, el autor del post o el staff) | comments, comment_mentions, comment_likes | `/api/posts/:id/comments`, `/api/comments/:id`, `/api/comments/:id/like` |
 | **notifications** | Avisos | Bandeja con scroll, no leídas y marcar como leídas. Los avisos los crea la BD; aquí se leen (respuestas, menciones en comentarios e insignias se presentan con su propio tipo) | notifications | `/api/me/notifications`, `/api/me/notifications/read` |
 | **gifs** | GIF de GIPHY | Busca con caché de 10 min y una sola llamada por búsqueda repetida; resuelve el GIF elegido por su id (nunca acepta una URL del cliente); topes por persona | — | `/api/gifs` |
 | **metrics** | Panel de la cuenta dueña | Conteos, altas y publicaciones por día, canciones más publicadas y quién se une (solo datos públicos), solo rol dev con MFA | — | `/api/staff/metrics`, `/api/staff/members` |
@@ -668,3 +668,18 @@ flowchart LR
 - **Worker:** antes de arrancar aplica las migraciones, ajusta el rol de mínimo privilegio de la API y asigna el staff; después ejecuta las tareas programadas (recomendaciones, insignias, limpiezas). Se despliega antes que la API.
 - **Correo:** API de Resend con el dominio verificado.
 - Dónde está todo y cómo configurarlo: [CONFIGURACION.md](CONFIGURACION.md) y [ARQUITECTURA.md](ARQUITECTURA.md).
+
+## Sonora v3 (diciembre 2026)
+
+| Función | Cómo funciona |
+|---|---|
+| Tipografías | 8 letras (Sonora, Revista, Póster, Clásica, Manuscrita, Máquina, Redonda, Artística) para el texto de cada publicación, las notas y encabezados del Space y el nombre del perfil. Se sirven desde la propia web (next/font, sin llamar a Google) y solo se descargan si se usan |
+| Presentación | Títulos en Instrument Serif con palabras en cursiva |
+| Enlaces | Publicaciones en `/p/<código de 10 caracteres>` (aleatorio, no enumerable) y perfiles en `/@usuario`. Los enlaces antiguos `/p/<uuid>` y `/u/usuario` siguen funcionando. Todo bajo HTTPS con HSTS precargable |
+| Nota en comentarios | «Me gusta» con una nota musical pequeña y un sonido corto sintetizado (Web Audio, sin archivos). Cuenta y avisa al autor; al quitarla, el aviso desaparece |
+| Canción del estado | Tocar el estado abre un modal con la portada y la línea de reproducción (la onda); en modo embed, el reproductor del proveedor |
+| Compartir perfil | Hoja con una tarjeta (4 fondos), copiar enlace, WhatsApp, Historias (comparte la imagen 1080 × 1920 en el móvil o la descarga), Telegram, X y «Más» (menú del sistema) |
+| Letra sincronizada | Deezer e iTunes solo dan un fragmento fijo de 30 s; lo que se ajusta es dónde cae dentro de la canción. Con el fragmento sonando, se toca cada línea cuando empieza (descontando ~0,22 s de reacción) y se afina con la barra o ±0,25 s mientras la letra avanza en vivo |
+| Sticker de insignia | En lugar de un emoji, una de tus insignias, con su chapa |
+| Fondo del perfil | Detrás de la tarjeta: degradado de 2–3 colores, o foto, vídeo (sin sonido) o GIF difuminados y oscurecidos a elección |
+| Rama `main` protegida | No admite force push ni borrado |

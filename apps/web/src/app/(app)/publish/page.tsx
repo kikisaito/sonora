@@ -39,8 +39,8 @@ function PublishForm() {
   const [track, setTrack] = useState<TrackSearchResult | null>(null);
   // Segundo de la vista previa de 30 s en el que empezará a sonar el post
   const [startSec, setStartSec] = useState(0);
-  // Línea de la letra que suena al empezar (opcional): null = sin letra
-  const [lyricLine, setLyricLine] = useState<number | null>(null);
+  // Milisegundo de la canción en el segundo 0 del fragmento (opcional): null = sin letra
+  const [lyricsAt, setLyricsAt] = useState<number | null>(null);
   const [description, setDescription] = useState("");
   // Lo que acompaña a la canción: foto, vídeo corto o GIF (como mucho uno)
   const [image, setImage] = useState<File | null>(null);
@@ -127,7 +127,7 @@ function PublishForm() {
       const form = new FormData();
       form.set(
         "data",
-        JSON.stringify({ provider: track.provider, providerTrackId: track.providerTrackId, description: description || null, style, previewStartSec: startSec, lyricsOffsetMs: lyricsOffset(lyricLine, startSec), gifId: gif?.id ?? null, ...audiencePayload(audience) }),
+        JSON.stringify({ provider: track.provider, providerTrackId: track.providerTrackId, description: description || null, style, previewStartSec: startSec, lyricsOffsetMs: lyricsOffset(lyricsAt), gifId: gif?.id ?? null, ...audiencePayload(audience) }),
       );
       if (image) form.set("image", image);
       if (video) form.set("video", video);
@@ -135,7 +135,7 @@ function PublishForm() {
       audio.current?.pause();
       await qc.invalidateQueries({ queryKey: ["feed"] });
       toast.success("¡Publicado!");
-      router.push(`/p/${post.id}`);
+      router.push(`/p/${post.shortId}`);
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -147,6 +147,7 @@ function PublishForm() {
   const previewPost: PostView | null = track
     ? {
         id: "preview",
+        shortId: "preview",
         author: { id: me?.id ?? "me", username: me?.username ?? "tu", displayName: me?.displayName ?? "Tú", avatarUrl: me?.avatarUrl ?? null, isPrivate: false },
         song: { id: "preview", title: track.title, albumTitle: track.albumTitle, coverUrl: track.coverUrl, artists: track.artistNames.map((name, i) => ({ id: `a${i}`, name })), genres: [] },
         source: null,
@@ -220,7 +221,7 @@ function PublishForm() {
               stopPreview();
               setTrack(null);
               setStartSec(0);
-              setLyricLine(null);
+              setLyricsAt(null);
             }}
             aria-label="Cambiar de canción"
           >
@@ -252,7 +253,7 @@ function PublishForm() {
           </p>
         </div>
       )}
-      {track && <LyricsPicker source={{ provider: track.provider, trackId: track.providerTrackId }} value={lyricLine} onChange={setLyricLine} />}
+      {track && <LyricsPicker source={{ provider: track.provider, trackId: track.providerTrackId }} value={lyricsAt} onChange={setLyricsAt} loadPreview={mode === "preview" && track.previewUrl ? async () => { stopPreview(); return track.previewUrl; } : undefined} />}
       {track && mode === "embed" && track.embedUrl && (
         <div className="overflow-hidden rounded-xl">
           <EmbedPlayer url={track.embedUrl} title={track.title} compact />

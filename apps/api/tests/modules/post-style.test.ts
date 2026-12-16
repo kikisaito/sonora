@@ -20,7 +20,7 @@ describe("estilo de la publicación", () => {
   it("por defecto es la tarjeta de vidrio", async () => {
     const u = await createUser();
     const p = await publish(u);
-    expect(p.style).toEqual({ theme: "glass", color: null, layout: "stack", textStyle: "normal", sticker: null });
+    expect(p.style).toEqual({ theme: "glass", color: null, layout: "stack", textStyle: "normal", font: "sonora", sticker: null, badge: null });
   });
 
   it("guarda tema, color, composición, texto y emoji", async () => {
@@ -29,7 +29,7 @@ describe("estilo de la publicación", () => {
       description: "La escuché en el tren",
       style: { theme: "color", color: "#3A0CA3", layout: "overlay", textStyle: "headline", sticker: "🎧" },
     });
-    expect(p.style).toEqual({ theme: "color", color: "#3a0ca3", layout: "overlay", textStyle: "headline", sticker: "🎧" });
+    expect(p.style).toEqual({ theme: "color", color: "#3a0ca3", layout: "overlay", textStyle: "headline", font: "sonora", sticker: "🎧", badge: null });
   });
 
   it("acepta emojis compuestos pero solo uno", async () => {

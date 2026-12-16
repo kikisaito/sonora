@@ -31,7 +31,9 @@ const nextConfig: NextConfig = {
    */
   async rewrites() {
     const target = process.env.API_PROXY_URL?.replace(/\/$/, "");
-    return target ? [{ source: "/api/:path*", destination: `${target}/api/:path*` }] : [];
+    // Enlaces limpios de perfil: /@usuario es la página /u/usuario
+    const profiles = [{ source: "/@:username", destination: "/u/:username" }];
+    return target ? [...profiles, { source: "/api/:path*", destination: `${target}/api/:path*` }] : profiles;
   },
   turbopack: {
     rules: {

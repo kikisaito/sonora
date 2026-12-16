@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { safeText } from "../../core/text";
+import { fontSchema } from "../../core/fonts";
 
 const description = safeText(280, { multiline: true, label: "La descripción" }).nullish();
 
@@ -17,9 +18,16 @@ export const styleSchema = z
     color: z.string().regex(/^#[0-9a-f]{6}$/i, "Color no válido").transform((c) => c.toLowerCase()).nullish(),
     layout: z.enum(["stack", "overlay", "quote"]).default("stack"),
     textStyle: z.enum(["normal", "headline", "quiet"]).default("normal"),
+    font: fontSchema.default("sonora"),
     sticker: sticker.nullish(),
+    /** Una insignia que tengas, en lugar del emoji (id de la insignia). */
+    badge: z.preprocess(
+      (v) => (v && typeof v === "object" && "id" in v ? (v as { id: unknown }).id : v),
+      z.string().regex(/^[a-z0-9_-]{1,40}$/, "Insignia no válida").nullish(),
+    ),
   })
-  .refine((s) => s.theme !== "color" || Boolean(s.color), "Elige un color para la tarjeta");
+  .refine((s) => s.theme !== "color" || Boolean(s.color), "Elige un color para la tarjeta")
+  .refine((s) => !(s.sticker && s.badge), "Elige un sticker o una insignia, no los dos");
 export type StyleInput = z.output<typeof styleSchema>;
 
 /** Milisegundo de la canción completa que suena al inicio de la vista previa (lo marca quien publica eligiendo una línea de la letra). null = sin letra. */

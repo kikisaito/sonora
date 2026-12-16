@@ -1,5 +1,7 @@
 "use client";
 
+import { fontClass } from "@/lib/fonts";
+import type { FontId } from "@/lib/types";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DiscIcon, Music2Icon, UserRoundIcon } from "lucide-react";
@@ -101,7 +103,7 @@ export function SpaceTileView({ tile, interactive = true, className = "" }: { ti
   if (tile.kind === "note") {
     return (
       <div className={`${shell} justify-end p-5`} style={glow}>
-        <p className={`leading-snug [overflow-wrap:anywhere] ${tile.cols > 1 && tile.rows > 1 ? "font-display text-3xl" : "text-lg"}`}>{tile.text}</p>
+        <p className={`leading-snug [overflow-wrap:anywhere] ${tile.cols > 1 && tile.rows > 1 ? "font-display text-3xl" : "text-lg"} ${fontClass(tile.font)}`}>{tile.text}</p>
       </div>
     );
   }
@@ -177,6 +179,6 @@ export function SpaceGrid<T>({ items, tileOf, render }: { items: T[]; tileOf: (i
   );
 }
 
-export function SpaceHeader({ text }: { text: string | null }) {
-  return <h3 className="font-display px-1 pt-4 text-3xl leading-none sm:text-4xl">{text}</h3>;
+export function SpaceHeader({ text, font }: { text: string | null; font?: FontId }) {
+  return <h3 className={`font-display px-1 pt-4 text-3xl leading-none sm:text-4xl ${fontClass(font)}`}>{text}</h3>;
 }

@@ -394,7 +394,7 @@ export async function setGrantedBadge(viewer: Viewer | null, input: z.input<type
 
 /** Nombre y chapa de una insignia (para las notificaciones). */
 export function badgeLabel(id: string, art?: string | null): { id: string; label: string; art: string } | null {
-  const label = EARNED_BY_ID.get(id)?.label ?? GRANTED[id as GrantedBadge]?.label;
+  const label = EARNED_BY_ID.get(id)?.label ?? GRANTED[id as GrantedBadge]?.label ?? (ROLE as Record<string, { label: string } | undefined>)[id]?.label;
   if (!label) return null;
   return { id, label, art: art && CHAPA_IDS.has(art) ? art : defaultArt(id) };
 }

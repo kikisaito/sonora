@@ -515,3 +515,13 @@ Dueño: módulo `privacy`. Detalle y justificación en [CUMPLIMIENTO.md](CUMPLIM
 | `accept_staff_invitation(p_user)` | Solo con una invitación pendiente: la marca aceptada y pasa el rol de user a admin (nunca a dev) |
 
 Las insignias no dan permisos: revisar reportes y solicitudes ARCO es del rol `admin` (Moderación), que además exige verificación en dos pasos (`is_staff`).
+
+## Migración 0030: estilo y reacciones (Sonora v3)
+
+| Tabla o columna | Reglas | Índices |
+|---|---|---|
+| `posts.text_font`, `profile_tiles.font`, `users.name_font` | `is_font()`: solo ids del catálogo; por defecto `sonora` | — |
+| `posts.short_id` | 10 caracteres base62 de `gen_short_id()` (azar de `gen_random_uuid`, ~59 bits): no se adivina ni se recorre en orden | `posts_short_id` (único) |
+| `posts.sticker_badge`, `sticker_badge_art` | Insignia lucida como sticker (la API comprueba que sea tuya). No se combina con el emoji (`posts_one_sticker`) | — |
+| `comment_likes` (`comment_id`, `user_id`, `created_at`) | `assert_active_actor`; `comment_likes_check` exige poder ver el post. `comment_likes_after` mantiene `comments.like_count` y crea o borra el aviso `comment_like` | PK `(comment_id, user_id)`, `comment_likes_user` |
+| `profile_backdrop` (`user_id`, `kind`, `colors`, `angle`, `media_id`, `gif_id`, `gif_url`, `blur`, `dim`) | `kind` ∈ gradient, media, gif. `are_hex_colors()` y 2–3 colores; `profile_backdrop_check` exige que el archivo sea de la misma persona. `purgeOrphanMedia` no borra un archivo usado como fondo | PK `user_id`, `profile_backdrop_media` |

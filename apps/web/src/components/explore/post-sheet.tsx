@@ -48,7 +48,7 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
   }
 
   async function share() {
-    const url = new URL(`/p/${post.id}`, window.location.origin).href;
+    const url = new URL(`/p/${post.shortId}`, window.location.origin).href;
     try {
       if (navigator.share) await navigator.share({ title: post.song.title, url });
       else {
@@ -106,7 +106,7 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
 
           {mode === "embed" && post.source?.embedUrl && <EmbedPlayer url={post.source.embedUrl} title={post.song.title} postId={post.id} compact />}
 
-          <Link href={`/u/${post.author.username}`} className="flex items-center gap-3 text-sm text-white/70 hover:text-white">
+          <Link href={`/@${post.author.username}`} className="flex items-center gap-3 text-sm text-white/70 hover:text-white">
             <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} size={32} />
             <span>
               Lo compartió <span className="font-semibold text-white">{post.author.displayName}</span>

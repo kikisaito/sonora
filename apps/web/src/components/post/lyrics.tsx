@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDownIcon, Loader2Icon } from "lucide-react";
+import { ChevronDownIcon, Loader2Icon, PauseIcon, PlayIcon } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import type { LyricsView } from "@/lib/types";
 
@@ -11,18 +11,30 @@ const fmt = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
+/** Cuánto tardamos en reaccionar al tocar «ahora»: se descuenta al sincronizar. */
+const REACTION_MS = 220;
+const CLIP_MS = 30_000;
+
 /**
- * Elegir con qué línea de la letra empieza el fragmento (opcional). Devuelve
- * el tiempo de esa línea en la canción completa, o null = sin letra.
+ * Sincronizar la letra con el fragmento de 30 s (opcional).
+ *
+ * Deezer e iTunes solo dan un fragmento fijo de cada canción; lo que se ajusta
+ * es DÓNDE cae ese fragmento dentro de la canción completa. El valor es el
+ * milisegundo de la canción que suena en el segundo 0 del fragmento (null =
+ * sin letra). Con el fragmento sonando, la letra avanza en vivo: se toca la
+ * línea justo cuando empieza a cantarse y se afina con ±.
  */
 export function LyricsPicker({
   source,
   value,
   onChange,
+  loadPreview,
 }: {
   source: { songId: string } | { provider: string; trackId: string };
   value: number | null;
-  onChange: (lineT: number | null) => void;
+  onChange: (offsetMs: number | null) => void;
+  /** URL del fragmento (null en el modo embed: entonces se elige la línea sin escuchar). */
+  loadPreview?: () => Promise<string | null>;
 }) {
   const qs = "songId" in source ? `songId=${encodeURIComponent(source.songId)}` : `provider=${encodeURIComponent(source.provider)}&trackId=${encodeURIComponent(source.trackId)}`;
   const enabled = value !== null;
@@ -32,15 +44,69 @@ export function LyricsPicker({
     enabled,
     staleTime: 10 * 60_000,
   });
-  const lines = q.data?.lines ?? [];
-  const chosen = useRef<HTMLButtonElement>(null);
-  // Al abrir con una línea ya elegida, se ve en la lista
+  const lines = useMemo(() => q.data?.lines ?? [], [q.data]);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [clipMs, setClipMs] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const box = useRef<HTMLUListElement>(null);
+  const offset = value !== null && value >= 0 ? value : null;
+  const songMs = offset === null ? null : offset + clipMs;
+  const current = songMs === null ? -1 : lines.findLastIndex((l) => l.t <= songMs);
+  const songEnd = lines.length ? lines[lines.length - 1]!.t + 10_000 : 0;
+
+  // Tiempo del fragmento a 60 fps mientras suena (timeupdate va a saltos)
   useEffect(() => {
-    chosen.current?.scrollIntoView({ block: "center" });
-  }, [q.data]);
+    if (!playing) return;
+    let raf = 0;
+    const tick = () => {
+      if (audio.current) setClipMs(audio.current.currentTime * 1000);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing]);
+  useEffect(() => () => audio.current?.pause(), []);
+  // La línea que suena, siempre a la vista
+  useEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>(`[data-i="${current}"]`);
+    if (el && box.current) box.current.scrollTo({ top: el.offsetTop - box.current.clientHeight / 2 + el.clientHeight / 2, behavior: "smooth" });
+  }, [current]);
+
+  async function toggle() {
+    if (playing) {
+      audio.current?.pause();
+      return;
+    }
+    if (!audio.current) {
+      if (!loadPreview) return;
+      setLoading(true);
+      const url = await loadPreview().catch(() => null);
+      setLoading(false);
+      if (!url) return;
+      const a = new Audio(url);
+      a.onplay = () => setPlaying(true);
+      a.onpause = () => setPlaying(false);
+      a.onended = () => {
+        setPlaying(false);
+        setClipMs(0);
+      };
+      audio.current = a;
+    }
+    const a = audio.current;
+    if (a.ended || a.currentTime * 1000 >= CLIP_MS - 200) a.currentTime = 0;
+    void a.play().catch(() => setPlaying(false));
+  }
+
+  /** Tocar una línea: si suena el fragmento, esa línea empieza AHORA; si no, al inicio del fragmento. */
+  function pick(lineT: number) {
+    const now = playing && audio.current ? audio.current.currentTime * 1000 - REACTION_MS : 0;
+    onChange(Math.max(0, Math.round(lineT - Math.max(0, now))));
+  }
+  const nudge = (ms: number) => offset !== null && onChange(Math.max(0, Math.min(songEnd, offset + ms)));
 
   return (
-    <fieldset className="space-y-2 rounded-[22px] bg-white/[0.04] p-4">
+    <fieldset className="space-y-3 rounded-[22px] bg-white/[0.04] p-4">
       <label className="flex cursor-pointer items-center gap-3">
         <input type="checkbox" checked={enabled} onChange={(e) => onChange(e.target.checked ? -1 : null)} className="size-4 accent-white" />
         <span className="text-sm font-semibold">Añadir la letra (opcional)</span>
@@ -48,7 +114,9 @@ export function LyricsPicker({
       {enabled && (
         <>
           <p className="text-xs text-white/65">
-            Escucha el fragmento y toca la línea que suena justo cuando empieza tu publicación. Así la letra avanza al ritmo de la música.
+            {loadPreview
+              ? "Dale a escuchar y toca cada línea justo cuando empieza a cantarse. Después afina con la barra hasta que la letra vaya al ritmo de la música."
+              : "Toca la línea que suena al empezar el fragmento."}
           </p>
           {q.isPending && (
             <p className="flex items-center gap-2 text-sm text-white/65">
@@ -58,24 +126,67 @@ export function LyricsPicker({
           {q.isError && <p className="text-sm text-white/65">{errorMessage(q.error)}</p>}
           {q.isSuccess && !lines.length && <p className="text-sm text-white/65">No encontramos la letra sincronizada de esta canción. Se publicará sin letra.</p>}
           {lines.length > 0 && (
-            <ul className="max-h-60 space-y-0.5 overflow-y-auto rounded-2xl bg-black/20 p-1.5" aria-label="Líneas de la letra">
-              {lines.map((l, i) =>
-                l.text ? (
-                  <li key={`${l.t}-${i}`}>
-                    <button
-                      type="button"
-                      ref={value === l.t ? chosen : undefined}
-                      onClick={() => onChange(l.t)}
-                      aria-pressed={value === l.t}
-                      className={`flex w-full items-baseline gap-3 rounded-xl px-3 py-1.5 text-left text-sm ${value === l.t ? "bg-white text-black" : "hover:bg-white/10"}`}
-                    >
-                      <span className={`w-9 shrink-0 font-mono text-[11px] tabular-nums ${value === l.t ? "text-black/60" : "text-white/55"}`}>{fmt(l.t)}</span>
-                      <span>{l.text}</span>
-                    </button>
-                  </li>
-                ) : null,
+            <>
+              {loadPreview && (
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    aria-label={playing ? "Pausar el fragmento" : "Escuchar el fragmento"}
+                    className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-black"
+                  >
+                    {loading ? <Loader2Icon className="size-4 animate-spin" /> : playing ? <PauseIcon className="size-4" /> : <PlayIcon className="size-4" />}
+                  </button>
+                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+                    <div className="h-full bg-white" style={{ width: `${Math.min(100, (clipMs / CLIP_MS) * 100)}%` }} />
+                  </div>
+                  <span className="w-9 font-mono text-[11px] tabular-nums text-white/65">{fmt(clipMs)}</span>
+                </div>
               )}
-            </ul>
+              <ul ref={box} className="relative max-h-60 space-y-0.5 overflow-y-auto rounded-2xl bg-black/20 p-1.5" aria-label="Líneas de la letra">
+                {lines.map((l, i) => {
+                  const inClip = offset !== null && l.t >= offset - 1 && l.t <= offset + CLIP_MS;
+                  const on = i === current;
+                  return l.text ? (
+                    <li key={`${l.t}-${i}`} data-i={i}>
+                      <button
+                        type="button"
+                        onClick={() => pick(l.t)}
+                        className={`flex w-full items-baseline gap-3 rounded-xl px-3 py-1.5 text-left text-sm ${on ? "bg-white text-black" : inClip ? "bg-white/[0.07] hover:bg-white/10" : "text-white/55 hover:bg-white/10"}`}
+                      >
+                        <span className={`w-9 shrink-0 font-mono text-[11px] tabular-nums ${on ? "text-black/60" : "text-white/55"}`}>{fmt(l.t)}</span>
+                        <span>{l.text}</span>
+                      </button>
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+              {offset !== null && (
+                <div className="space-y-1.5">
+                  <label htmlFor="ubicacion-letra" className="flex items-center justify-between text-xs text-white/65">
+                    <span>El fragmento empieza en el {fmt(offset)} de la canción</span>
+                    <span className="flex gap-1">
+                      <button type="button" onClick={() => nudge(-250)} className="rounded-full bg-white/[0.07] px-2.5 py-1 text-white hover:bg-white/10" aria-label="La letra va adelantada: retrasar un cuarto de segundo">
+                        −0,25 s
+                      </button>
+                      <button type="button" onClick={() => nudge(250)} className="rounded-full bg-white/[0.07] px-2.5 py-1 text-white hover:bg-white/10" aria-label="La letra va atrasada: adelantar un cuarto de segundo">
+                        +0,25 s
+                      </button>
+                    </span>
+                  </label>
+                  <input
+                    id="ubicacion-letra"
+                    type="range"
+                    min={0}
+                    max={Math.max(songEnd, offset)}
+                    step={50}
+                    value={offset}
+                    onChange={(e) => onChange(Number(e.target.value))}
+                    className="w-full accent-white"
+                  />
+                </div>
+              )}
+            </>
           )}
           {q.data && (
             <p className="text-[11px] text-white/55">
@@ -83,7 +194,7 @@ export function LyricsPicker({
               <a href={q.data.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
                 LRCLIB
               </a>
-              . Solo se muestra la parte de tu fragmento.
+              . En tu publicación solo se muestra la parte de tu fragmento.
             </p>
           )}
         </>
@@ -92,9 +203,9 @@ export function LyricsPicker({
   );
 }
 
-/** Offset que se guarda en la publicación a partir de la línea elegida. */
-export function lyricsOffset(lineT: number | null, startSec: number): number | null {
-  return lineT === null || lineT < 0 ? null : lineT - startSec * 1000;
+/** Offset que se guarda: el del sincronizador, o null si no hay letra elegida. */
+export function lyricsOffset(offsetMs: number | null): number | null {
+  return offsetMs === null || offsetMs < 0 ? null : offsetMs;
 }
 
 // Preferencia «letra abierta o cerrada», guardada en este dispositivo

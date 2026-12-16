@@ -194,7 +194,7 @@ function Found({ q }: { q: string }) {
       <Section title="Personas" show={d.users.length > 0}>
         <div className="flex flex-wrap gap-3">
           {d.users.map((u) => (
-            <Link key={u.id} href={`/u/${u.username}`} className="flex items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-4 hover:bg-accent">
+            <Link key={u.id} href={`/@${u.username}`} className="flex items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-4 hover:bg-accent">
               <UserAvatar name={u.displayName} url={u.avatarUrl} size={32} />
               <span>
                 {u.displayName} <span className="text-sm text-muted-foreground">@{u.username}</span>

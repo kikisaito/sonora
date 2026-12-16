@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuItem asChild>
-                <Link href={`/u/${account.username}`}>
+                <Link href={`/@${account.username}`}>
                   <UserIcon /> Mi perfil
                 </Link>
               </DropdownMenuItem>

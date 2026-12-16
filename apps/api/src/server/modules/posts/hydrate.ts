@@ -1,3 +1,5 @@
+import type { FontId } from "../../core/fonts";
+import { badgeLabel } from "../badges";
 import { db } from "../../core/db";
 import type { Viewer } from "../../core/viewer";
 import { embedUrl } from "../catalog/embed";
@@ -9,6 +11,8 @@ export type Visibility = "public" | "followers" | "group" | "custom";
 
 export interface PostView {
   id: string;
+  /** Enlace corto: /p/<shortId>. */
+  shortId: string;
   author: UserCard;
   song: {
     id: string;
@@ -32,7 +36,10 @@ export interface PostView {
     color: string | null;
     layout: "stack" | "overlay" | "quote";
     textStyle: "normal" | "headline" | "quiet";
+    font: FontId;
     sticker: string | null;
+    /** Insignia que luce como sticker (en lugar del emoji). */
+    badge: { id: string; label: string; art: string } | null;
   };
   /** Menciones con el @usuario ACTUAL (se enlazan por id, hallazgo 5). */
   mentions: { start: number; length: number; userId: string; username: string }[];
@@ -67,7 +74,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
       "p.id", "p.author_id", "p.song_id", "p.image_path", "p.description", "p.visibility", "p.audience_group_id",
       "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count", "s.comment_count", "p.preview_start_ms", "p.lyrics_offset_ms",
       "so.title", "so.album_title", "so.cover_url", "pt.provider", "pt.provider_url", "pt.provider_track_id",
-      "p.card_theme", "p.card_color", "p.card_layout", "p.text_style", "p.sticker",
+      "p.card_theme", "p.card_color", "p.card_layout", "p.text_style", "p.text_font", "p.sticker", "p.sticker_badge", "p.sticker_badge_art", "p.short_id",
       "p.video_path", "p.gif_id", "p.gif_url", "p.gif_width", "p.gif_height",
     ])
     .where("p.id", "in", ids)
@@ -121,6 +128,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
     return [
       {
         id: p.id,
+        shortId: p.short_id,
         author,
         song: {
           id: p.song_id,
@@ -137,7 +145,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
         videoUrl: videoUrls[images.get(p.id)!] ?? null,
         gif: storedGifView(p),
         description: p.description,
-        style: { theme: p.card_theme, color: p.card_color, layout: p.card_layout, textStyle: p.text_style, sticker: p.sticker },
+        style: { theme: p.card_theme, color: p.card_color, layout: p.card_layout, textStyle: p.text_style, font: p.text_font as FontId, sticker: p.sticker, badge: p.sticker_badge ? badgeLabel(p.sticker_badge, p.sticker_badge_art) : null },
         mentions: mentions
           .filter((m) => m.post_id === p.id && m.username)
           .map((m) => ({ start: m.start_offset, length: m.length, userId: m.mentioned_user_id, username: m.username! })),

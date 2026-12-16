@@ -88,7 +88,7 @@ function Discoveries() {
                 {d.from ? (
                   <>
                     Gracias a{" "}
-                    <Link href={`/u/${d.from.username}`} className="font-semibold text-white/85 hover:underline">
+                    <Link href={`/@${d.from.username}`} className="font-semibold text-white/85 hover:underline">
                       @{d.from.username}
                     </Link>
                   </>

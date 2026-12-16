@@ -3,8 +3,11 @@
 import type { CSSProperties } from "react";
 import type { PostStyle } from "@/lib/types";
 import { prefersDarkText, safeHex, SWATCHES } from "@/lib/colors";
+import { FONTS, fontClass } from "@/lib/fonts";
+import type { FontId } from "@/lib/types";
+import { Chapa, useMyBadges } from "@/components/app/badges";
 
-export const DEFAULT_STYLE: PostStyle = { theme: "glass", color: null, layout: "stack", textStyle: "normal", sticker: null };
+export const DEFAULT_STYLE: PostStyle = { theme: "glass", color: null, layout: "stack", textStyle: "normal", font: "sonora", sticker: null, badge: null };
 
 /**
  * Variables de color de la tarjeta según su tema. Toda la tarjeta las usa
@@ -70,7 +73,6 @@ const TEXTS: { value: PostStyle["textStyle"]; label: string }[] = [
   { value: "headline", label: "Titular" },
   { value: "quiet", label: "Susurro" },
 ];
-const STICKERS = ["🎧", "🔥", "💿", "🌙", "✨", "💔", "🕺", "🌧️", "🚗", "🎸"];
 
 /** Selector del estilo de una publicación (al publicar y al editar). */
 export function PostStylePicker({ value, onChange }: { value: PostStyle; onChange: (s: PostStyle) => void }) {
@@ -99,39 +101,8 @@ export function PostStylePicker({ value, onChange }: { value: PostStyle; onChang
       <Segmented legend="Composición" options={LAYOUTS} value={value.layout} onChange={(layout) => set({ layout })} />
       <Segmented legend="Texto" options={TEXTS} value={value.textStyle} onChange={(textStyle) => set({ textStyle })} />
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Sticker</legend>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            aria-pressed={!value.sticker}
-            onClick={() => set({ sticker: null })}
-            className={`h-10 rounded-full px-3.5 text-sm ring-1 ${!value.sticker ? "bg-white text-black ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
-          >
-            Ninguno
-          </button>
-          {STICKERS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-label={`Sticker ${s}`}
-              aria-pressed={value.sticker === s}
-              onClick={() => set({ sticker: s })}
-              className={`grid size-10 place-items-center rounded-full text-xl ring-1 ${value.sticker === s ? "bg-white ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
-            >
-              {s}
-            </button>
-          ))}
-          <input
-            aria-label="Otro emoji"
-            placeholder="Otro"
-            maxLength={16}
-            value={value.sticker && !STICKERS.includes(value.sticker) ? value.sticker : ""}
-            onChange={(e) => set({ sticker: e.target.value.trim() || null })}
-            className="h-10 w-20 rounded-full bg-white/[0.04] px-3 text-center text-lg ring-1 ring-white/10 outline-none placeholder:text-sm placeholder:text-white/55 focus-visible:ring-white/50"
-          />
-        </div>
-      </fieldset>
+      <FontPicker value={value.font} onChange={(font) => set({ font })} sample="Tu texto" />
+      <BadgeStickerPicker value={value.badge?.id ?? null} onChange={(badge) => set({ badge, sticker: null })} />
     </div>
   );
 }
@@ -187,5 +158,66 @@ export function ColorRow({ value, onChange, allowNone }: { value: string | null;
         <input type="color" value={value ?? "#ffffff"} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
     </div>
+  );
+}
+
+/** Elegir la tipografía (publicaciones, notas del Space y nombre del perfil). */
+export function FontPicker({ value, onChange, sample = "Aa", legend = "Letra" }: { value: FontId; onChange: (f: FontId) => void; sample?: string; legend?: string }) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">{legend}</legend>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        {FONTS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            title={f.hint}
+            aria-pressed={value === f.id}
+            onClick={() => onChange(f.id)}
+            className={`flex flex-col items-start gap-0.5 rounded-2xl px-3 py-2 text-left ring-1 ${value === f.id ? "bg-white text-black ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
+          >
+            <span className={`truncate text-lg leading-tight ${f.id === "sonora" ? "font-display" : fontClass(f.id)}`}>{sample}</span>
+            <span className={`text-[11px] ${value === f.id ? "text-black/60" : "text-white/55"}`}>{f.label}</span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Sticker: una de MIS insignias (las que gané o me dieron), para lucirla en la tarjeta. */
+function BadgeStickerPicker({ value, onChange }: { value: string | null; onChange: (b: PostStyle["badge"]) => void }) {
+  const q = useMyBadges(true);
+  const mine = (q.data?.badges ?? []).filter((b) => b.earned);
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">Sticker</legend>
+      <p className="text-xs text-white/55">Luce una de tus insignias sobre la foto.</p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          aria-pressed={!value}
+          onClick={() => onChange(null)}
+          className={`h-11 rounded-full px-3.5 text-sm ring-1 ${!value ? "bg-white text-black ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
+        >
+          Ninguno
+        </button>
+        {mine.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            title={b.label}
+            aria-label={`Insignia ${b.label}`}
+            aria-pressed={value === b.id}
+            onClick={() => onChange({ id: b.id, label: b.label, art: b.art })}
+            className={`flex h-11 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ring-1 ${value === b.id ? "bg-white text-black ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
+          >
+            <Chapa art={b.art} size={34} />
+            {b.label}
+          </button>
+        ))}
+        {q.isSuccess && !mine.length && <span className="text-xs text-white/55">Aún no tienes insignias: publica, comenta y descubre música para ganarlas.</span>}
+      </div>
+    </fieldset>
   );
 }

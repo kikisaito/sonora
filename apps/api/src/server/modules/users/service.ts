@@ -1,3 +1,4 @@
+import type { FontId } from "../../core/fonts";
 import { sql } from "kysely";
 import { db, withTx } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
@@ -33,6 +34,7 @@ export interface Profile extends UserCard {
   location: string | null;
   bannerUrl: string | null;
   accentColor: string | null;
+  nameFont: FontId;
   favoriteGenres: { id: number; name: string; slug: string }[];
   anthem: SongInfo | null;
   stats: { followers: number; following: number; posts: number };
@@ -118,6 +120,7 @@ async function loadProfile(viewer: Viewer, where: { id: string } | { username: s
     location: full ? u.location : null,
     bannerUrl: full ? await publicUrl(u.banner_path) : null,
     accentColor: u.accent_color,
+    nameFont: u.name_font as FontId,
     favoriteGenres: genres,
     anthem: full && u.anthem_song_id ? await getSong(u.anthem_song_id).catch(() => null) : null,
     stats: { followers: u.follower_count, following: u.following_count, posts: u.post_count },
@@ -271,6 +274,7 @@ export async function updateProfile(viewer: Viewer, input: ProfileUpdateInput): 
         ...(d.bio !== undefined && { bio: d.bio || null }),
         ...(d.location !== undefined && { location: d.location || null }),
         ...(d.accentColor !== undefined && { accent_color: d.accentColor }),
+        ...(d.nameFont !== undefined && { name_font: d.nameFont }),
         ...(d.anthemSongId !== undefined && { anthem_song_id: d.anthemSongId }),
       };
       if (Object.keys(set).length) await tx.updateTable("users").set(set).where("id", "=", viewer.id).execute();

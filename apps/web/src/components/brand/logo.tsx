@@ -2,11 +2,13 @@
  * Logotipo de Sonora: un disco de aurora con una muesca (por donde entra el
  * oído) y el punto de acento que marca lo que suena. Ver docs/identidad.
  */
-const R = [21, 15.5, 10] as const;
-const W = [2.4, 1.8, 1.8] as const;
+export const LOGO_R = [21, 15.5, 10] as const;
+export const LOGO_W = [2.4, 1.8, 1.8] as const;
+const R = LOGO_R;
+const W = LOGO_W;
 const GAP = (24 * Math.PI) / 180;
 
-function arc(r: number) {
+export function arc(r: number) {
   const x = 24 + r * Math.cos(GAP);
   const y = r * Math.sin(GAP);
   return `M ${x.toFixed(3)} ${(24 + y).toFixed(3)} A ${r} ${r} 0 1 1 ${x.toFixed(3)} ${(24 - y).toFixed(3)}`;

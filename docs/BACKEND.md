@@ -357,3 +357,11 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 
 ### Respuestas a comentarios
 `comments.parent_id` (migración 0024), un solo nivel y del mismo post (trigger `comments_reply_check`). El autor del comentario recibe un aviso que la API presenta como `kind: "reply"`; el autor del post, «comentó tu publicación» (nunca dos avisos a la misma persona).
+
+## Sonora v3
+
+- **posts**: `resolvePostId(idOrShort)` acepta uuid o enlace corto; `styleColumns` valida la insignia del sticker con `badges.badgesFor` y guarda su chapa. `hydratePosts` devuelve `shortId`, `style.font` y `style.badge`.
+- **comments** (también dueño de `comment_likes`): `likeComment(viewer, commentId, liked)`. Contador y aviso los llevan los triggers; si no puedes ver el post responde «Comentario no encontrado» (no revela nada).
+- **space** (también dueño de `profile_backdrop`): `statusPlayable(viewer, username)` (mismas reglas que el Space y solo con el estado vivo) y `setBackdrop(viewer, input)`. `getSpace` devuelve `backdrop`.
+- **users**: `nameFont` en el perfil y en `updateProfile`.
+- **core/fonts.ts**: catálogo de tipografías (`FONT_IDS`, `fontSchema`).

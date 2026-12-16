@@ -1,25 +1,36 @@
 import { sql, type SelectQueryBuilder } from "kysely";
 import { db, withTx, type Database, type Tx } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
-import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
+import { decodeCursor, pageSize, toPage, UUID_RE, type Page } from "../../core/pagination";
 import { rateLimit } from "../../core/rate-limit";
 import { validate } from "../../core/validate";
 import type { Viewer } from "../../core/viewer";
 import { resolveTrack, songIdsFor } from "../catalog";
 import { discardUpload, uploadImage, uploadVideo } from "../media";
-import { awardBadges } from "../badges";
+import { awardBadges, badgesFor } from "../badges";
 import { resolveGif } from "../gifs";
 import { mutualsAmong } from "../social";
 import { hydratePosts, type PostView } from "./hydrate";
 import { createPostSchema, editPostSchema, type CreatePostInput, type EditPostInput, type StyleInput } from "./schemas";
 
 /** Columnas de la tabla posts para un estilo. */
-function styleColumns(s: StyleInput) {
+async function styleColumns(s: StyleInput, authorId: string) {
+  // La insignia del sticker tiene que ser tuya; se guarda con la chapa con que la luces
+  let badge: { id: string; art: string } | null = null;
+  if (s.badge) {
+    const mine = await badgesFor(authorId, true);
+    const b = mine.find((x) => x.id === s.badge);
+    if (!b) throw new AppError("VALIDATION", "Solo puedes poner insignias que tengas");
+    badge = { id: b.id, art: b.art };
+  }
   return {
+    sticker_badge: badge?.id ?? null,
+    sticker_badge_art: badge?.art ?? null,
     card_theme: s.theme,
     card_color: s.color ?? null,
     card_layout: s.layout,
     text_style: s.textStyle,
+    text_font: s.font,
     sticker: s.sticker || null,
   };
 }
@@ -80,6 +91,7 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
   await rateLimit("post.create", viewer.id);
   const { songId, trackId } = await resolveTrack(d.provider, d.providerTrackId);
   const gif = d.gifId ? await resolveGif(d.gifId) : null;
+  const styleCols = d.style ? await styleColumns(d.style, viewer.id) : {};
   const upload = image ? await uploadImage("post", viewer.id, image) : null;
   const clip = video ? await uploadVideo(viewer.id, video) : null;
 
@@ -100,7 +112,7 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
           visibility: d.visibility,
           audience_group_id: d.visibility === "group" ? d.audienceGroupId : null,
           audience_mode: d.visibility === "custom" ? d.audienceMode : null,
-          ...(d.style && styleColumns(d.style)),
+          ...styleCols,
         })
         .returning("id")
         .executeTakeFirstOrThrow();
@@ -135,6 +147,7 @@ async function ownPost(q: Tx, viewer: Viewer, postId: string, opts: { deleted?: 
 export async function editPost(viewer: Viewer, postId: string, input: EditPostInput): Promise<PostView> {
   const d = validate(editPostSchema, input);
   await rateLimit("post.edit", viewer.id);
+  const styleCols = d.style ? await styleColumns(d.style, viewer.id) : {};
   try {
     await withTx(async (tx) => {
       const p = await ownPost(tx, viewer, postId);
@@ -147,7 +160,7 @@ export async function editPost(viewer: Viewer, postId: string, input: EditPostIn
           visibility,
           audience_group_id: visibility === "group" ? (d.audienceGroupId ?? p.audience_group_id) : null,
           audience_mode: visibility === "custom" ? (d.audienceMode ?? p.audience_mode) : null,
-          ...(d.style && styleColumns(d.style)),
+          ...styleCols,
           edited_at: new Date(),
         })
         .where("id", "=", postId)
@@ -228,7 +241,19 @@ export async function getVisiblePostRef(viewer: Viewer, postId: string): Promise
   return { id: p.id, songId: p.song_id, trackId: p.track_id, authorId: p.author_id };
 }
 
-export async function getPost(viewer: Viewer, postId: string): Promise<PostView> {
+const SHORT_ID_RE = /^[0-9A-Za-z]{10}$/;
+
+/** Acepta el id (uuid) o el enlace corto (/p/<10 caracteres>) de una publicación. */
+export async function resolvePostId(idOrShort: string): Promise<string> {
+  if (UUID_RE.test(idOrShort)) return idOrShort;
+  if (!SHORT_ID_RE.test(idOrShort)) throw new AppError("NOT_FOUND", "Publicación no encontrada");
+  const r = await db().selectFrom("posts").select("id").where("short_id", "=", idOrShort).executeTakeFirst();
+  if (!r) throw new AppError("NOT_FOUND", "Publicación no encontrada");
+  return r.id;
+}
+
+export async function getPost(viewer: Viewer, idOrShort: string): Promise<PostView> {
+  const postId = await resolvePostId(idOrShort);
   await getVisiblePostRef(viewer, postId);
   const [post] = await hydratePosts(viewer, [postId]);
   if (!post) throw new AppError("NOT_FOUND", "Publicación no encontrada");

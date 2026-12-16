@@ -176,3 +176,15 @@ Al publicar (`POST /api/posts`), `previewStartSec` (0–25) indica desde qué se
 
 `Profile.badges` trae las insignias visibles del perfil.
 
+## Sonora v3 (migración 0030)
+
+| Método y ruta | Para qué |
+|---|---|
+| `GET /api/posts/:id` | Acepta el uuid **o el enlace corto** (`shortId`, 10 caracteres). La web enlaza siempre `/p/<shortId>` |
+| `POST` / `DELETE /api/comments/:id/like` | Dar o quitar la «nota» (me gusta) a un comentario. Devuelve `{ likes, likedByMe }`. Idempotente. Límite `interaction` |
+| `GET /api/users/:username/status-song` | La canción del estado de alguien: `{ playable: StatusPlayable \| null }`. En modo embed solo `embedUrl` |
+| `PUT /api/me/backdrop` | Fondo del perfil (`BackdropInput`): `gradient` (2–3 colores y ángulo), `media` (archivo de `/api/me/space/media`), `gif` o `none` para quitarlo. Límite `profile` |
+
+Campos nuevos: `PostView.shortId`; `PostStyle.font` y `PostStyle.badge` (al publicar se manda el id de una insignia propia; se rechaza una que no tengas o junto a un emoji); `Profile.nameFont` (se cambia con `PATCH /api/me`); `SpaceTile.font`; `ProfileSpace.backdrop`; `CommentView.likes` y `likedByMe`; aviso `comment_like`. Las tipografías válidas: `sonora`, `revista`, `poster`, `clasica`, `manuscrita`, `maquina`, `redonda`, `artistica`.
+
+La web sirve los perfiles en `/@usuario` (reescritura a `/u/usuario` en `next.config.ts`).

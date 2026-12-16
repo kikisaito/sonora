@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fontSchema } from "../../core/fonts";
 import { safeText } from "../../core/text";
 import { PRIVACY_DOCS_VERSION } from "../privacy";
 
@@ -32,6 +33,7 @@ export const profileUpdateSchema = z
       .toLowerCase()
       .regex(/^#[0-9a-f]{6}$/, "Color inválido")
       .nullable(),
+    nameFont: fontSchema,
     anthemSongId: z.uuid().nullable(),
     favoriteGenreIds: z.array(z.number().int().positive().max(32767)).min(1).max(10),
   })

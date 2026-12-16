@@ -19,6 +19,8 @@ import { PostMedia } from "./post-media";
 import { ReportDialog } from "./report-dialog";
 import { EditPostDialog } from "./edit-post-dialog";
 import { cardLook, DEFAULT_STYLE, TEXT_CLASS } from "./post-style";
+import { fontClass } from "@/lib/fonts";
+import { Chapa } from "@/components/app/badges";
 
 /**
  * Tarjeta de publicación del muro (masonry), con el estilo que eligió quien
@@ -97,10 +99,17 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
     </>
   );
 
-  const sticker = style.sticker && (
-    <span aria-hidden className="pointer-events-none absolute right-3 top-3 z-10 rotate-[8deg] select-none text-[40px] leading-none drop-shadow-[0_6px_10px_rgb(0_0_0/0.45)]">
-      {style.sticker}
+  const sticker = style.badge ? (
+    <span title={style.badge.label} className="pointer-events-none absolute right-3 top-3 z-10 rotate-[8deg] select-none drop-shadow-[0_6px_10px_rgb(0_0_0/0.45)]">
+      <Chapa art={style.badge.art} size={48} className="ring-2 ring-white/80" />
+      <span className="sr-only">Insignia {style.badge.label}</span>
     </span>
+  ) : (
+    style.sticker && (
+      <span aria-hidden className="pointer-events-none absolute right-3 top-3 z-10 rotate-[8deg] select-none text-[40px] leading-none drop-shadow-[0_6px_10px_rgb(0_0_0/0.45)]">
+        {style.sticker}
+      </span>
+    )
   );
 
   const titleBlock = (onImage: boolean) => (
@@ -128,7 +137,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
 
   const description = (onImage: boolean) =>
     post.description && (
-      <div className={`relative py-1 pl-4 pr-1 ${TEXT_CLASS[style.textStyle]}`}>
+      <div className={`relative py-1 pl-4 pr-1 ${TEXT_CLASS[style.textStyle]} ${fontClass(style.font)}`}>
         <span aria-hidden className={`absolute bottom-1.5 left-0 top-1.5 w-[3px] rounded-full ${onImage ? "bg-white" : "bg-[var(--card-fg)]"}`} />
         <PostText post={post} />
       </div>
@@ -144,11 +153,11 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
         // Cita: el texto manda; la portada va pequeña junto al título
         <div className="relative space-y-4 p-5 pb-3">
           {sticker}
-          <div className={`pr-10 ${TEXT_CLASS[style.textStyle === "normal" ? "headline" : style.textStyle]}`}>
+          <div className={`pr-10 ${TEXT_CLASS[style.textStyle === "normal" ? "headline" : style.textStyle]} ${fontClass(style.font)}`}>
             <PostText post={post} />
           </div>
           <div className="flex items-center gap-3">
-            <Link href={`/p/${post.id}`} aria-label={`Ver ${post.song.title}`} className="relative block size-16 shrink-0 overflow-hidden rounded-xl">
+            <Link href={`/p/${post.shortId}`} aria-label={`Ver ${post.song.title}`} className="relative block size-16 shrink-0 overflow-hidden rounded-xl">
               {post.imageUrl ? <img src={post.imageUrl} alt="" className="size-full object-cover" loading="lazy" /> : <div className="aurora size-full" />}
             </Link>
             <div className="min-w-0 flex-1">{titleBlock(false)}</div>
@@ -161,7 +170,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
         </div>
       ) : (
         <div className="relative">
-          <Link href={`/p/${post.id}`} aria-label={`Ver ${post.song.title}`} className="block">
+          <Link href={`/p/${post.shortId}`} aria-label={`Ver ${post.song.title}`} className="block">
             {post.imageUrl || post.videoUrl || post.gif ? (
               <PostMedia post={post} imageAlt={`Portada de ${post.song.title}`} className={`block h-auto w-full bg-muted object-cover ${overlay ? "min-h-72" : "min-h-48"}`} />
             ) : (
@@ -226,7 +235,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
         )}
 
         <div className="flex items-center gap-1.5 border-t border-[var(--card-line)] pt-3 text-sm text-[var(--card-muted)]">
-          <Link href={`/u/${post.author.username}`} className="flex min-w-0 flex-1 items-center gap-2 hover:text-[var(--card-fg)]">
+          <Link href={`/@${post.author.username}`} className="flex min-w-0 flex-1 items-center gap-2 hover:text-[var(--card-fg)]">
             <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} size={26} />
             <span className="truncate">{post.author.displayName}</span>
           </Link>
@@ -240,7 +249,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
             {post.stats.likes}
           </button>
           <Link
-            href={`/p/${post.id}#comentarios`}
+            href={`/p/${post.shortId}#comentarios`}
             aria-label={`Comentarios (${post.stats.comments})`}
             className="flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums hover:text-[var(--card-fg)] focus-visible:outline-2 focus-visible:outline-ring"
           >

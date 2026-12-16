@@ -99,10 +99,10 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 | `reco` | Afinidades, similitud, ranking, sugerencias | user_*_affinity, user_similarity, pymk_*, reco_queue |
 | `search` | Búsqueda global | — |
 | `moderation` | Reportes, acciones del staff, auditoría, invitaciones a moderar | reports, moderation_log, staff_invitations |
-| `space` | Space del perfil (mosaico de canciones, álbumes, artistas, fotos, GIFs, vídeos, notas y encabezados, con ancho, alto y color) y estado de 24 h | profile_tiles, profile_status, space_media |
+| `space` | Space del perfil (mosaico de canciones, álbumes, artistas, fotos, GIFs, vídeos, notas y encabezados, con ancho, alto, color y letra), estado de 24 h que se puede escuchar y fondo del perfil | profile_tiles, profile_status, space_media, profile_backdrop |
 | `mail` | Correos (API de Resend o SMTP) | — |
 | `privacy` | Consentimientos, preferencias, exportación y ARCO | consent_records, privacy_preferences, arco_requests |
-| `comments` | Comentarios en los posts, con respuestas y menciones | comments, comment_mentions |
+| `comments` | Comentarios en los posts, con respuestas, menciones y «nota» (me gusta con sonido) | comments, comment_mentions, comment_likes |
 | `notifications` | Bandeja de notificaciones (las crean triggers) | notifications |
 | `gifs` | Buscador de GIPHY; resuelve el GIF elegido a partir de su id | — |
 | `metrics` | Panel de métricas de la cuenta dueña (solo conteos y datos públicos) | — |
@@ -140,6 +140,8 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **Docker construye la ÚLTIMA etapa** por defecto: la de la app debe ir al final del Dockerfile.
 - **`env()` se guarda en caché**: para probar otra configuración usa `vi.stubEnv` + `resetEnvCache()`.
 - **Windows puede bloquear `dbmate.exe`** (Control de aplicaciones). No lo desactives: aplica las migraciones locales con `psql` dentro del contenedor (sección `migrate:up` en una transacción y la versión en `schema_migrations`) y ejecuta las pruebas con `npx vitest run`.
+- **Tipografías del usuario**: el catálogo vive en `core/fonts.ts` (API), `is_font()` (BD) y `lib/fonts.ts` (web); si añades una, van las tres. next/font exige las opciones **literales** (sin `...spread`) y las clases `.font-u-*` van **fuera de las capas** de CSS para ganar a `font-display`.
+- **Valores nuevos de un enum en la misma migración**: no se pueden usar como literal en esa transacción (ni en un índice parcial). En un CHECK usa `kind::text IN (...)`.
 - **Better Auth 1.7** ya impide unir Google a una cuenta sin verificar (`requireLocalEmailVerified`); la limpieza de esa cuenta se hace en `mapProfileToUser` de Google (`auth/auth.ts`).
 
 ## Pruebas

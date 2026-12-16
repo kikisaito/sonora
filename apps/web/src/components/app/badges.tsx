@@ -26,7 +26,7 @@ export function Chapa({ art, size = 40, dim = false, className = "" }: { art: st
   );
 }
 
-function useMyBadges(enabled: boolean) {
+export function useMyBadges(enabled: boolean) {
   return useQuery({ queryKey: ["my-badges"], queryFn: () => api<MyBadgesData>("/api/me/badges"), enabled, staleTime: 60_000 });
 }
 

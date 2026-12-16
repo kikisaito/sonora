@@ -1,5 +1,6 @@
 "use client";
 
+import { FontPicker } from "@/components/post/post-style";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -24,14 +25,14 @@ interface Draft {
   view: SpaceTile;
   input: SpaceTileInput;
 }
-type Look = Pick<SpaceTile, "cols" | "rows" | "theme" | "color">;
+type Look = Pick<SpaceTile, "cols" | "rows" | "theme" | "color" | "font">;
 
 let seq = 0;
 const key = () => `n${++seq}`;
 
 /** Convierte una ficha guardada en borrador (las referencias van por id). */
 function toDraft(t: SpaceTile): Draft {
-  const look = { cols: t.cols, rows: t.rows, theme: t.theme, color: t.color };
+  const look = { cols: t.cols, rows: t.rows, theme: t.theme, color: t.color, font: t.font };
   const input: SpaceTileInput =
     t.kind === "artist"
       ? { kind: "artist", artistId: t.artist!.id, ...look }
@@ -75,8 +76,11 @@ const hasTheme = (kind: TileKind) => kind !== "photo" && kind !== "video" && kin
 /** Ancho, alto, tema y color de una ficha (al agregarla y al editarla). */
 function LookControls({ kind, look, onChange }: { kind: TileKind; look: Look; onChange: (l: Look) => void }) {
   const set = (patch: Partial<Look>) => onChange({ ...look, ...patch });
+  const fontPicker = (kind === "note" || kind === "header") && <FontPicker value={look.font} onChange={(font) => set({ font })} sample={kind === "header" ? "Título" : "Nota"} />;
+  if (kind === "header") return <div className="space-y-4">{fontPicker}</div>;
   return (
     <div className="space-y-4">
+      {fontPicker}
       <div className="grid grid-cols-2 gap-3">
         <Stepper label="Ancho" value={look.cols} onChange={(cols) => set({ cols })} />
         <Stepper label="Alto" value={look.rows} onChange={(rows) => set({ rows })} />
@@ -118,7 +122,7 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
 
 /** Vista previa a escala: la ficha dentro de una rejilla de 4 columnas como la del perfil. */
 function Preview({ tile }: { tile: SpaceTile }) {
-  if (tile.kind === "header") return <SpaceHeader text={tile.text} />;
+  if (tile.kind === "header") return <SpaceHeader text={tile.text} font={tile.font} />;
   return (
     <div className="[container-type:inline-size]">
       <div className="grid grid-cols-4 gap-2 [grid-auto-rows:calc((100cqw-1.5rem)/4)]">
@@ -141,7 +145,7 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
   const gifsEnabled = useGifsEnabled();
   const [uploading, setUploading] = useState(false);
   const [text, setText] = useState("");
-  const [look, setLook] = useState<Look>({ cols: 1, rows: 1, theme: "cover", color: null });
+  const [look, setLook] = useState<Look>({ cols: 1, rows: 1, theme: "cover", color: null, font: "sonora" });
 
   function reset() {
     setKind(null);
@@ -149,12 +153,12 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
     setMedia(null);
     setGif(null);
     setText("");
-    setLook({ cols: 1, rows: 1, theme: "cover", color: null });
+    setLook({ cols: 1, rows: 1, theme: "cover", color: null, font: "sonora" });
   }
   function choose(k: TileKind) {
     setKind(k);
     // Por defecto: fotos y vídeos en 2×2, encabezados a todo lo ancho, notas en vidrio
-    setLook({ cols: k === "photo" || k === "video" ? 2 : 1, rows: k === "photo" || k === "video" ? 2 : 1, theme: k === "note" ? "glass" : "cover", color: null });
+    setLook({ cols: k === "photo" || k === "video" ? 2 : 1, rows: k === "photo" || k === "video" ? 2 : 1, theme: k === "note" ? "glass" : "cover", color: null, font: "sonora" });
   }
 
   async function upload(file: File) {
@@ -292,7 +296,7 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
         {preview && (
           <>
             <Preview tile={preview.view} />
-            {kind !== "header" && <LookControls kind={kind!} look={look} onChange={setLook} />}
+            <LookControls kind={kind!} look={look} onChange={setLook} />
             <button
               type="button"
               onClick={() => {
@@ -321,7 +325,7 @@ function AdjustTile({ draft, onClose, onChange }: { draft: Draft | null; onClose
       <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-lg">
         <DialogTitle className="font-display text-2xl">Ajustar ficha</DialogTitle>
         <Preview tile={v} />
-        <LookControls kind={v.kind} look={{ cols: v.cols, rows: v.rows, theme: v.theme, color: v.color }} onChange={setLook} />
+        <LookControls kind={v.kind} look={{ cols: v.cols, rows: v.rows, theme: v.theme, color: v.color, font: v.font }} onChange={setLook} />
         <button type="button" onClick={onClose} className="h-12 rounded-full bg-white font-semibold text-black">
           Listo
         </button>
@@ -557,7 +561,7 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
           items={tiles}
           tileOf={(d) => d.view}
           render={(d, i) => {
-            if (!editing) return d.view.kind === "header" ? <SpaceHeader key={d.key} text={d.view.text} /> : <div key={d.key} className={spanClass(d.view)}><SpaceTileView tile={d.view} /></div>;
+            if (!editing) return d.view.kind === "header" ? <SpaceHeader key={d.key} text={d.view.text} font={d.view.font} /> : <div key={d.key} className={spanClass(d.view)}><SpaceTileView tile={d.view} /></div>;
             const dragging = dragKey === d.key;
             const resizing = resizeKey === d.key;
             return (
@@ -581,7 +585,7 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
                 }`}
               >
                 <div className={`pointer-events-none h-full ${dragging ? "opacity-95" : "opacity-90"}`}>
-                  {d.view.kind === "header" ? <SpaceHeader text={d.view.text} /> : <SpaceTileView tile={d.view} interactive={false} />}
+                  {d.view.kind === "header" ? <SpaceHeader text={d.view.text} font={d.view.font} /> : <SpaceTileView tile={d.view} interactive={false} />}
                 </div>
                 <div className="absolute right-2 top-2 flex flex-wrap justify-end gap-1 rounded-full p-1 glass-strong">
                   {d.view.kind !== "header" && (

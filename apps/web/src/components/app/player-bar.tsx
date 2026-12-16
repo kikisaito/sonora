@@ -15,7 +15,7 @@ const BARS = 72;
  * partir del id del post (no es el audio real: es su firma visual). Lo ya
  * escuchado en hueso, el cabezal en el color de acento.
  */
-function Wave({ seed, progress, children }: { seed: string; progress: number; children: React.ReactNode }) {
+export function Wave({ seed, progress, children }: { seed: string; progress: number; children: React.ReactNode }) {
   let h = 0;
   for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const bars = Array.from({ length: BARS }, (_, k) => {
@@ -88,7 +88,7 @@ export function PlayerBar() {
         <div className="fixed inset-x-2 bottom-2 z-40 sm:inset-x-4 sm:bottom-4" role="region" aria-label="Reproductor">
           <div className="glass-strong relative mx-auto flex max-w-5xl items-center gap-3 overflow-hidden rounded-[22px] px-3 py-2.5 sm:gap-5 sm:px-4">
             {current.imageUrl && <img aria-hidden src={current.imageUrl} alt="" className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-150 object-cover opacity-35 blur-2xl" />}
-            <Link href={`/p/${current.id}`} className="flex min-w-0 flex-1 items-center gap-3 sm:w-64 sm:flex-none">
+            <Link href={`/p/${current.shortId}`} className="flex min-w-0 flex-1 items-center gap-3 sm:w-64 sm:flex-none">
               {current.imageUrl ? (
                 <img src={current.imageUrl} alt="" className={`size-11 rounded-full object-cover ring-2 ring-white/15 ${playing ? "animate-[spin_12s_linear_infinite]" : ""}`} />
               ) : (

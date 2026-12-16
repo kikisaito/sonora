@@ -46,7 +46,7 @@ export function Suggestions() {
             <button onClick={() => void act(s, "dismiss")} className="absolute right-2 top-2 text-muted-foreground hover:text-foreground" aria-label={`Descartar a ${s.user.displayName}`}>
               <XIcon className="size-4" />
             </button>
-            <Link href={`/u/${s.user.username}`} className="flex flex-col items-center gap-2">
+            <Link href={`/@${s.user.username}`} className="flex flex-col items-center gap-2">
               <UserAvatar name={s.user.displayName} url={s.user.avatarUrl} size={56} />
               <span className="line-clamp-1 font-bold">{s.user.displayName}</span>
             </Link>

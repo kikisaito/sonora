@@ -36,7 +36,7 @@ function Reports() {
       {q.data?.items.map((r) => (
         <li key={r.id} className="grid gap-4 rounded-[22px] p-5 glass md:grid-cols-[260px_1fr]">
           <div>{r.post ? <PostCard post={r.post} /> : r.user && (
-            <Link href={`/u/${r.user.username}`} className="flex items-center gap-3">
+            <Link href={`/@${r.user.username}`} className="flex items-center gap-3">
               <UserAvatar name={r.user.displayName} url={r.user.avatarUrl} size={56} />
               <span className="font-medium">{r.user.displayName} <span className="text-muted-foreground">@{r.user.username}</span></span>
             </Link>

@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FlagIcon, LockIcon, MapPinIcon, MoreHorizontalIcon, PlusCircleIcon, XIcon } from "lucide-react";
+import { FlagIcon, LockIcon, MapPinIcon, MoreHorizontalIcon, PlayIcon, PlusCircleIcon, Share2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
+import { fontClass } from "@/lib/fonts";
 import type { Page, Profile, ProfileSpace, UserCard } from "@/lib/types";
 import { PostFeed } from "@/components/post/post-feed";
 import { ReportDialog } from "@/components/post/report-dialog";
@@ -15,6 +16,9 @@ import { SpaceEditor } from "@/components/space/space-editor";
 import { StatusDialog } from "@/components/space/status-dialog";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { BadgeRow } from "@/components/app/badges";
+import { ProfileBackdropLayer } from "@/components/profile/backdrop";
+import { ShareProfileDialog } from "@/components/profile/share-profile";
+import { StatusSongDialog } from "@/components/space/status-song";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -34,7 +38,7 @@ function PeopleDialog({ username, kind, onClose }: { username: string; kind: "fo
         <ul className="max-h-96 space-y-2 overflow-auto">
           {q.data?.items.map((u) => (
             <li key={u.id}>
-              <Link href={`/u/${u.username}`} onClick={onClose} className="flex items-center gap-3 rounded-lg p-1 hover:bg-accent">
+              <Link href={`/@${u.username}`} onClick={onClose} className="flex items-center gap-3 rounded-lg p-1 hover:bg-accent">
                 <UserAvatar name={u.displayName} url={u.avatarUrl} />
                 <div className="min-w-0">
                   <div className="truncate font-medium">{u.displayName}</div>
@@ -55,6 +59,8 @@ function ProfilePageContent() {
   const [people, setPeople] = useState<"followers" | "following" | null>(null);
   const [reporting, setReporting] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
+  const [songOpen, setSongOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [tab, setTab] = useState<"space" | "posts" | null>(null);
   const profile = useQuery({ queryKey: ["profile", username], queryFn: () => api<Profile>(`/api/users/${username}`) });
   const space = useQuery({
@@ -69,6 +75,7 @@ function ProfilePageContent() {
   const following = p.relation?.following ?? "none";
   const tiles = space.data?.tiles ?? [];
   const status = space.data?.status ?? null;
+  const backdrop = space.data?.backdrop ?? null;
   const shownTab = tab ?? (tiles.length > 0 || p.isMe ? "space" : "posts");
   // Stickers del collage: portadas e imágenes del propio Space
   const stickers = tiles
@@ -106,7 +113,9 @@ function ProfilePageContent() {
       <section className="relative isolate">
         {/* Aura: portadas desenfocadas y el color de la persona, detrás del vidrio */}
         <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden rounded-[28px]">
-          {p.bannerUrl ? (
+          {backdrop ? (
+            <ProfileBackdropLayer backdrop={backdrop} />
+          ) : p.bannerUrl ? (
             <img src={p.bannerUrl} alt="" className="h-full w-full object-cover opacity-70 blur-2xl" />
           ) : (
             <div className="flex h-full w-full">
@@ -134,7 +143,7 @@ function ProfilePageContent() {
             ))}
             <UserAvatar name={p.displayName} url={p.avatarUrl} size={112} className="relative ring-4 ring-white/90" />
           </div>
-          <h1 className="font-display mt-6 flex items-center gap-2 text-5xl leading-none sm:text-6xl">
+          <h1 className={`font-display mt-6 flex items-center gap-2 text-5xl leading-none sm:text-6xl ${fontClass(p.nameFont)}`}>
             {p.displayName} {p.isPrivate && <LockIcon className="size-5 text-white/65" aria-label="Perfil privado" />}
           </h1>
           <div className="mt-2 text-white/65">@{p.username}</div>
@@ -142,8 +151,14 @@ function ProfilePageContent() {
 
           {status ? (
             <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">
-              <span className="size-2 shrink-0 animate-pulse rounded-full bg-black" />
-              <span className="truncate">
+              {status.song ? (
+                <button type="button" onClick={() => setSongOpen(true)} aria-label={`Escuchar ${status.song.title}`} className="-ml-2 grid size-7 shrink-0 place-items-center rounded-full bg-black text-white">
+                  <PlayIcon className="ml-px size-3.5 fill-current" />
+                </button>
+              ) : (
+                <span className="size-2 shrink-0 animate-pulse rounded-full bg-black" />
+              )}
+              <span className={`truncate ${status.song ? "cursor-pointer" : ""}`} onClick={status.song ? () => setSongOpen(true) : undefined}>
                 {status.text ?? "Escuchando"}
                 {status.song && (
                   <span className={status.text ? "font-normal text-black/60" : ""}>
@@ -200,9 +215,14 @@ function ProfilePageContent() {
 
           <div className="mt-6 flex items-center gap-2">
             {p.isMe ? (
-              <Link href="/settings" className="inline-flex h-11 items-center rounded-full bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">
-                Editar perfil
-              </Link>
+              <>
+                <Link href="/settings" className="inline-flex h-11 items-center rounded-full bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">
+                  Editar perfil
+                </Link>
+                <button type="button" onClick={() => setShareOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-black">
+                  <Share2Icon className="size-4" /> Compartir perfil
+                </button>
+              </>
             ) : (
               <>
                 <button
@@ -217,6 +237,9 @@ function ProfilePageContent() {
                     <MoreHorizontalIcon className="size-5" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
+                    <DropdownMenuItem onClick={() => setShareOpen(true)}>
+                      <Share2Icon /> Compartir perfil
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setReporting(true)}>
                       <FlagIcon /> Reportar perfil
                     </DropdownMenuItem>
@@ -274,6 +297,8 @@ function ProfilePageContent() {
       <PeopleDialog username={username} kind={people} onClose={() => setPeople(null)} />
       <ReportDialog open={reporting} onOpenChange={setReporting} target={{ userId: p.id }} />
       {p.isMe && <StatusDialog open={statusOpen} onClose={() => setStatusOpen(false)} username={username} />}
+      {status?.song && <StatusSongDialog username={username} song={status.song} open={songOpen} onOpenChange={setSongOpen} />}
+      <ShareProfileDialog profile={p} open={shareOpen} onOpenChange={setShareOpen} />
     </div>
   );
 }

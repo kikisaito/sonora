@@ -430,3 +430,35 @@
     color: #fff;
   }
 }
+
+/* Nota musical de los comentarios: salta al darla y otra sube y se desvanece */
+@keyframes note-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.55) rotate(-12deg); }
+  100% { transform: scale(1); }
+}
+@keyframes note-float {
+  0% { opacity: 0.9; transform: translate(0, 0) rotate(0); }
+  100% { opacity: 0; transform: translate(6px, -22px) rotate(18deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[note-"] { animation: none !important; }
+}
+
+/*
+ * Letras que cada persona elige (lib/fonts.ts) y la serif de la presentación.
+ * Fuera de las capas a propósito: así ganan a la utilidad font-display de
+ * Tailwind cuando las dos van en el mismo elemento.
+ */
+:where(.font-u-revista, .font-u-poster, .font-u-clasica, .font-u-manuscrita, .font-u-maquina, .font-u-redonda, .font-u-artistica) {
+  font-variation-settings: normal;
+}
+.font-u-revista { font-family: var(--font-revista), Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
+.font-u-poster { font-family: var(--font-poster), Impact, sans-serif; font-weight: 400; letter-spacing: 0.01em; }
+.font-u-clasica { font-family: var(--font-clasica), Georgia, serif; font-weight: 600; letter-spacing: -0.015em; }
+.font-u-manuscrita { font-family: var(--font-manuscrita), cursive; font-weight: 600; font-size-adjust: 0.52; letter-spacing: 0; }
+.font-u-maquina { font-family: var(--font-maquina), "Courier New", monospace; font-weight: 400; letter-spacing: -0.01em; }
+.font-u-redonda { font-family: var(--font-redonda), ui-rounded, sans-serif; font-weight: 500; letter-spacing: -0.005em; }
+.font-u-artistica { font-family: var(--font-artistica), sans-serif; font-weight: 700; letter-spacing: -0.03em; }
+/* Títulos de la presentación: serif editorial (Instrument Serif) */
+.font-serif-display { font-family: var(--font-revista), Georgia, serif; font-weight: 400; letter-spacing: -0.02em; font-variation-settings: normal; }

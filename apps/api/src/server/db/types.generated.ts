@@ -39,7 +39,7 @@ export type ModerationAction = "change_role" | "delete_post" | "dismiss_report" 
 
 export type MusicProvider = "deezer" | "itunes";
 
-export type NotificationKind = "badge" | "comment" | "follow" | "follow_accepted" | "follow_request" | "like" | "mention" | "save" | "staff_invite";
+export type NotificationKind = "badge" | "comment" | "comment_like" | "follow" | "follow_accepted" | "follow_request" | "like" | "mention" | "save" | "staff_invite";
 
 export type PgbossJobState = "active" | "cancelled" | "completed" | "created" | "failed" | "retry";
 
@@ -118,6 +118,12 @@ export interface AuthRateLimits {
   last_request: Int8;
 }
 
+export interface CommentLikes {
+  comment_id: string;
+  created_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface CommentMentions {
   comment_id: string;
   length: number;
@@ -134,6 +140,7 @@ export interface Comments {
   gif_url: string | null;
   gif_width: number | null;
   id: Generated<string>;
+  like_count: Generated<number>;
   parent_id: string | null;
   post_id: string;
 }
@@ -485,8 +492,12 @@ export interface Posts {
   is_discoverable: Generated<boolean>;
   lyrics_offset_ms: number | null;
   preview_start_ms: Generated<number>;
+  short_id: Generated<string>;
   song_id: string;
   sticker: string | null;
+  sticker_badge: string | null;
+  sticker_badge_art: string | null;
+  text_font: Generated<string>;
   text_style: Generated<PostTextStyle>;
   track_id: string | null;
   video_path: string | null;
@@ -508,6 +519,19 @@ export interface PrivacyPreferences {
   user_id: string;
 }
 
+export interface ProfileBackdrop {
+  angle: Generated<number>;
+  blur: Generated<number>;
+  colors: string[] | null;
+  dim: Generated<number>;
+  gif_id: string | null;
+  gif_url: string | null;
+  kind: string;
+  media_id: string | null;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface ProfileStatus {
   set_at: Generated<Timestamp>;
   song_id: string | null;
@@ -520,6 +544,7 @@ export interface ProfileTiles {
   color: string | null;
   cols: Generated<number>;
   created_at: Generated<Timestamp>;
+  font: Generated<string>;
   gif_height: number | null;
   gif_id: string | null;
   gif_url: string | null;
@@ -746,6 +771,7 @@ export interface Users {
   id: Generated<string>;
   is_private: Generated<boolean>;
   location: string | null;
+  name_font: Generated<string>;
   onboarding_completed_at: Timestamp | null;
   role: Generated<UserRole>;
   status: Generated<AccountStatus>;
@@ -789,6 +815,7 @@ export interface DB {
   audience_group_members: AudienceGroupMembers;
   audience_groups: AudienceGroups;
   auth_rate_limits: AuthRateLimits;
+  comment_likes: CommentLikes;
   comment_mentions: CommentMentions;
   comments: Comments;
   consent_records: ConsentRecords;
@@ -821,6 +848,7 @@ export interface DB {
   post_stats: PostStats;
   posts: Posts;
   privacy_preferences: PrivacyPreferences;
+  profile_backdrop: ProfileBackdrop;
   profile_status: ProfileStatus;
   profile_tiles: ProfileTiles;
   provider_tracks: ProviderTracks;

@@ -1,5 +1,7 @@
 "use client";
 
+import { FontPicker } from "@/components/post/post-style";
+import { BackdropEditor } from "@/components/profile/backdrop";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -45,6 +47,7 @@ function ProfileForm({ p }: { p: Profile }) {
     bio: p.bio ?? "",
     location: p.location ?? "",
     accentColor: p.accentColor ?? ACCENTS[0]!,
+    nameFont: p.nameFont,
     favoriteGenreIds: p.favoriteGenres.map((g) => g.id),
   });
 
@@ -73,6 +76,7 @@ function ProfileForm({ p }: { p: Profile }) {
   }
 
   return (
+    <>
     <Card title="Perfil">
       <div className="flex flex-wrap items-center gap-3">
         {<UserAvatar name={p.displayName} url={p.avatarUrl} size={72} />}
@@ -132,8 +136,11 @@ function ProfileForm({ p }: { p: Profile }) {
           <input type="color" aria-label="Color personalizado" value={form.accentColor} onChange={(e) => setForm({ ...form, accentColor: e.target.value })} className="size-8 bg-transparent" />
         </div>
       </div>
+      <FontPicker legend="Letra de tu nombre" value={form.nameFont} onChange={(nameFont) => setForm({ ...form, nameFont })} sample={form.displayName || "Tu nombre"} />
       <Button onClick={() => void save()}>Guardar perfil</Button>
     </Card>
+    <BackdropEditor username={p.username} />
+    </>
   );
 }
 

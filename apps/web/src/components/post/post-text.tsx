@@ -28,7 +28,7 @@ export function PostText({ post }: { post: Pick<PostView, "description" | "menti
     if (m.start < i) continue;
     pushText(text.slice(i, m.start), `t${i}`);
     parts.push(
-      <Link key={`m${m.start}`} href={`/u/${m.username}`} className="font-semibold underline decoration-current/30 underline-offset-2 hover:decoration-current">
+      <Link key={`m${m.start}`} href={`/@${m.username}`} className="font-semibold underline decoration-current/30 underline-offset-2 hover:decoration-current">
         @{m.username}
       </Link>,
     );

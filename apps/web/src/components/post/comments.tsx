@@ -14,6 +14,7 @@ import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
 import { MentionTextarea } from "./mention-textarea";
 import { PostText } from "./post-text";
+import { NoteLike } from "./note-like";
 
 const MAX = 500;
 
@@ -50,7 +51,7 @@ export function Comments({ postId }: { postId: string }) {
   }
 
   async function refresh() {
-    await Promise.all([qc.invalidateQueries({ queryKey: ["comments", postId] }), qc.invalidateQueries({ queryKey: ["post", postId] })]);
+    await Promise.all([qc.invalidateQueries({ queryKey: ["comments", postId] }), qc.invalidateQueries({ queryKey: ["post"] })]);
   }
 
   async function send(e: React.FormEvent) {
@@ -82,13 +83,13 @@ export function Comments({ postId }: { postId: string }) {
   function item(c: CommentView, isReply: boolean) {
     return (
       <div className="flex gap-3">
-        <Link href={`/u/${c.author.username}`} aria-label={`Perfil de ${c.author.displayName}`} className="shrink-0">
+        <Link href={`/@${c.author.username}`} aria-label={`Perfil de ${c.author.displayName}`} className="shrink-0">
           <UserAvatar name={c.author.displayName} url={c.author.avatarUrl} size={isReply ? 28 : 34} />
         </Link>
         <div className="min-w-0 flex-1">
           <div className="rounded-2xl bg-white/[0.07] px-3 py-2">
             <div className="flex items-baseline gap-2 text-sm">
-              <Link href={`/u/${c.author.username}`} className="truncate font-semibold hover:underline">
+              <Link href={`/@${c.author.username}`} className="truncate font-semibold hover:underline">
                 {c.author.displayName}
               </Link>
               <span className="shrink-0 text-xs text-white/65">{timeAgo(c.createdAt)}</span>
@@ -107,9 +108,12 @@ export function Comments({ postId }: { postId: string }) {
               <img src={c.gif.url} alt="GIF del comentario" width={c.gif.width} height={c.gif.height} loading="lazy" className="mt-1.5 block h-auto max-h-56 w-auto max-w-full rounded-xl" />
             )}
           </div>
-          <button type="button" onClick={() => reply(c, isReply)} className="ml-3 mt-1 text-xs font-semibold text-white/65 hover:text-white">
-            Responder
-          </button>
+          <div className="ml-3 mt-1 flex items-center gap-4">
+            <NoteLike key={`${c.id}-${c.likedByMe}-${c.likes}`} comment={c} />
+            <button type="button" onClick={() => reply(c, isReply)} className="text-xs font-semibold text-white/65 hover:text-white">
+              Responder
+            </button>
+          </div>
         </div>
       </div>
     );

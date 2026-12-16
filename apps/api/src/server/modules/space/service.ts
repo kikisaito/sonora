@@ -1,14 +1,15 @@
+import { fontSchema, type FontId } from "../../core/fonts";
 import { awardBadges } from "../badges";
 import { GIF_ID_RE, resolveGif, storedGifView } from "../gifs";
 import { sql } from "kysely";
 import { z } from "zod";
 import { db, withTx } from "../../core/db";
-import { AppError } from "../../core/errors";
+import { AppError, fromDbError } from "../../core/errors";
 import { rateLimit } from "../../core/rate-limit";
 import { safeText } from "../../core/text";
 import { UUID_RE } from "../../core/pagination";
 import type { Viewer } from "../../core/viewer";
-import { resolveTrack } from "../catalog";
+import { embedUrl, getPlayable, playerMode, resolveTrack } from "../catalog";
 import { discardUpload, publicUrls, sniffImageType, sniffVideoType, uploadImage, uploadVideo } from "../media";
 
 // ───────────────────────── Tipos ─────────────────────────
@@ -35,6 +36,7 @@ export interface SpaceTile {
   theme: TileTheme;
   /** Color de fondo elegido (#rrggbb) o null. */
   color: string | null;
+  font: FontId;
   /** Foto, GIF o vídeo subidos (fichas photo y video). */
   media: SpaceMedia | null;
   /** GIF de GIPHY (ficha photo). */
@@ -56,6 +58,21 @@ export interface ProfileStatus {
 export interface ProfileSpace {
   tiles: SpaceTile[];
   status: ProfileStatus | null;
+  /** Fondo detrás de la tarjeta del perfil, o null (el negro de siempre). */
+  backdrop: ProfileBackdrop | null;
+}
+
+export interface ProfileBackdrop {
+  kind: "gradient" | "media" | "gif";
+  /** Degradado: 2 o 3 colores (#rrggbb) y su ángulo. */
+  colors: string[] | null;
+  angle: number;
+  /** Foto o vídeo propios (URL firmada). */
+  media: SpaceMedia | null;
+  gif: { id: string; url: string; width: number; height: number } | null;
+  /** Difuminado en px (0–60) y oscurecido en % (0–90) para que se lea encima. */
+  blur: number;
+  dim: number;
 }
 
 export const MAX_TILES = 24;
@@ -72,6 +89,7 @@ const look = {
   rows: span,
   theme: z.enum(["cover", "glass", "light", "dark"]).default("cover"),
   color: z.string().regex(/^#[0-9a-f]{6}$/i, "Color no válido").transform((c) => c.toLowerCase()).nullish(),
+  font: fontSchema.default("sonora"),
 };
 
 const tileInput = z.discriminatedUnion("kind", [
@@ -122,7 +140,7 @@ export async function getSpace(viewer: Viewer, username: string): Promise<Profil
     .where("u.username", "=", username)
     .executeTakeFirst();
   if (!owner) throw new AppError("NOT_FOUND", "Perfil no encontrado");
-  if (!owner.can_view) return { tiles: [], status: null };
+  if (!owner.can_view) return { tiles: [], status: null, backdrop: null };
 
   const rows = await db()
     .selectFrom("profile_tiles as t")
@@ -130,7 +148,7 @@ export async function getSpace(viewer: Viewer, username: string): Promise<Profil
     .leftJoin("artists as a", "a.id", "t.artist_id")
     .leftJoin("space_media as m", "m.id", "t.media_id")
     .select([
-      "t.id", "t.kind", "t.cols", "t.rows", "t.theme", "t.color", "t.text",
+      "t.id", "t.kind", "t.cols", "t.rows", "t.theme", "t.color", "t.font", "t.text",
       "m.id as media_id", "m.kind as media_kind", "m.path as media_path", "m.width as media_width", "m.height as media_height",
       "t.gif_id", "t.gif_url", "t.gif_width", "t.gif_height",
       "s.id as song_id", "s.title as song_title", "s.album_title", "s.cover_url",
@@ -151,7 +169,10 @@ export async function getSpace(viewer: Viewer, username: string): Promise<Profil
   if (status?.song_id) songIds.push(status.song_id);
   const [names, mediaUrls] = await Promise.all([artistNames(songIds), publicUrls(rows.map((r) => r.media_path))]);
 
+  const backdrop = await backdropOf(owner.id);
+
   return {
+    backdrop,
     tiles: rows.map((r, i) => ({
       id: r.id,
       kind: r.kind,
@@ -159,6 +180,7 @@ export async function getSpace(viewer: Viewer, username: string): Promise<Profil
       rows: r.rows,
       theme: r.theme,
       color: r.color,
+      font: r.font as FontId,
       media: r.media_id
         ? { id: r.media_id, kind: r.media_kind!, url: mediaUrls[i] ?? null, width: r.media_width, height: r.media_height }
         : null,
@@ -217,14 +239,14 @@ export async function saveSpace(viewer: Viewer, input: SpaceInput): Promise<Prof
 
   // Resolver referencias antes de abrir la transacción (pueden llamar al proveedor)
   type Row = {
-    kind: TileKind; cols: number; rows: number; theme: TileTheme; color: string | null;
+    kind: TileKind; cols: number; rows: number; theme: TileTheme; color: string | null; font: FontId;
     song_id: string | null; artist_id: string | null; media_id: string | null; text: string | null;
     gif_id: string | null; gif_url: string | null; gif_width: number | null; gif_height: number | null;
   };
   const resolved: Row[] = [];
   for (const t of tiles) {
     const base = {
-      kind: t.kind, cols: t.cols, rows: t.rows, theme: t.theme, color: t.color ?? null, song_id: null, artist_id: null, media_id: null, text: null,
+      kind: t.kind, cols: t.cols, rows: t.rows, theme: t.theme, color: t.color ?? null, font: t.font, song_id: null, artist_id: null, media_id: null, text: null,
       gif_id: null, gif_url: null, gif_width: null, gif_height: null,
     };
     if (t.kind === "song" || t.kind === "album") {
@@ -349,12 +371,103 @@ export async function uploadSpaceMedia(viewer: Viewer, file: Buffer): Promise<Sp
   }
 }
 
-/** Borra los archivos que ninguna ficha usa desde hace 24 h (worker, diario). */
+/** Borra los archivos que ninguna ficha ni el fondo del perfil usan desde hace 24 h (worker, diario). */
 export async function purgeOrphanMedia(): Promise<number> {
   const res = await db()
     .deleteFrom("space_media as m")
     .where("m.created_at", "<", sql<Date>`now() - interval '24 hours'`)
     .where(({ not, exists, selectFrom }) => not(exists(selectFrom("profile_tiles as t").select("t.id").whereRef("t.media_id", "=", "m.id"))))
+    .where(({ not, exists, selectFrom }) => not(exists(selectFrom("profile_backdrop as b").select("b.user_id").whereRef("b.media_id", "=", "m.id"))))
     .executeTakeFirst();
   return Number(res.numDeletedRows);
+}
+
+// ───────────────────────── Canción del estado ─────────────────────────
+
+/**
+ * La canción del estado de alguien, para escucharla en un modal pequeño. Mismas
+ * reglas que su Space (can_view_profile) y solo mientras el estado sigue vivo.
+ * En modo embed no sale la URL de la preview: solo el iframe del proveedor.
+ */
+export async function statusPlayable(viewer: Viewer, username: string): Promise<{ url: string | null; embedUrl: string | null; provider: string; providerUrl: string | null } | null> {
+  if (!/^[a-z0-9_.]{3,30}$/i.test(String(username))) throw new AppError("NOT_FOUND", "Perfil no encontrado");
+  await rateLimit("feed", viewer.id);
+  const row = await db()
+    .selectFrom("users as u")
+    .innerJoin("profile_status as ps", "ps.user_id", "u.id")
+    .select(["ps.song_id"])
+    .select((eb) => eb.fn<boolean>("can_view_profile", [eb.val(viewer.id), eb.ref("u.id")]).as("can_view"))
+    .where("u.username", "=", username)
+    .where("ps.set_at", ">", sql<Date>`now() - make_interval(hours => ${STATUS_TTL_HOURS})`)
+    .executeTakeFirst();
+  if (!row?.can_view || !row.song_id) throw new AppError("NOT_FOUND", "Esa persona no tiene una canción en su estado");
+  const p = await getPlayable(row.song_id);
+  if (!p) return null;
+  if (playerMode() === "embed") return { url: null, embedUrl: embedUrl(p.provider, p.trackId, p.providerUrl), provider: p.provider, providerUrl: p.providerUrl };
+  return { url: p.url, embedUrl: null, provider: p.provider, providerUrl: p.providerUrl };
+}
+
+// ───────────────────────── Fondo del perfil ─────────────────────────
+
+const hex = z.string().regex(/^#[0-9a-f]{6}$/i, "Color no válido").transform((c) => c.toLowerCase());
+const backdropLook = { blur: z.number().int().min(0).max(60).default(24), dim: z.number().int().min(0).max(90).default(45) };
+const backdropInput = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("none") }),
+  z.object({ kind: z.literal("gradient"), colors: z.array(hex).min(2, "Elige al menos 2 colores").max(3, "Como mucho 3 colores"), angle: z.number().int().min(0).max(359).default(160) }),
+  z.object({ kind: z.literal("media"), mediaId: z.string().regex(UUID_RE, "Archivo no válido"), ...backdropLook }),
+  z.object({ kind: z.literal("gif"), gifId: z.string().regex(GIF_ID_RE, "GIF no válido"), ...backdropLook }),
+]);
+export type BackdropInput = z.input<typeof backdropInput>;
+
+async function backdropOf(userId: string): Promise<ProfileBackdrop | null> {
+  const b = await db()
+    .selectFrom("profile_backdrop as b")
+    .leftJoin("space_media as m", "m.id", "b.media_id")
+    .select(["b.kind", "b.colors", "b.angle", "b.gif_id", "b.gif_url", "b.blur", "b.dim", "m.id as media_id", "m.kind as media_kind", "m.path as media_path", "m.width", "m.height"])
+    .where("b.user_id", "=", userId)
+    .executeTakeFirst();
+  if (!b) return null;
+  // Se borró el archivo: como si no hubiera fondo
+  if (b.kind === "media" && !b.media_id) return null;
+  const [url] = b.media_path ? await publicUrls([b.media_path]) : [null];
+  return {
+    kind: b.kind as ProfileBackdrop["kind"],
+    colors: b.colors,
+    angle: b.angle,
+    media: b.media_id ? { id: b.media_id, kind: b.media_kind!, url: url ?? null, width: b.width, height: b.height } : null,
+    gif: b.gif_id && b.gif_url ? { id: b.gif_id, url: b.gif_url, width: 0, height: 0 } : null,
+    blur: b.blur,
+    dim: b.dim,
+  };
+}
+
+/** Cambia (o quita, con kind = "none") el fondo de mi perfil. */
+export async function setBackdrop(viewer: Viewer, input: BackdropInput): Promise<ProfileBackdrop | null> {
+  const d = parse(backdropInput, input);
+  await rateLimit("profile", viewer.id);
+  if (d.kind === "none") {
+    await db().deleteFrom("profile_backdrop").where("user_id", "=", viewer.id).execute();
+    return null;
+  }
+  const gif = d.kind === "gif" ? await resolveGif(d.gifId) : null;
+  const row = {
+    kind: d.kind,
+    colors: d.kind === "gradient" ? d.colors : null,
+    angle: d.kind === "gradient" ? d.angle : 160,
+    media_id: d.kind === "media" ? d.mediaId : null,
+    gif_id: gif?.gif_id ?? null,
+    gif_url: gif?.gif_url ?? null,
+    blur: d.kind === "gradient" ? 0 : d.blur,
+    dim: d.kind === "gradient" ? 0 : d.dim,
+    updated_at: new Date(),
+  };
+  await db()
+    .insertInto("profile_backdrop")
+    .values({ user_id: viewer.id, ...row })
+    .onConflict((oc) => oc.column("user_id").doUpdateSet(row))
+    .execute()
+    .catch((e) => {
+      throw fromDbError(e);
+    });
+  return backdropOf(viewer.id);
 }

@@ -33,7 +33,7 @@ export function EditPostDialog({
   const [style, setStyle] = useState<PostStyle>(post.style ?? DEFAULT_STYLE);
   const [saving, setSaving] = useState(false);
   // La línea guardada es el inicio de la letra + el segundo en que empieza la publicación
-  const [lyricLine, setLyricLine] = useState<number | null>(post.lyricsOffsetMs === null ? null : post.lyricsOffsetMs + post.previewStartSec * 1000);
+  const [lyricsAt, setLyricsAt] = useState<number | null>(post.lyricsOffsetMs);
 
   async function save() {
     setSaving(true);
@@ -41,7 +41,7 @@ export function EditPostDialog({
       const payload = audiencePayload(audience);
       // Sin tocar la lista personalizada si no se eligieron personas nuevas
       if (audience.visibility === "custom" && !audience.audienceUsers?.length) delete (payload as { audienceUserIds?: unknown }).audienceUserIds;
-      const updated = await api<PostView>(`/api/posts/${post.id}`, { method: "PATCH", body: { description, style, lyricsOffsetMs: lyricsOffset(lyricLine, post.previewStartSec), ...payload } });
+      const updated = await api<PostView>(`/api/posts/${post.id}`, { method: "PATCH", body: { description, style, lyricsOffsetMs: lyricsOffset(lyricsAt), ...payload } });
       onSaved(updated);
       toast.success("Publicación actualizada");
       onOpenChange(false);
@@ -64,7 +64,7 @@ export function EditPostDialog({
           <MentionTextarea id="edit-desc" value={description} maxLength={280} onChange={setDescription} />
           <div className="text-right text-xs text-muted-foreground">{description.length}/280</div>
         </div>
-        <LyricsPicker source={{ songId: post.song.id }} value={lyricLine} onChange={setLyricLine} />
+        <LyricsPicker source={{ songId: post.song.id }} value={lyricsAt} onChange={setLyricsAt} loadPreview={async () => (await api<{ playable: { url: string } | null }>(`/api/posts/${post.id}/play`)).playable?.url ?? null} />
         <PostStylePicker value={style} onChange={setStyle} />
         <VisibilityPicker value={audience} onChange={setAudience} />
         <DialogFooter>

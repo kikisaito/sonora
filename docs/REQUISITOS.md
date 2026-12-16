@@ -253,3 +253,14 @@ Lo planeado al inicio (términos y privacidad, proveedor de música, BD con `can
 2. Crear los buzones `privacidad@` y `soporte@` y poner el domicilio completo en el aviso de privacidad.
 3. Pedir la clave de producción de GIPHY si el uso crece.
 4. Valorar una licencia de letras (Musixmatch) si Sonora crece (ver [PROVEEDORES.md](PROVEEDORES.md)).
+
+### Funciones añadidas en Sonora v3
+
+- RF-v3.1 Elegir la tipografía del texto de una publicación, de las notas y encabezados del Space y del nombre del perfil (catálogo de 8).
+- RF-v3.2 Enlaces cortos y aleatorios para publicaciones (`/p/<código>`) y limpios para perfiles (`/@usuario`).
+- RF-v3.3 Dar una «nota» (me gusta) a un comentario, con sonido breve y aviso al autor.
+- RF-v3.4 Escuchar la canción del estado de otra persona en un modal con portada y línea de reproducción.
+- RF-v3.5 Compartir el perfil propio o ajeno: tarjeta con fondos, enlace y redes.
+- RF-v3.6 Sincronizar la letra con el fragmento de 30 s escuchándolo y ajustando su posición dentro de la canción.
+- RF-v3.7 Lucir una insignia propia como sticker de una publicación.
+- RF-v3.8 Personalizar el fondo del perfil con degradado, foto, vídeo o GIF difuminados.

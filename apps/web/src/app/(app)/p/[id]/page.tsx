@@ -19,8 +19,9 @@ function PostPageContent() {
     queryFn: () => api<PostView>(`/api/posts/${id}`),
   });
   const likers = useQuery({
-    queryKey: ["likers", id],
-    queryFn: () => api<Page<UserCard>>(`/api/posts/${id}/likers`),
+    // Con el id real: la dirección puede traer el enlace corto
+    queryKey: ["likers", post.data?.id],
+    queryFn: () => api<Page<UserCard>>(`/api/posts/${post.data!.id}/likers`),
     enabled: post.isSuccess,
   });
 
@@ -64,7 +65,7 @@ function PostPageContent() {
             {likers.data?.items.map((u) => (
               <li key={u.id}>
                 <Link
-                  href={`/u/${u.username}`}
+                  href={`/@${u.username}`}
                   className="flex items-center gap-2 hover:underline"
                 >
                   <UserAvatar

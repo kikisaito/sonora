@@ -37,7 +37,7 @@ function toSuggestions(r: SearchResults): Suggestion[] {
   return [
     ...r.users.map((u) => ({
       key: `u:${u.id}`,
-      href: `/u/${u.username}`,
+      href: `/@${u.username}`,
       label: u.displayName,
       detail: `@${u.username}`,
       icon: <UserAvatar name={u.displayName} url={u.avatarUrl} size={36} />,

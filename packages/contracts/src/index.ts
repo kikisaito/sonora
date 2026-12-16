@@ -60,6 +60,8 @@ export interface Profile extends UserCard {
   location: string | null;
   bannerUrl: string | null;
   accentColor: string | null;
+  /** Tipografía del nombre grande del perfil. */
+  nameFont: FontId;
   favoriteGenres: Genre[];
   anthem: SongInfo | null;
   stats: { followers: number; following: number; posts: number };
@@ -233,6 +235,8 @@ export interface Playable {
 export type PostCardTheme = "glass" | "light" | "dark" | "color";
 export type PostCardLayout = "stack" | "overlay" | "quote";
 export type PostTextStyle = "normal" | "headline" | "quiet";
+/** Tipografías del catálogo (las mismas que acepta la API). "sonora" es la de siempre. */
+export type FontId = "sonora" | "revista" | "poster" | "clasica" | "manuscrita" | "maquina" | "redonda" | "artistica";
 
 /** Cómo se ve la tarjeta de una publicación (lo elige quien publica). */
 export interface PostStyle {
@@ -242,12 +246,17 @@ export interface PostStyle {
   /** stack: foto arriba y texto abajo; overlay: texto sobre la foto; quote: el texto manda y la portada va pequeña. */
   layout: PostCardLayout;
   textStyle: PostTextStyle;
+  font: FontId;
   /** Un emoji sobre la foto, o null. */
   sticker: string | null;
+  /** Insignia que luce como sticker (al publicar se manda su id; al leer llega con su chapa). */
+  badge: { id: string; label: string; art: string } | null;
 }
 
 export interface PostView {
   id: string;
+  /** Enlace corto: /p/<shortId>. */
+  shortId: string;
   author: UserCard;
   song: {
     id: string;
@@ -334,6 +343,8 @@ export interface SpaceTile {
   theme: TileTheme;
   /** Color de fondo (#rrggbb) o null. */
   color: string | null;
+  /** Tipografía de las fichas de texto (nota y encabezado). */
+  font: FontId;
   media: SpaceMedia | null;
   /** GIF de GIPHY de una ficha de foto. */
   gif: GifRef | null;
@@ -354,6 +365,37 @@ export interface ProfileStatus {
 export interface ProfileSpace {
   tiles: SpaceTile[];
   status: ProfileStatus | null;
+  /** Fondo detrás de la tarjeta del perfil, o null (el negro de siempre). */
+  backdrop: ProfileBackdrop | null;
+}
+
+/** Fondo del perfil. PUT /api/me/backdrop con BackdropInput. */
+export interface ProfileBackdrop {
+  kind: "gradient" | "media" | "gif";
+  /** Degradado: 2 o 3 colores (#rrggbb) y su ángulo. */
+  colors: string[] | null;
+  angle: number;
+  media: SpaceMedia | null;
+  gif: GifRef | null;
+  /** Difuminado (px, 0–60) y oscurecido (%, 0–90). */
+  blur: number;
+  dim: number;
+}
+
+export type BackdropInput =
+  | { kind: "none" }
+  | { kind: "gradient"; colors: string[]; angle?: number }
+  | { kind: "media"; mediaId: string; blur?: number; dim?: number }
+  | { kind: "gif"; gifId: string; blur?: number; dim?: number };
+
+/** GET /api/users/:username/status-song */
+export interface StatusPlayable {
+  /** Preview (modo preview) o null. */
+  url: string | null;
+  /** Iframe del proveedor (modo embed) o null. */
+  embedUrl: string | null;
+  provider: string;
+  providerUrl: string | null;
 }
 
 /** Referencia a una pista del proveedor (para fichas nuevas). */
@@ -363,7 +405,7 @@ export interface TrackRef {
 }
 
 /** Ficha que envía la web al guardar el Space (PUT /api/me/space). */
-export type SpaceTileInput = { cols?: number; rows?: number; theme?: TileTheme; color?: string | null } & (
+export type SpaceTileInput = { cols?: number; rows?: number; theme?: TileTheme; color?: string | null; font?: FontId } & (
   | { kind: "song" | "album"; songId?: string; track?: TrackRef }
   | { kind: "artist"; artistId?: string; track?: TrackRef }
   | { kind: "header" | "note"; text: string }
@@ -487,9 +529,12 @@ export interface CommentView {
   author: UserCard;
   createdAt: IsoDate;
   canDelete: boolean;
+  /** «Me gusta» (nota musical) y si yo lo di. */
+  likes: number;
+  likedByMe: boolean;
 }
 
-export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "comment_mention" | "badge" | "staff_invite";
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "comment_mention" | "comment_like" | "badge" | "staff_invite";
 
 /** GET /api/me/notifications */
 export interface NotificationView {

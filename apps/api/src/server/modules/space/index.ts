@@ -1,7 +1,7 @@
 /**
  * Módulo space: el espacio propio de cada perfil (fichas de canciones,
  * álbumes, artistas, encabezados, notas, fotos, GIFs y vídeos) y el estado de 24 h.
- * Dueño de: profile_tiles, profile_status, space_media.
+ * Dueño de: profile_tiles, profile_status, space_media, profile_backdrop.
  */
 export {
   getSpace,
@@ -11,6 +11,8 @@ export {
   purgeExpiredStatuses,
   uploadSpaceMedia,
   purgeOrphanMedia,
+  statusPlayable,
+  setBackdrop,
   MAX_MEDIA,
   MAX_TILES,
   type SpaceTile,
@@ -22,4 +24,6 @@ export {
   type SpaceMedia,
   type SpaceMediaKind,
   type TileTheme,
+  type ProfileBackdrop,
+  type BackdropInput,
 } from "./service";
