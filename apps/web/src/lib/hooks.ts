@@ -41,4 +41,9 @@ export function useGifsEnabled(): boolean {
   return usePublicConfig().data?.gifs ?? false;
 }
 
+/** Las letras están activadas en el servidor. */
+export function useLyricsEnabled(): boolean {
+  return usePublicConfig().data?.lyrics ?? false;
+}
+
 export const isStaff = (me: MyAccount | null | undefined) => me?.role === "admin" || me?.role === "dev";

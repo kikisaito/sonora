@@ -12,8 +12,8 @@ Sonora es una red social web, solo de música, con un feed tipo Pinterest. Cada 
 **Objetivo del MVP:** una demo funcional y bien hecha. Lo que entra tiene que estar pulido; es preferible tener pocas funciones completas que muchas a medias.
 
 ### Entra en el MVP
-| # | Módulo | Detalle |
-|---|--------|---------|
+| # | Módulo | Detalle | Prueba (`apps/api/tests/modules/…`) |
+|---|--------|---------|---------|
 | M1 | Cuentas | Registro con email y contraseña (con correo de verificación) o con Google. Inicio y cierre de sesión, recuperar contraseña |
 | M2 | Perfil | Editar foto, portada, nombre, usuario, bio, géneros favoritos y color de acento. Perfil público o privado |
 | M3 | Seguidores y grupos | Seguir y dejar de seguir. Solicitudes de seguimiento para perfiles privados (aceptar o rechazar). Grupos de audiencia guardados, como "Amigos cercanos" |
@@ -29,15 +29,15 @@ Sonora es una red social web, solo de música, con un feed tipo Pinterest. Cada 
 ### 2.1 Añadido después del MVP (ya construido)
 | # | Módulo | Detalle |
 |---|--------|---------|
-| P1 | Comentarios | Comentar con texto o GIF, responder a un comentario (un nivel) y @mencionar a quien te sigue y sigues |
-| P2 | Avisos | Bandeja de notificaciones: seguir, solicitudes, me gusta, guardados, comentarios, respuestas, menciones, insignias e invitaciones a moderar |
-| P3 | Medios | Foto, vídeo de hasta 60 s o GIF de GIPHY en publicaciones, comentarios y Space |
-| P4 | Space del perfil | Mosaico de fichas (canciones, discos, artistas, fotos, GIF, vídeos, notas, encabezados) que se arrastran y se estiran; estado de 24 h |
-| P5 | Letra | Letra sincronizada del fragmento (LRCLIB), opcional, que quien publica alinea eligiendo la línea de inicio |
-| P6 | Insignias | 10 que se ganan aportando, otorgadas por la cuenta dueña y de rol; cada una con una chapa del catálogo |
-| P7 | Panel de la cuenta dueña | Métricas sin datos personales, insignias y equipo de moderación (con invitación que la persona acepta o rechaza) |
-| P8 | Búsqueda | Menú de coincidencias mientras escribes y búsquedas recientes en el dispositivo |
-| P9 | Privacidad | Consentimientos, preferencias, exportación de datos y solicitudes ARCO (LFPDPPP) |
+| P1 | Comentarios | Comentar con texto o GIF, responder a un comentario (un nivel) y @mencionar a quien te sigue y sigues | `comments-notifications`, `mentions` |
+| P2 | Avisos | Bandeja de notificaciones: seguir, solicitudes, me gusta, guardados, comentarios, respuestas, menciones, insignias e invitaciones a moderar | `comments-notifications`, `staff-team` |
+| P3 | Medios | Foto, vídeo de hasta 60 s o GIF de GIPHY en publicaciones, comentarios y Space | `media`, `space-media`, `gifs` |
+| P4 | Space del perfil | Mosaico de fichas (canciones, discos, artistas, fotos, GIF, vídeos, notas, encabezados) que se arrastran y se estiran; estado de 24 h | `space`, `space-media`, `sonora-v3` |
+| P5 | Letra | Letra sincronizada del fragmento (LRCLIB), opcional, que quien publica alinea eligiendo la línea de inicio | `lyrics` |
+| P6 | Insignias | 10 que se ganan aportando, otorgadas por la cuenta dueña y de rol; cada una con una chapa del catálogo | `owner-badges-replies`, `hardening-nuevo` |
+| P7 | Panel de la cuenta dueña | Métricas sin datos personales, insignias y equipo de moderación (con invitación que la persona acepta o rechaza) | `owner-badges-replies`, `staff-team` |
+| P8 | Búsqueda | Menú de coincidencias mientras escribes y búsquedas recientes en el dispositivo | `search-moderation`; web `recent-searches` |
+| P9 | Privacidad | Consentimientos, preferencias, exportación de datos y solicitudes ARCO (LFPDPPP) | `privacy`, `hardening-v3` |
 
 ### Queda para después
 - Mensajes directos
@@ -153,15 +153,21 @@ Reglas:
 
 ## 7. Requerimientos no funcionales
 
-| Área | Requerimiento |
-|------|---------------|
-| Plataforma | Web responsive, *mobile-first*. Funciona bien desde 360 px de ancho. Instalable como PWA (opcional) |
-| Escala | Menos de 10 000 usuarios registrados |
-| Rendimiento | El feed muestra la primera página en menos de 2,5 s en 4G. Imágenes en lazy-load y en formato WebP |
-| Presupuesto | **0 €/0 $.** Todo en capas gratuitas |
-| Seguridad | Autenticación gestionada por el proveedor (Supabase Auth), RLS en todas las tablas, ningún secreto en el cliente |
-| Accesibilidad | Contraste AA, navegación con teclado y reproductor con etiquetas ARIA |
-| Idioma | Español (textos preparados para traducir más adelante) |
+Actualizados el 16/12/2026 para reflejar la implementación real. Cada uno con su método de verificación.
+
+| ID | Área | Requerimiento | Cómo se verifica |
+|----|------|---------------|------------------|
+| RNF-01 | Plataforma | Web responsive, *mobile-first*, usable desde 360 px de ancho | Revisión visual en 390 px y 1440 px antes de cada entrega |
+| RNF-02 | Escala | Menos de 10 000 usuarios registrados | Estrés con 1 000 usuarios y 10 000 posts (`load.stress.ts`, `v3.stress.ts`) |
+| RNF-03 | Rendimiento (servidor) | Consultas principales (feed, post, perfil, comentarios, búsqueda) por debajo de su límite en el estrés (300–400 ms con volumen del MVP) | `npm run test:stress -w @sonora/api` |
+| RNF-04 | Rendimiento (web) | LCP < 2,5 s en móvil (4G) en la portada y el feed | Lighthouse en modo móvil sobre producción (pendiente de registrar la medida) |
+| RNF-05 | Presupuesto | Capas gratuitas o de bajo coste (Vercel, Railway, dominio propio) | Revisión de la factura mensual |
+| RNF-06 | Seguridad | Autenticación con Better Auth (contraseña con comprobación de filtraciones, Google, passkeys, MFA); privacidad decidida en la BD con reglas SQL (`can_view_post`, `can_view_profile`); rol de BD de mínimo privilegio; ningún secreto en el cliente | `tests/security/*`, `db/tests/rules_smoke.sql`, CodeQL |
+| RNF-07 | Disponibilidad y datos | Copia diaria de la BD con 14 días de retención; restauración ensayada | `tests/core/backup.test.ts`, `CONFIGURACION.md §7.3` |
+| RNF-08 | Accesibilidad | Contraste AA, navegación con teclado y controles con etiqueta (WCAG 2.2 AA) | Revisión manual; prueba automática pendiente (ver `AUDITORIA_NORMAS.md`) |
+| RNF-09 | Idioma | Español | Revisión de textos |
+| RNF-10 | Privacidad | LFPDPPP: aviso, consentimiento, ARCO en 20 días hábiles, exportación completa | `privacy.test.ts`, `hardening-v3.test.ts` |
+| RNF-11 | Atribución | Todo lo que suena muestra su proveedor y enlaza a la canción completa | Revisión visual; `PROVEEDORES.md` |
 
 ## 8. Stack propuesto
 
@@ -255,6 +261,8 @@ Lo planeado al inicio (términos y privacidad, proveedor de música, BD con `can
 4. Valorar una licencia de letras (Musixmatch) si Sonora crece (ver [PROVEEDORES.md](PROVEEDORES.md)).
 
 ### Funciones añadidas en Sonora v3
+
+Pruebas: `apps/api/tests/modules/sonora-v3.test.ts` y `hardening-v3.test.ts`, estrés en `tests/stress/v3.stress.ts`.
 
 - RF-v3.1 Elegir la tipografía del texto de una publicación, de las notas y encabezados del Space y del nombre del perfil (catálogo de 8).
 - RF-v3.2 Enlaces cortos y aleatorios para publicaciones (`/p/<código>`) y limpios para perfiles (`/@usuario`).

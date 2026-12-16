@@ -10,6 +10,8 @@ const REASONS = [
   { value: "spam", label: "Spam o publicidad" },
   { value: "offensive", label: "Contenido ofensivo" },
   { value: "impersonation", label: "Suplantación de identidad" },
+  { value: "copyright", label: "Derechos de autor" },
+  { value: "underage", label: "Es menor de edad" },
 ] as const;
 
 export function ReportDialog({

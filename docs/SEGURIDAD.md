@@ -145,9 +145,21 @@ El hardening añade una consulta por acción (límite de frecuencia) y la firma 
 | Una URL firmada sigue valiendo hasta 2 h aunque el autor restrinja el post | Es el precio de poder cachear | Bajar el TTL o firmar al vuelo si hace falta revocación inmediata |
 | Slowloris y ataques volumétricos | No se pueden frenar desde Next.js | Requisitos de despliegue de §7: CDN/WAF y nginx |
 | Los límites por IP son por instancia | Están en memoria para que rechazar sea barato | Con varias instancias, el límite global lo pone nginx/CDN |
-| Los logs solo salen por consola (JSON, una línea por evento) | No hay alojamiento elegido | Enviarlos a un recolector con alertas para `rate_limited` y `unhandled_error` |
+| Los logs solo salen por consola (JSON, una línea por evento) | Railway los guarda y permite buscarlos, pero no hay alertas | Configurar alertas en Railway (o un recolector) para `rate_limited` y `unhandled_error` |
 | El limitador de iTunes es por proceso | Suficiente con una instancia | Pasarlo a Postgres si hay varias instancias |
 | Recalcular recomendaciones cuesta unos 100 ms por usuario | Bien para menos de 10 000 usuarios | Lotes más grandes o cálculo incremental si crece |
+
+### 5.1 Riesgos del proyecto que no son de seguridad (16/12/2026)
+
+| Riesgo | Probabilidad / impacto | Respuesta |
+|---|---|---|
+| Letras de LRCLIB: son obras protegidas y LRCLIB no da licencia | Media / alto (reclamo de una editora) | Solo el fragmento de cada post, con atribución; interruptor `LYRICS_ENABLED=false` para apagarlas al instante; decisión pendiente sobre el selector (ver `AUDITORIA_NORMAS.md`) |
+| Imágenes de `/chapas` de origen ajeno (memes, Nyan Cat) | Media / medio | Sustituirlas por imágenes propias o con licencia libre (pendiente de decisión) |
+| Un proveedor cambia sus condiciones o su API (Deezer, iTunes, GIPHY, LRCLIB) | Media / medio | Proveedores intercambiables (`MusicProvider`), modo `embed` y apagado de GIF y letras sin desplegar |
+| Una sola persona mantiene todo | Alta / alto | Documentación completa (`docs/`, `AGENTS.md`), CI y pruebas que permiten que otra persona continúe |
+| Fin de las capas gratuitas o subida de precios del alojamiento | Media / medio | Imágenes Docker listas para moverse (`CONFIGURACION.md §8`) |
+| Caducidad del dominio (renovación automática desactivada) | Baja / alto | Renovar antes del 04/03/2027 |
+| Contenido infractor subido por usuarios | Media / medio | Reportes con motivo «Derechos de autor» y procedimiento de aviso y retirada (Términos §3.1) |
 
 ## 7. Denegación de servicio (DoS / DDoS)
 

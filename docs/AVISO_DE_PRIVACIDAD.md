@@ -1,6 +1,6 @@
 # Aviso de privacidad integral
 
-Versión 2026-12-14.3. Última actualización: 14 de diciembre de 2026.
+Versión 2026-12-16.1. Última actualización: 16 de diciembre de 2026 (los Términos añaden el procedimiento por derechos de autor; el aviso no cambia de contenido).
 
 En cumplimiento de la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (la «Ley») y demás disposiciones aplicables, se emite el presente aviso de privacidad para informarte cómo se tratan tus datos personales cuando usas Sonora (la «Plataforma»), red social para descubrir y compartir música.
 

@@ -1,131 +1,138 @@
-# Sonora — Dictamen de conformidad con normas de software y marco legal
+# Sonora — Autoevaluación de alineación con normas de software y marco legal
 
-> Versión 0.1 (borrador para revisión crítica). 15/12/2026.
-> Alcance: el repositorio `kikisaito/sonora` (API, web, contrato, BD, CI, documentación) y su operación en producción (Vercel, Railway, Postgres, almacenamiento, dominio propio).
-> Método: revisión documental y de código, ejecución de las pruebas (399 funcionales, 43 de estrés), revisión del CI y de la configuración en producción. Cada afirmación cita su evidencia.
+> Versión 1.0, 16/12/2026. Sustituye al borrador 0.1, corregido tras una revisión crítica independiente (un segundo revisor verificó cada afirmación contra el código y cuestionó las calificaciones y el plan).
+> Alcance: el repositorio `kikisaito/sonora` (API, web, contrato, BD, CI, documentación) y su operación en producción (Vercel, Railway, Postgres, almacenamiento, dominio propio), versión `v3.0.0`.
+> Evidencia de pruebas (salida de Vitest del 16/12/2026): **403** pruebas de la API y **15** de la web, que corren en el CI en cada push; **43** de estrés, que se ejecutan a mano (`npm run test:stress -w @sonora/api`) y **no** forman parte del CI.
 
-## 0. Advertencia jurídica previa
+## 0. Advertencias
 
-1. **Ninguna de estas normas es obligatoria por ley en México.** ISO/IEC 12207, ISO/IEC 25000, CMMI, IEEE 830 e ISO 9001 son normas voluntarias. Solo obligan si un contrato, una licitación o una evaluación académica lo exige. Sin una certificación emitida por un organismo acreditado, lo único que puede hacerse es una **declaración de conformidad del propio responsable**, sustentada en evidencias, que es lo que este dictamen documenta. Nunca debe decirse que Sonora «está certificada».
-2. **Lo que sí obliga** está en la sección 7: la LFPDPPP (DOF 20/03/2025), la Ley Federal del Derecho de Autor, el Código de Comercio (consentimiento electrónico), la Ley Federal de Protección al Consumidor y las condiciones de uso de los proveedores (Deezer, Apple, GIPHY, LRCLIB, Google).
-3. **Vigencia de las normas citadas:**
+1. **Esto no es asesoría jurídica profesional ni una certificación.** Es una autoevaluación documentada con fines académicos y de mejora. No sustituye la opinión de un abogado con cédula ni la evaluación de un organismo acreditado.
+2. **Ninguna de estas normas es obligatoria por ley en México.** ISO/IEC 12207, ISO/IEC 25010, ISO/IEC/IEEE 29148, CMMI e ISO 9001 son voluntarias: solo obligan si un contrato, una licitación o una evaluación académica lo exige. Lo correcto es hablar de **«alineación autoevaluada»**, nunca de «cumple», «es conforme», «está certificada» o «es CMMI nivel N»: un nivel CMMI solo lo otorga una evaluación oficial con un evaluador líder certificado por ISACA.
+3. **Lo que sí obliga** está en la sección 7 (LFPDPPP, Ley Federal del Derecho de Autor, Código Civil Federal y las condiciones de los proveedores).
+4. **Vigencia de las normas citadas en el encargo:**
 
-| Norma citada | Situación actual | Qué se usa en este dictamen |
+| Norma citada | Situación | Qué se usa aquí |
 |---|---|---|
-| IEEE 830-1998 | Retirada; sustituida por **ISO/IEC/IEEE 29148:2018** | 29148, mapeando los atributos de calidad de 830 |
-| ISO/IEC 12207 «17 procesos» | Ese conteo es de la edición de 1995. La vigente (**2017**) tiene 30 procesos en 4 grupos: acuerdo, habilitación organizacional, gestión técnica y técnicos | 12207:2017 |
+| IEEE 830-1998 | Retirada; sustituida por ISO/IEC/IEEE 29148 (2011; edición vigente 2018) | ISO/IEC/IEEE 29148:2018 |
+| ISO/IEC 12207 «17 procesos en 3 grupos» | Es la edición de 1995. La de **2017** tiene 30 procesos en 4 grupos: acuerdo, habilitación organizacional, gestión técnica y técnicos | 12207:2017 |
 | ISO/IEC 25000 «8 características» | Eran las de 25010:2011. **25010:2023** tiene 9: adecuación funcional, eficiencia de desempeño, compatibilidad, capacidad de interacción, fiabilidad, seguridad, mantenibilidad, flexibilidad y protección (*safety*) | 25010:2023 |
-| CMMI | Vigente CMMI v3.0 (ISACA, 2023) por áreas de práctica y niveles 0–5 | v3.0, nivel de capacidad orientativo |
-| ISO 9001:2015 | Vigente | Alineación, no certificación |
-| MISRA C:2012 | Solo para código C (automoción y embebidos) | **No aplica**: Sonora no tiene código C. Su equivalente funcional es el conjunto de reglas de codificación segura del proyecto (TypeScript estricto, ESLint, reglas SQL y de seguridad de `AGENTS.md`) |
+| CMMI | CMMI v3.0 (ISACA, 2023). Por área de práctica se habla de **capacidad 0–3**; los niveles 0–5 son de madurez de la organización | v3.0, capacidad orientativa |
+| ISO 9001:2015 | Vigente, con la enmienda **Amd 1:2024** (cambio climático en las cláusulas 4.1 y 4.2) | 9001:2015 + Amd 1:2024 |
+| MISRA C:2012 | La edición vigente es MISRA C:2023. Solo aplica a código C (automoción y sistemas embebidos) | **No aplica**: Sonora no tiene código C. Sus reglas de codificación segura se apoyan en OWASP (ASVS y Top 10), no en MISRA |
 
-## 1. Resumen ejecutivo
+## 1. Resumen
 
-| Norma | Conformidad | Fortalezas | Brecha principal |
+Escala: **Con evidencia** (hay prueba verificable), **Parcial** (existe, pero incompleto o sin verificar) y **Brecha** (falta).
+
+| Marco | Resultado | Lo más sólido | Lo que falta |
 |---|---|---|---|
-| ISO/IEC 12207:2017 | **Parcial alta** | Procesos técnicos completos y automatizados (CI) | Gestión de configuración sin versiones etiquetadas; revisión por pares inexistente; gestión de riesgos dispersa |
-| ISO/IEC 25010:2023 | **Alta** en seguridad, fiabilidad y mantenibilidad; **media** en capacidad de interacción | 442 pruebas automáticas, OWASP, estrés medido | Accesibilidad sin pruebas automáticas; sin métricas de calidad con umbrales declarados |
-| ISO/IEC/IEEE 29148 (antes IEEE 830) | **Media** | Historias de usuario con criterios de aceptación; requisitos v3 con identificador | Requisitos no funcionales desactualizados (citan Supabase y RLS); funciones post-MVP sin identificador ni criterio verificable; sin matriz de trazabilidad |
-| CMMI v3.0 | Nivel **2 (gestionado)** en desarrollo y verificación; nivel **1** en gestión de proyecto | Proceso repetible, documentado y verificado en CI | Sin planificación ni medición del proyecto; sin mejora de procesos registrada |
-| ISO 9001:2015 | **Parcial** | Control de cambios documentado, satisfacción de seguridad y privacidad | Sin medición de la satisfacción del usuario ni registro de no conformidades |
-| MISRA C:2012 | **No aplica** | — | — |
+| ISO/IEC 12207:2017 | Parcial | Procesos técnicos documentados y verificados en el CI | El CI informa, pero no bloquea; validación con usuarios; planificación |
+| ISO/IEC 25010:2023 | Con evidencia en seguridad, fiabilidad, mantenibilidad y adecuación funcional; parcial en interacción | Pruebas por módulo, OWASP, estrés medido, restauración ensayada | Accesibilidad sin prueba automática; rendimiento web sin medir en producción |
+| ISO/IEC/IEEE 29148 | Parcial | Historias con criterios; requisitos no funcionales medibles (16/12); cada función ligada a su prueba | Criterios de aceptación detallados de lo añadido tras el MVP |
+| CMMI v3.0 | Capacidad 1–2 según área (autoevaluado) | Solución técnica, verificación, gestión de la configuración | Planificación, monitorización, aseguramiento de la calidad del proceso |
+| ISO 9001:2015 | Parcial | Información documentada, control de cambios, operación | Medición de la satisfacción; registro de no conformidades |
+| MISRA C | No aplica | — | — |
 
 ## 2. ISO/IEC 12207:2017 (procesos del ciclo de vida)
 
-| Grupo y proceso | Evidencia | Estado |
+| Proceso | Evidencia | Resultado |
 |---|---|---|
-| **Técnicos**: definición de requisitos de interesados y del sistema | `docs/REQUISITOS.md` (visión, alcance, historias HU-01…07, reglas de negocio, RF-v3) | Parcial (ver §4) |
-| Definición de arquitectura y diseño | `docs/ARQUITECTURA.md`, `docs/DISENO_BD.md`, `docs/BACKEND.md`, contrato tipado `packages/contracts` | Conforme |
-| Implementación e integración | Monorepo con frontera web/API forzada por ESLint y el contrato verificado en `contract.ts` | Conforme |
-| Verificación | CI en cada push: tipos, lint, `npm audit`, 399 pruebas, reglas SQL, builds; CodeQL; ZAP | Conforme |
-| Validación (con usuarios) | Pruebas manuales del responsable y capturas; sin pruebas con usuarios reales registradas | **Brecha** |
-| Transición, operación y mantenimiento | `docs/CONFIGURACION.md`, despliegue worker→API, migraciones con dbmate, copias diarias (`worker/backup.ts`) | Conforme; restauración nunca ensayada |
-| Retirada (*disposal*) | Borrado de cuenta y cola de borrado de archivos | Conforme para datos; sin plan de cierre del servicio |
-| **Gestión técnica**: planificación del proyecto | `REQUISITOS.md §11` «Siguientes pasos» | **Brecha**: sin plan, hitos ni estimaciones |
-| Evaluación y control | Historial de commits y planes por sesión | Brecha: sin seguimiento formal |
-| Gestión de decisiones | `REQUISITOS.md §10`, lecciones en `AGENTS.md` | Parcial |
-| Gestión de riesgos | `SEGURIDAD.md §5` (riesgos de seguridad aceptados) | Parcial: solo riesgos de seguridad |
-| Gestión de la configuración | Git, `main` protegida, migraciones inmutables, Dependabot | Parcial: **sin versiones etiquetadas ni registro de cambios (CHANGELOG)** |
-| Gestión de la información | `docs/`, copias en la carpeta del responsable | Conforme |
-| Medición | Tiempos de estrés en `SEGURIDAD.md` | Parcial |
-| Aseguramiento de la calidad | CI obligatorio y política de commits en `AGENTS.md` | Parcial: **sin revisión por una segunda persona** |
-| **Acuerdo**: adquisición y suministro | Términos de los proveedores (`PROVEEDORES.md`) | Conforme |
-| **Habilitación organizacional**: modelo de ciclo de vida, infraestructura, recursos humanos, calidad, conocimiento | `AGENTS.md` (guía), `STACK.md`, infraestructura descrita | Parcial (proyecto de una persona) |
+| Definición de requisitos | `REQUISITOS.md`: HU-01…07 con criterios, P1–P9 y RF-v3 con su prueba, RNF-01…11 con su método de verificación | Parcial |
+| Arquitectura y diseño | `ARQUITECTURA.md`, `DISENO_BD.md`, `BACKEND.md`, contrato tipado | Con evidencia |
+| Implementación e integración | Frontera web/API forzada por ESLint; contrato verificado en `contract.ts` | Con evidencia |
+| Verificación | CI en cada push (`ci.yml`): `npm audit`, tipos, lint, 403 + 15 pruebas, reglas SQL, builds. CodeQL en `main` y semanal. ZAP **solo a mano** (`zap.yml`, `workflow_dispatch`) | Parcial: el CI no es un check obligatorio |
+| Validación con usuarios | Solo pruebas del responsable | Brecha |
+| Transición y operación | `CONFIGURACION.md` (despliegue worker → API, migraciones), copia diaria con verificación `pg_restore --list` y **restauración completa ensayada** (§7.3) | Con evidencia |
+| Mantenimiento y retirada | Borrado de cuenta y de archivos | Parcial: sin plan de cierre del servicio |
+| Planificación, evaluación y control | `REQUISITOS.md §11` | Brecha |
+| Gestión de riesgos | `SEGURIDAD.md §5` (seguridad) y §5.1 (proyecto) | Con evidencia |
+| Gestión de la configuración | Git; `main` protegida **solo contra force-push y borrado**; migraciones inmutables; Dependabot; `CHANGELOG.md` y etiqueta `v3.0.0` | Parcial: commits directos a `main` sin check obligatorio |
+| Aseguramiento de la calidad | Política de commits y reglas de `AGENTS.md`; revisión crítica independiente de este dictamen | Parcial: sin revisión por pares del código |
+| Acuerdos con proveedores | `PROVEEDORES.md`, `LICENCIAS_TERCEROS.md` | Con evidencia |
 
 ## 3. ISO/IEC 25010:2023 (calidad del producto)
 
-| Característica | Evidencia | Estado |
+| Característica | Evidencia | Resultado |
 |---|---|---|
-| Adecuación funcional | 399 pruebas funcionales por módulo | Alta |
-| Eficiencia de desempeño | `load.stress.ts`, `v3.stress.ts` (p. ej., post por enlace corto 12 ms; feed bajo umbral) | Alta, sin presupuestos web (Core Web Vitals) medidos en producción |
-| Compatibilidad | Contrato tipado, modos de reproducción `preview`/`embed` | Alta |
-| Capacidad de interacción (antes usabilidad) | Identidad «Vidrio», textos en español, WCAG AA declarado en `CUMPLIMIENTO.md §1.4` | Media: **sin pruebas automáticas de accesibilidad** |
-| Fiabilidad | Descarte de carga, cortacircuitos, copias diarias verificadas con `pg_restore --list` | Alta; restauración no ensayada |
-| Seguridad | `SEGURIDAD.md` (OWASP, MFA, mínimo privilegio, SQLi, CSP con nonce, anti-DoS), hardening v3 | Muy alta |
-| Mantenibilidad | Módulos con dueño único, TypeScript estricto, lint, 442 pruebas | Alta |
-| Flexibilidad (antes portabilidad) | Docker, variables de entorno, proveedores intercambiables (`MusicProvider`) | Alta |
-| Protección (*safety*) | Moderación, reportes, edad mínima 18 | Media |
+| Adecuación funcional | 403 pruebas de la API por módulo | Con evidencia |
+| Eficiencia de desempeño | Estrés con 1 000 usuarios y 10 000 posts: post por enlace corto 12 ms, comentarios del post viral 8 ms (`SEGURIDAD.md`) | Con evidencia (servidor); Parcial (web: LCP sin medir) |
+| Compatibilidad | Contrato tipado; modos `preview` y `embed` | Con evidencia |
+| Capacidad de interacción | Identidad «Vidrio», español, etiquetas ARIA, reducir movimiento | Parcial: **sin prueba automática de accesibilidad ni medición del contraste del vidrio** |
+| Fiabilidad | Descarte de carga, cortacircuitos, copia diaria y restauración ensayada | Con evidencia |
+| Seguridad | `SEGURIDAD.md` (OWASP, MFA, mínimo privilegio, SQLi, CSP con nonce, anti-DoS, hardening v3) | Con evidencia |
+| Mantenibilidad | Módulos con dueño único, TypeScript estricto, lint | Con evidencia |
+| Flexibilidad | Docker, variables de entorno, proveedores intercambiables, interruptores (`PLAYER_MODE`, `LYRICS_ENABLED`) | Con evidencia |
+| Protección (*safety*) | Se refiere a daño a la vida, la salud o los bienes | Aplicabilidad limitada para una red social |
 
-## 4. ISO/IEC/IEEE 29148 (antes IEEE 830): especificación de requisitos
+## 4. ISO/IEC/IEEE 29148 (especificación de requisitos)
 
-Atributos exigidos a cada requisito: necesario, sin ambigüedad, completo, singular, factible, verificable, correcto y trazable.
+| Hallazgo | Estado al 16/12 |
+|---|---|
+| Requisitos no funcionales desactualizados (Supabase, RLS) y sin método de verificación | **Corregido**: RNF-01…11 con su verificación |
+| Funciones post-MVP sin enlace a pruebas | **Corregido**: columna «Prueba» en P1–P9 y RF-v3 |
+| Criterios de aceptación detallados de P1–P9 | Pendiente (prioridad baja) |
+| Rendimiento web (LCP) sin medir | Pendiente: una medición con Lighthouse en producción |
 
-| Hallazgo | Atributo afectado | Gravedad |
+## 5. CMMI v3.0 (capacidad autoevaluada, no oficial)
+
+| Área de práctica | Capacidad | Evidencia |
 |---|---|---|
-| La tabla de requisitos no funcionales cita «Supabase Auth» y «RLS», que ya no son la implementación (Better Auth y reglas SQL) | Correcto, consistente | Alta |
-| Las funciones añadidas tras el MVP (comentarios, avisos, insignias, letras, Space, MFA, panel, etc.) están listadas sin identificador ni criterio de aceptación | Trazable, verificable | Alta |
-| Rendimiento «menos de 2,5 s en 4G» sin método de medición | Verificable | Media |
-| No hay matriz requisito → prueba | Trazable | Media |
-| Las historias HU-01…07 sí tienen criterios de aceptación | — | Conforme |
+| Technical Solution | 2 | Arquitectura, contrato, módulos |
+| Verification and Validation | 2 en verificación; 0–1 en validación | CI; sin pruebas con usuarios |
+| Configuration Management | 1–2 | Git, migraciones, CHANGELOG y etiquetas; sin check obligatorio |
+| Requirements Development and Management | 1–2 | §4 |
+| Risk and Opportunity Management | 1–2 | `SEGURIDAD.md §5` y §5.1 |
+| Planning / Monitor and Control | 1 | Sin plan formal |
+| Process Quality Assurance | 1 | Sin auditorías del proceso |
 
-## 5. CMMI v3.0 (madurez orientativa)
+## 6. ISO 9001:2015 + Amd 1:2024
 
-Para un proyecto de una sola persona, el nivel 3 (definido para toda la organización) no tiene sentido práctico. Nivel alcanzado:
-
-| Área de práctica | Nivel | Evidencia |
+| Cláusula | Evidencia | Resultado |
 |---|---|---|
-| Desarrollo técnico, verificación, gestión de la configuración | 2 | CI, ramas protegidas, migraciones, guía `AGENTS.md` |
-| Desarrollo de requisitos | 1–2 | Ver §4 |
-| Planificación y monitorización | 1 | Sin plan formal |
-| Gestión de riesgos | 1 | Solo seguridad |
-| Aseguramiento de calidad del proceso | 1 | Sin auditorías de proceso |
+| 4 Contexto (incluido el cambio climático, Amd 1) | Visión y alcance; el clima no es pertinente para el servicio (alojamiento de terceros) | Parcial |
+| 5 Liderazgo y política | Sin política escrita | Brecha menor |
+| 6 Riesgos y oportunidades | `SEGURIDAD.md §5` y §5.1 | Con evidencia |
+| 7 Información documentada | `docs/`, `CHANGELOG.md` | Con evidencia |
+| 8 Operación | CI, migraciones, despliegue documentado | Con evidencia |
+| 9 Evaluación del desempeño | Métricas del panel; sin medir la satisfacción | Brecha |
+| 10 Mejora | Lecciones de `AGENTS.md`; cada fallo corregido lleva su prueba | Parcial |
 
-## 6. ISO 9001:2015 (gestión de la calidad)
+## 7. Marco legal vinculante
 
-| Cláusula | Evidencia | Estado |
-|---|---|---|
-| 4–5 Contexto y liderazgo | Visión y alcance en `REQUISITOS.md` | Parcial: sin política de calidad escrita |
-| 6 Planificación (riesgos y oportunidades) | `SEGURIDAD.md §5` | Parcial |
-| 7 Apoyo (información documentada) | `docs/`, control de versiones | Conforme |
-| 8 Operación (diseño, cambios, producción) | CI, migraciones, despliegue documentado | Conforme |
-| 9 Evaluación del desempeño | Métricas internas del panel de la cuenta dueña | **Brecha**: no se mide la satisfacción del usuario |
-| 10 Mejora (no conformidades y acciones correctivas) | Lecciones aprendidas en `AGENTS.md`; fallos corregidos con su prueba | Parcial: sin registro formal |
-
-## 7. Marco legal vinculante (lo que sí es obligatorio)
-
-| Ordenamiento | Obligación | Estado | Riesgo |
+| Ordenamiento | Obligación | Estado | Riesgo y respuesta |
 |---|---|---|---|
-| LFPDPPP (DOF 20/03/2025) | Aviso de privacidad, finalidades, ARCO en 20 días hábiles, consentimiento, seguridad, autoridad: Secretaría Anticorrupción y Buen Gobierno | Conforme (`/privacidad`, módulo `privacy`, exportación completa) | El aviso dice «sin analítica»: si se activa Google Analytics, **hay que modificar el aviso antes**, con nueva aceptación y banner de consentimiento para cookies no esenciales |
-| Ley Federal del Derecho de Autor (con la reforma de 2020 por el T-MEC, arts. 114 Septies a 114 Octies) | Respeto a obras de terceros; los proveedores de servicios en línea quedan protegidos si retiran contenido infractor al recibir un aviso | Parcial | **Letras de canciones (LRCLIB)**: son obras protegidas y LRCLIB no otorga licencia sobre ellas. Sonora muestra solo el fragmento de 30 s y la atribución, pero eso no equivale a una licencia. Además, **falta un procedimiento formal de aviso y retirada** (*notice and takedown*) por derechos de autor en los términos |
-| Código de Comercio (arts. 89 y ss.) | Consentimiento por medios electrónicos con registro | Conforme (versión aceptada y fecha) | — |
-| Ley Federal de Protección al Consumidor | Información veraz y términos claros (aunque el servicio sea gratuito) | Conforme en lo esencial | Bajo |
-| Condiciones de Deezer, Apple, GIPHY y Google | Atribución, solo previews, sin guardar audio, «Powered by GIPHY» | Conforme (`PROVEEDORES.md`, regla 16) | — |
-| Licencias de software y tipografías | MIT del repositorio; dependencias de npm; fuentes OFL o Apache 2.0 | Conforme según lo declarado | **No hay inventario automático de licencias de dependencias** |
-| Imágenes propias del catálogo (`/chapas`) | Titularidad o licencia de cada imagen | **Sin evidencia** de su origen | Verificar y documentar |
+| LFPDPPP (DOF 20/03/2025) y, en lo que no la contradiga, su Reglamento de 2011 | Aviso, finalidades, ARCO en 20 días hábiles, consentimiento, seguridad. Autoridad: Secretaría Anticorrupción y Buen Gobierno | Con evidencia (`/privacidad`, módulo `privacy`, exportación completa con lo nuevo) | **Analítica**: es una finalidad secundaria con derecho de oposición. Si se activa Google Analytics, antes hay que actualizar el aviso (finalidades, Google como destinatario, cookies y cómo desactivarlas), avisar del cambio, ofrecer la oposición en Ajustes, abrir la CSP con nonce, no enviar el id de usuario y desactivar Google Signals. Un banner previo es buena práctica, no obligación. Alternativa más proporcionada: analítica sin cookies |
+| Ley Federal del Derecho de Autor (reforma DOF 01/07/2020: arts. 114 Septies y 114 Octies, aviso-retirada para proveedores de servicios en línea; infracciones de los arts. 232 Bis a 232 Quinquies) | Respetar obras ajenas; puerto seguro para el contenido **que suben los usuarios** si se retira al recibir un aviso | Con evidencia para el contenido de usuarios: Términos §3.1 (aviso, retirada, contraaviso, reincidencia) y motivo de reporte «Derechos de autor» | **Letras de LRCLIB**: las elige, guarda y sirve Sonora, así que **el puerto seguro no las cubre**. El selector entrega hoy la letra completa de la canción y `song_lyrics` la guarda entera. Mitigación actual: atribución, solo el fragmento en el post e interruptor `LYRICS_ENABLED`. **Pendiente de decisión**: (a) restringir el selector a la ventana de 30 s o (b) quitarlas. Para una presentación pública fuera del ámbito académico, la opción segura es (b). La constitucionalidad de estos artículos fue impugnada (acción 54/2020); conviene confirmar lo resuelto por la SCJN |
+| LFDA y licencia del repositorio | El MIT no puede relicenciar obras ajenas | `NOTICE` excluye del MIT las chapas, la marca, las tipografías y los contenidos de terceros | **Imágenes de `/chapas`**: varias son de terceros (Nyan Cat, caras de memes). Sustituirlas por imágenes propias o con licencia libre (pendiente de decisión) |
+| Código Civil Federal (arts. 1803 fr. I y 1834 Bis) | Consentimiento expreso por medios electrónicos | Con evidencia (versión aceptada y fecha registradas) | — |
+| Ley Federal de Protección al Consumidor | Aplicación incierta a un servicio gratuito | Información clara en los Términos | Bajo |
+| Condiciones de Deezer, Apple, GIPHY y Google | Atribución, solo previews, sin guardar audio, «Powered by GIPHY» | Con evidencia (`PROVEEDORES.md`, regla 16) | — |
+| Licencias de dependencias | Respetar sus avisos | `LICENCIAS_TERCEROS.md`: todas permisivas o compatibles (LGPL de libvips solo en el servidor) | — |
+| Mayoría de edad | Servicio para mayores de 18 | Declaración en el alta y cancelación (aviso §10); motivo de reporte «Menor de edad» | Proporcionado |
 
-## 8. Plan de acción propuesto (borrador)
+## 8. Plan de acción (ordenado por impacto y esfuerzo)
 
-| # | Acción | Norma | Prioridad |
-|---|---|---|---|
-| 1 | Reescribir los requisitos no funcionales con valores medibles y método de verificación; dar identificador a todas las funciones post-MVP | 29148 | Alta |
-| 2 | Matriz de trazabilidad requisito → prueba | 29148, 12207 | Alta |
-| 3 | Procedimiento de aviso y retirada por derechos de autor en los Términos (correo, plazo, contraaviso) | LFDA | Alta |
-| 4 | Decidir sobre las letras: quitarlas, limitarlas o buscar licencia (LyricFind o Musixmatch) | LFDA | Alta |
-| 5 | Versiones etiquetadas (semver) y CHANGELOG | 12207 (configuración) | Media |
-| 6 | Registro de riesgos del proyecto (no solo de seguridad) | 12207, ISO 9001 §6 | Media |
-| 7 | Ensayo de restauración de la copia de seguridad, documentado | 12207 (operación), 25010 (fiabilidad) | Media |
-| 8 | Pruebas automáticas de accesibilidad (axe) | 25010 (interacción) | Media |
-| 9 | Plantilla de Pull Request con lista de verificación | ISO 9001 §8, CMMI | Media |
-| 10 | Política de calidad y medición de satisfacción (encuesta o analítica con consentimiento) | ISO 9001 §5 y §9 | Baja |
-| 11 | Inventario de licencias de dependencias en el CI | LFDA, licencias | Baja |
-| 12 | Documentar el origen de las imágenes de `/chapas` | LFDA | Alta si no son propias |
+| # | Acción | Estado |
+|---|---|---|
+| 1 | Sustituir las imágenes de `/chapas` de origen ajeno y documentar el origen de cada una | **Pendiente de decisión** |
+| 2 | Letras: restringir el selector a 30 s o quitarlas (el interruptor ya existe) | **Pendiente de decisión** |
+| 3 | Hacer del CI un check obligatorio en `main` (implica trabajar con Pull Requests) | **Pendiente de decisión** |
+| 4 | Términos: fuentes de terceros y procedimiento de aviso, retirada y contraaviso; motivos de reporte | **Hecho** (versión `2026-12-16.1`) |
+| 5 | Ensayo de restauración documentado | **Hecho** (`CONFIGURACION.md §7.3`) |
+| 6 | Analítica: sin cookies o, si es GA4, con el aviso y la oposición actualizados antes | **Pendiente** (esperando el ID) |
+| 7 | Corregir este dictamen | **Hecho** (v1.0) |
+| 8 | Requisitos no funcionales medibles y columna de pruebas | **Hecho** |
+| 9 | Riesgos del proyecto que no son de seguridad | **Hecho** (`SEGURIDAD.md §5.1`) |
+| 10 | Prueba automática de accesibilidad (axe) en 4–5 pantallas y medida del contraste del vidrio | Pendiente (requiere instalar `@axe-core/playwright`) |
+| 11 | Prueba con 5 usuarios y cuestionario SUS | Pendiente (la hace el responsable) |
+| 12 | Versión etiquetada y CHANGELOG | **Hecho** (`v3.0.0`) |
+| 13 | Inventario de licencias de dependencias | **Hecho** (`LICENCIAS_TERCEROS.md`) |
+
+## 9. Lo que no debe afirmarse en público
+
+- Que Sonora «cumple» o «está certificada» en ISO/IEC 12207, 25010, 29148 o ISO 9001, o que «es CMMI nivel N». Solo: «alineación autoevaluada».
+- Cifras de pruebas sin su fecha y su salida.
+- Que las letras se usan legalmente o que las protege el aviso-retirada.
+- Que las chapas son propias.
+- Que la analítica es anónima o sin cookies si se activa Google Analytics.
+- Que el CI impide publicar código defectuoso mientras no sea un check obligatorio.

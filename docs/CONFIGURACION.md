@@ -94,6 +94,16 @@ El orden importa: primero la web (que empieza a enviar la cabecera) y luego la A
 
 El worker hace una copia diaria de la BD (`db-backup`, 03:30 UTC) en el almacenamiento privado, carpeta `backups/`, y conserva 14 días. Para restaurar: descarga la copia desde Railway (bucket) y ejecuta `pg_restore --no-owner --dbname=<url de una BD vacía> sonora-<fecha>.dump`. Copia a mano: `npm run worker -w @sonora/api -- --once db-backup`. Recomendado: de vez en cuando, descargar una copia y guardarla fuera de Railway.
 
+### 7.3 Ensayo de restauración (16/12/2026)
+
+Se ensayó el ciclo completo con el mismo formato que usa el worker (`pg_dump --format=custom`):
+
+1. `pg_dump -U sonora -d sonora --format=custom --no-owner -f ensayo.dump` (390 KB).
+2. `createdb ensayo_restauracion` y `pg_restore -d ensayo_restauracion --no-owner --exit-on-error ensayo.dump`.
+3. Comparación: mismas filas en `users` (25), `posts` (27), `comments` (8), `comment_likes` (3) y `notifications` (15); misma última migración (`20261216000032`); 75 triggers en las dos; funciones operativas (`gen_short_id()`, `can_view_post()`).
+
+Tiempo total: **5 s**. Repetir el ensayo cada vez que cambie mucho el esquema y, al menos una vez por trimestre, con una copia real descargada de producción (en una BD vacía, nunca sobre la de producción).
+
 ## 8. Al elegir alojamiento
 
 Se despliegan **dos aplicaciones** (ver [ARQUITECTURA.md](ARQUITECTURA.md)). Hoy: la web en Vercel (`sonora.kikisait0.me`) reenvía `/api/*` a la API y al worker en Railway (sección 7). Si algún día se alojan con Docker en otro sitio:

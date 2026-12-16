@@ -51,7 +51,7 @@ export type PostTextStyle = "headline" | "normal" | "quiet";
 
 export type PostVisibility = "custom" | "followers" | "group" | "public";
 
-export type ReportReason = "impersonation" | "offensive" | "spam";
+export type ReportReason = "copyright" | "impersonation" | "offensive" | "spam" | "underage";
 
 export type ReportStatus = "dismissed" | "pending" | "resolved";
 

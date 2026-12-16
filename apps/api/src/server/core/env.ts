@@ -60,6 +60,8 @@ const schema = z.object({
 
   /** "preview": nuestro reproductor; "embed": reproductores oficiales (docs/PROVEEDORES.md). */
   PLAYER_MODE: z.enum(["preview", "embed"]).default("preview"),
+  /** Interruptor de las letras (LRCLIB): "false" las apaga al instante en toda la app (p. ej., ante un reclamo de derechos de autor). */
+  LYRICS_ENABLED: z.enum(["true", "false"]).default("true"),
 });
 
 export type Env = z.infer<typeof schema>;

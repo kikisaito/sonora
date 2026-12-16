@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/server/core/db";
 import { resetBreakers } from "@/server/core/http-client";
 import { resetLocalRateLimits } from "@/server/core/rate-limit";
+import { resetEnvCache } from "@/server/core/env";
 import { clipLines, lyricsForPicker, lyricsForPost, parseLrc } from "@/server/modules/lyrics";
 import { editPost } from "@/server/modules/posts";
 import { resetDb } from "../helpers/db";
@@ -129,3 +130,22 @@ describe("elegir el inicio al publicar", () => {
     await expectAppError(lyricsForPicker(ana, { songId: "../../x" }), ["NOT_FOUND"]);
   });
 });
+
+describe("interruptor LYRICS_ENABLED", () => {
+  it("con las letras apagadas no se sirve ninguna, ni al publicar ni en el post", async () => {
+    mockAll();
+    const ana = await createUser();
+    const post = await publish(ana, { lyricsOffsetMs: 0 });
+    expect(await lyricsForPost(ana, post.id)).not.toBeNull();
+    vi.stubEnv("LYRICS_ENABLED", "false");
+    resetEnvCache();
+    try {
+      expect(await lyricsForPost(ana, post.id)).toBeNull();
+      expect(await lyricsForPicker(ana, { songId: post.song.id })).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+      resetEnvCache();
+    }
+  });
+});
+

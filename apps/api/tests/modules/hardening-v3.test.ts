@@ -10,6 +10,7 @@ import { resetLocalRateLimits } from "@/server/core/rate-limit";
 import { addComment, likeComment, listComments } from "@/server/modules/comments";
 import { listNotifications } from "@/server/modules/notifications";
 import { exportMyData } from "@/server/modules/privacy";
+import { report } from "@/server/modules/moderation";
 import { deletePost, editPost, getPost } from "@/server/modules/posts";
 import { getSpace, purgeOrphanMedia, saveSpace, setBackdrop, setStatus, statusPlayable } from "@/server/modules/space";
 import { resetDb } from "../helpers/db";
@@ -211,3 +212,16 @@ describe("exportación de datos (derecho de acceso)", () => {
     expect(data).toHaveProperty("spaceFiles");
   });
 });
+
+describe("motivos de reporte nuevos", () => {
+  it("se puede reportar por derechos de autor y por ser menor de edad", async () => {
+    const [ana, beto] = await Promise.all([createUser(), createUser()]);
+    const p = await publish(ana);
+    await report(beto, { postId: p.id, reason: "copyright" });
+    await report(beto, { userId: ana.id, reason: "underage" });
+    const rows = await db().selectFrom("reports").select("reason").where("reporter_id", "=", beto.id).execute();
+    expect(rows.map((r) => r.reason).sort()).toEqual(["copyright", "underage"]);
+    await expectAppError(report(beto, { postId: p.id, reason: "otro" as never }), ["VALIDATION"]);
+  });
+});
+

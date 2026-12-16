@@ -415,7 +415,7 @@ export type SpaceTileInput = { cols?: number; rows?: number; theme?: TileTheme; 
 
 // ───────────────────────── Moderación ─────────────────────────
 
-export type ReportReason = "spam" | "offensive" | "impersonation";
+export type ReportReason = "spam" | "offensive" | "impersonation" | "copyright" | "underage";
 
 export type ModerationAction =
   | "hide_post" | "unhide_post" | "delete_post" | "suspend_user" | "reactivate_user"
@@ -452,6 +452,8 @@ export interface PublicConfig {
   googleSignIn: boolean;
   /** Hay clave de GIPHY: la web muestra el buscador de GIF. */
   gifs: boolean;
+  /** Letras activadas (LYRICS_ENABLED): si no, la web no ofrece añadirlas ni las muestra. */
+  lyrics: boolean;
 }
 
 // ───────────────────────── GIF (GIPHY) ─────────────────────────

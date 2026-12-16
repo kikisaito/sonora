@@ -11,7 +11,7 @@ import { useMe } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-/** Una chapa del catálogo (solo imágenes propias de /chapas). */
+/** Una chapa del catálogo fijo de /chapas (servida desde la propia web; ver NOTICE sobre su origen). */
 export function Chapa({ art, size = 40, dim = false, className = "" }: { art: string; size?: number; dim?: boolean; className?: string }) {
   return (
     <img

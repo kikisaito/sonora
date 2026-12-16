@@ -30,7 +30,7 @@ const reportSchema = z
   .object({
     postId: z.uuid().optional(),
     userId: z.uuid().optional(),
-    reason: z.enum(["spam", "offensive", "impersonation"]),
+    reason: z.enum(["spam", "offensive", "impersonation", "copyright", "underage"]),
   })
   .refine((d) => Boolean(d.postId) !== Boolean(d.userId), "Reporta un post o un usuario (uno de los dos)");
 
@@ -246,7 +246,7 @@ export async function mergeArtists(staff: Viewer, fromId: string, intoId: string
 export interface ReportItem {
   id: string;
   createdAt: Date;
-  reason: "spam" | "offensive" | "impersonation";
+  reason: "spam" | "offensive" | "impersonation" | "copyright" | "underage";
   status: "pending" | "resolved" | "dismissed";
   reporter: UserCard | null;
   /** El post reportado (el staff lo puede ver porque está reportado). */

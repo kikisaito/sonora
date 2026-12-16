@@ -1,0 +1,17 @@
+Sonora
+Copyright (c) 2026 Jaitovich Bisnaud Jiménez
+
+El código fuente de este repositorio se distribuye bajo la licencia MIT (ver LICENSE).
+
+La licencia MIT NO se extiende a:
+- El nombre «Sonora», el logotipo y la identidad visual (ver los Términos, §3).
+- Las imágenes de apps/web/public/chapas/: algunas proceden de terceros y no
+  se relicencian; cada una conserva los derechos de su titular. Están en
+  revisión para sustituirlas por imágenes propias o con licencia libre.
+- Las tipografías que la web descarga al compilar (SIL Open Font License 1.1 o
+  Apache 2.0, según cada familia).
+- Los contenidos de terceros que la app muestra en tiempo de ejecución
+  (previews, portadas y datos de Deezer y Apple, GIF de GIPHY, fragmentos de
+  letras de LRCLIB), que pertenecen a sus titulares.
+
+Inventario de licencias de dependencias: docs/LICENCIAS_TERCEROS.md

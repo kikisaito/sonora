@@ -12,6 +12,7 @@
 import { sql } from "kysely";
 import { db } from "../../core/db";
 import { AppError } from "../../core/errors";
+import { env } from "../../core/env";
 import { fetchJson } from "../../core/http-client";
 import { UUID_RE } from "../../core/pagination";
 import { rateLimit } from "../../core/rate-limit";
@@ -134,7 +135,13 @@ const view = (lines: LyricLine[]): LyricsView => ({ lines, source: "LRCLIB", sou
  * la línea con la que empieza el fragmento. Por canción ya conocida o por la
  * pista del proveedor.
  */
+/** ¿Están activadas las letras? (LYRICS_ENABLED; por defecto sí). */
+export function lyricsEnabled(): boolean {
+  return env().LYRICS_ENABLED !== "false";
+}
+
 export async function lyricsForPicker(viewer: Viewer, ref: { songId?: string | null; provider?: string | null; trackId?: string | null }): Promise<LyricsView | null> {
+  if (!lyricsEnabled()) return null;
   await rateLimit("catalog.search", viewer.id);
   let songId: string;
   if (ref.songId) {
@@ -154,6 +161,7 @@ export async function lyricsForPicker(viewer: Viewer, ref: { songId?: string | n
  * quien lo publicó marcó dónde empieza.
  */
 export async function lyricsForPost(viewer: Viewer, postId: string): Promise<LyricsView | null> {
+  if (!lyricsEnabled()) return null;
   if (!UUID_RE.test(postId)) throw new AppError("NOT_FOUND", "Publicación no encontrada");
   await rateLimit("feed", viewer.id);
   const p = await db()

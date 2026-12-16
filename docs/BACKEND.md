@@ -340,7 +340,7 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 - De rol (calculadas): Dev y Moderación. Otorgadas por la cuenta dueña: Socio, Fundador, Artista, Colaborador (el trigger `user_badges_check` exige dev con MFA).
 - Ganadas (se guardan para siempre, `source = 'earned'`): Primera canción, Con identidad (foto, portada, color, presentación e himno), Curador (6 fichas), Melómano (25 canciones), Ecléctico (5 géneros), Constante (7 días distintos), Conversador (25 comentarios), Buen oído (10 me gusta en una publicación), Descubridor (5 descubrimientos gracias a ti) y Comunidad (10 seguidores). Los conteos paran en el umbral.
 - Cuándo se dan: `awardBadges` tras publicar, comentar, editar el perfil o las fotos y guardar el Space (nunca lanza); las que dependen de otras personas, el worker cada 10 min (`badges-award`). Al guardarse, el trigger `user_badges_notify` crea la notificación `kind: "badge"` (sin actor) y la web muestra «¡Nueva insignia!» hasta `POST /api/me/badges/seen`.
-- Chapas: cada insignia se muestra con una chapa del catálogo fijo `CHAPAS` (archivos en `apps/web/public/chapas/`, sin marcas ni personas reales). `setBadgeArt` solo acepta ids del catálogo y solo para insignias que la persona tiene.
+- Chapas: cada insignia se muestra con una chapa del catálogo fijo `CHAPAS` (archivos en `apps/web/public/chapas/`; varias son de terceros y están en revisión, ver `NOTICE` y `LICENCIAS_TERCEROS.md`). `setBadgeArt` solo acepta ids del catálogo y solo para insignias que la persona tiene.
 - En un perfil privado que no sigues solo salen las de rol y las otorgadas.
 
 ### Equipo de moderación (migración 0029)

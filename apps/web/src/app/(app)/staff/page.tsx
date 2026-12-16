@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BadgeGrants, MetricsPanel, TeamPanel } from "@/components/staff/owner-panel";
 
-const REASON: Record<string, string> = { spam: "Spam", offensive: "Contenido ofensivo", impersonation: "Suplantación" };
+const REASON: Record<string, string> = { spam: "Spam", offensive: "Contenido ofensivo", impersonation: "Suplantación", copyright: "Derechos de autor", underage: "Menor de edad" };
 
 function Reports() {
   const qc = useQueryClient();

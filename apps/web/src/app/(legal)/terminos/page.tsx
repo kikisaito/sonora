@@ -67,9 +67,28 @@ export default function TermsPage() {
           Apple, con su atribución y un enlace para escuchar la canción completa en su servicio.
         </li>
         <li>
+          <strong>Otros contenidos de terceros:</strong> los GIF vienen de GIPHY y se muestran según sus condiciones; los fragmentos de letras proceden de LRCLIB y pertenecen a
+          sus autores y editoras, se muestran solo en la parte del fragmento de cada publicación y con su atribución; las tipografías se usan con licencias libres (SIL Open
+          Font License o Apache 2.0).
+        </li>
+        <li>
           <strong>Tu contenido:</strong> sigues siendo titular de tus fotos y textos. Nos das una licencia gratuita, no exclusiva y limitada a mostrarlos dentro de Sonora a
           las personas que elijas con la visibilidad de cada publicación; termina cuando los borras. Solo sube contenido propio o que tengas derecho a usar.
         </li>
+      </ul>
+
+      <h3>3.1 Avisos por derechos de autor (aviso, retirada y contraaviso)</h3>
+      <ul>
+        <li>
+          Si eres titular de derechos (o su representante) y crees que algo en Sonora infringe tu obra, escríbenos a <a href={`mailto:${LEGAL.supportEmail}`}>{LEGAL.supportEmail}</a>{" "}
+          con el asunto «Derechos de autor», o usa «Reportar» con el motivo «Derechos de autor». Indica: tu nombre y datos de contacto, la obra protegida, el enlace exacto al
+          contenido, y una declaración de que actúas de buena fe y de que la información es verdadera.
+        </li>
+        <li>
+          Retiraremos o bloquearemos el contenido de forma expedita al recibir un aviso completo y lo comunicaremos a quien lo publicó. Esa persona puede enviar un contraaviso
+          al mismo correo explicando por qué tiene derecho a usarlo; si procede, el contenido podrá restablecerse conforme a la Ley Federal del Derecho de Autor.
+        </li>
+        <li>Las cuentas que infrinjan derechos de autor de forma reiterada podrán ser suspendidas.</li>
       </ul>
 
       <h2>4. Garantía del sistema y limitación de responsabilidad</h2>

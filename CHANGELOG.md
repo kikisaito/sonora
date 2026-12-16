@@ -1,0 +1,32 @@
+# Registro de cambios
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
+
+## [3.0.0] — 2026-12-16
+
+### Añadido
+- Tipografías a elegir (8) en publicaciones, notas y encabezados del Space y nombre del perfil; presentación en Instrument Serif.
+- Enlaces cortos `/p/<código>` y perfiles en `/@usuario`.
+- «Nota» musical (me gusta con sonido) en los comentarios, con aviso al autor.
+- Escuchar la canción del estado en un modal con portada y onda.
+- Compartir el perfil: tarjeta con fondos, foto y enlace; WhatsApp, Historias, Telegram, X y menú del sistema.
+- Sincronizador de letra escuchando el fragmento de 30 s.
+- Insignias como sticker de las publicaciones.
+- Fondo de la página del perfil: degradado, foto, vídeo o GIF.
+- Motivos de reporte «Derechos de autor» y «Menor de edad»; procedimiento de aviso, retirada y contraaviso en los Términos (§3.1).
+- Interruptor `LYRICS_ENABLED` para apagar las letras.
+- `NOTICE`, inventario de licencias de terceros y dictamen de normas (`docs/AUDITORIA_NORMAS.md`).
+
+### Cambiado
+- Los Términos y el aviso pasan a la versión `2026-12-16.1` (hay que volver a aceptarlos).
+- Requisitos no funcionales reescritos con método de verificación.
+
+### Seguridad
+- Hardening de los módulos v3 (migración 0031) y límites `comment.like` y `status.play`.
+- Exportación de datos completa con lo nuevo.
+
+## [2.0.0] — 2026-12-15
+- Separación en API, web y contrato; comentarios, avisos, medios, Space, letras, insignias, panel de la cuenta dueña, MFA, passkeys, dominio propio, copias diarias y guarda de origen de la API.
+
+## [1.0.0] — 2026-12-13
+- MVP: publicar canciones, feed, perfiles públicos y privados, grupos de audiencia, moderación.

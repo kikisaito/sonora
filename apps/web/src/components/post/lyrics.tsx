@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDownIcon, Loader2Icon, PauseIcon, PlayIcon } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
+import { useLyricsEnabled } from "@/lib/hooks";
 import type { LyricsView } from "@/lib/types";
 
 const fmt = (ms: number) => {
@@ -24,7 +25,12 @@ const CLIP_MS = 30_000;
  * sin letra). Con el fragmento sonando, la letra avanza en vivo: se toca la
  * línea justo cuando empieza a cantarse y se afina con ±.
  */
-export function LyricsPicker({
+/** Con las letras apagadas en el servidor (LYRICS_ENABLED=false) no se ofrece nada. */
+export function LyricsPicker(props: Parameters<typeof LyricsPickerInner>[0]) {
+  return useLyricsEnabled() ? <LyricsPickerInner {...props} /> : null;
+}
+
+function LyricsPickerInner({
   source,
   value,
   onChange,
@@ -247,7 +253,11 @@ function useLyricsOpen(): [boolean, (o: boolean) => void] {
  * línea que suena. Se puede plegar y desplegar (se recuerda en el dispositivo).
  * `timeMs` = posición en la vista previa, o null si no está sonando este post.
  */
-export function PostLyrics({ postId, timeMs }: { postId: string; timeMs: number | null }) {
+export function PostLyrics(props: Parameters<typeof PostLyricsInner>[0]) {
+  return useLyricsEnabled() ? <PostLyricsInner {...props} /> : null;
+}
+
+function PostLyricsInner({ postId, timeMs }: { postId: string; timeMs: number | null }) {
   const [open, setOpen] = useLyricsOpen();
   const q = useQuery({
     queryKey: ["post-lyrics", postId],
