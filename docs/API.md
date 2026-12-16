@@ -71,6 +71,7 @@
 | GET | `/api/me/username` | Sesión (cookie) |
 | PUT | `/api/me/username` | Sesión + onboarding |
 | POST | `/api/posts` | Sesión + onboarding |
+| POST | `/api/posts/media` | Sesión + onboarding |
 | DELETE | `/api/posts/:id` | Sesión + onboarding |
 | GET | `/api/posts/:id` | Sesión + onboarding |
 | PATCH | `/api/posts/:id` | Sesión + onboarding |
@@ -190,3 +191,12 @@ Al publicar (`POST /api/posts`), `previewStartSec` (0–25) indica desde qué se
 Campos nuevos: `PostView.shortId`; `PostStyle.font` y `PostStyle.badge` (al publicar se manda el id de una insignia propia; se rechaza una que no tengas o junto a un emoji); `Profile.nameFont` (se cambia con `PATCH /api/me`); `SpaceTile.font`; `ProfileSpace.backdrop`; `CommentView.likes` y `likedByMe`; aviso `comment_like`. Las tipografías válidas: `sonora`, `revista`, `poster`, `clasica`, `manuscrita`, `maquina`, `redonda`, `artistica`.
 
 La web sirve los perfiles en `/@usuario` (reescritura a `/u/usuario` en `next.config.ts`).
+
+## Carrusel y «Solo yo» (v3.3 a v3.5)
+
+| Ruta | Qué cambia |
+|---|---|
+| `POST /api/posts/media` | Multipart con un `file` (foto de hasta 10 MB o vídeo de hasta 20 MB y 60 s). Devuelve `{ id, kind, url, width, height }`. Lo que no se publica en 24 h se borra |
+| `POST /api/posts` | `data.media`: lista en orden de `{ type: "upload", id }` y `{ type: "gif", gifId }`; de 1 a 10, como máximo 8 fotos o GIF y 2 vídeos. `PostView.media` trae el carrusel y `imageUrl` es su primera foto o GIF |
+| `POST /api/posts` · `PATCH /api/posts/:id` | `visibility: "private"` («Solo yo»): solo la ve quien la publicó |
+

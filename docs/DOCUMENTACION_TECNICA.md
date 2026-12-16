@@ -201,7 +201,7 @@ Tablas de apoyo: `verifications` (enlaces de correo), `auth_rate_limits` (límit
 
 ### 2.4 Social y publicaciones
 
-Una publicación tiene **visibilidad**: pública, solo seguidores, un grupo (por ejemplo «Amigos cercanos») o personalizada (incluir o excluir a personas concretas).
+Una publicación tiene **visibilidad**: pública, solo seguidores, un grupo (por ejemplo «Amigos cercanos»), personalizada (incluir o excluir a personas concretas) o «Solo yo» (privada: solo la ve quien la publicó).
 
 ```mermaid
 erDiagram
@@ -532,7 +532,7 @@ flowchart LR
 | **social** | Relaciones | Seguir (con solicitud si el perfil es privado), aceptar o rechazar, quitar seguidores, grupos de audiencia («Amigos cercanos»), quién se sigue mutuamente (para las menciones) | follows, audience_groups, audience_group_members | `/api/users/:u/follow`, `/followers`, `/following`, `/api/me/groups`, `/api/me/requests`, `/api/me/mentionable` |
 | **catalog** | Música | Busca en Deezer (o iTunes si falla), resuelve una pista a una canción canónica sin duplicados, guarda artistas y géneros, renueva previews caducadas, une duplicados. Construye la URL del reproductor oficial (modo embed) | genres, artists, songs, provider_tracks, song_artists, song_genres, aliases | `/api/catalog/search`, `/api/songs/:id`, `/api/artists/:id`, `/api/genres` |
 | **media** | Imágenes y vídeos | Comprueba el tipo real del archivo; las imágenes se recortan y comprimen con sharp (los GIF quedan como WebP animado); los vídeos se validan (contenedor, peso, duración) y se les borran los metadatos; sube a S3 privado y sirve con URLs firmadas de 2 h | storage_deletions | (usado por users, posts y space) |
-| **posts** | Publicaciones | Publicar (canción + foto, vídeo de hasta 60 s o GIF + dato + visibilidad + segundo de inicio + línea de la letra opcional + estilo de tarjeta: tema, color, composición, texto y emoji), editar texto, estilo, visibilidad y letra, papelera de 30 días, hashtags y @menciones (solo a quien se sigue mutuamente), `hydratePosts` (convierte ids en tarjetas con un número fijo de consultas), listados por autor, canción, artista y hashtag | posts, post_stats, post_audience, hashtags, post_hashtags, post_mentions | `/api/posts`, `/api/posts/:id`, `/api/hashtags/:tag`, `/api/me/trash` |
+| **posts** | Publicaciones | Publicar (canción + carrusel de hasta 10 fotos, vídeos de hasta 60 s o GIF, como máximo 8 fotos o GIF y 2 vídeos + dato + visibilidad + segundo de inicio + línea de la letra opcional + estilo de tarjeta: tema, color, composición, texto y emoji), editar texto, estilo, visibilidad y letra, papelera de 30 días, hashtags y @menciones (solo a quien se sigue mutuamente), `hydratePosts` (convierte ids en tarjetas con un número fijo de consultas), listados por autor, canción, artista y hashtag | posts, post_media, post_stats, post_audience, hashtags, post_hashtags, post_mentions | `/api/posts`, `/api/posts/media`, `/api/posts/:id`, `/api/hashtags/:tag`, `/api/me/trash` |
 | **interactions** | Me gusta, guardados y descubrimientos | Alternar me gusta y guardado; listas de lo que te gustó y guardaste; «Nuevos descubrimientos»: cada canción que te gustó en un post ajeno, guardada una vez por la BD (trigger) y conservada aunque el post desaparezca | likes, saves, discoveries | `/api/posts/:id/like`, `/save`, `/likers`, `/api/me/likes`, `/api/me/saves`, `/api/me/discoveries` |
 | **playback** | Escuchar | Entrega la URL de la preview (renovada si caducó) y cuenta la reproducción tras 5 s, una por persona, post y día | plays | `/api/posts/:id/play` |
 | **feed** | Los muros | Explorar (todo lo descubrible, por género), Siguiendo (cronológico) y Para ti (ranking por afinidad, similitud, frescura y popularidad, con sesiones de scroll estables) | feed_sessions, feed_session_items, post_impressions | `/api/feed/explore`, `/following`, `/for-you` |
@@ -586,7 +586,7 @@ apps/web/src/
 | `/explorar` | Explorar | **Lienzo infinito** de portadas: arrastrar, zoom, filtro por género, buscador flotante y **modo sonido** (suena lo que queda en el centro). Al tocar, detalle en vidrio |
 | `/u/:usuario` | Perfil | Collage de stickers, aura, estado, cifras, seguir; pestañas **Space** (editable por su dueño) y Publicaciones |
 | `/p/:id` | Publicación | Tarjeta completa, ficha de la canción con su propio reproductor, letra al ritmo (plegable), comentarios con respuestas, GIF y @menciones, y quién le dio me gusta |
-| `/publish` | Publicar | Buscar canción, elegir el segundo de inicio (suena al mover la línea), letra opcional, foto, vídeo o GIF, dato con @menciones, estilo y visibilidad |
+| `/publish` | Publicar | Buscar canción, elegir el segundo de inicio (suena al mover la línea), letra opcional, carrusel de fotos, vídeos y GIF (se suben al elegirlos y se ordenan), dato con @menciones, estilo (letra en un menú desplegable) y visibilidad, incluida «Solo yo» |
 | `/search` | Búsqueda | Personas, canciones, artistas, hashtags y publicaciones, con resultados mientras escribes y búsquedas recientes |
 | `/notificaciones` | Avisos | Toda la actividad; las invitaciones a moderar se aceptan o rechazan ahí mismo |
 | `/song/:id`, `/artist/:id`, `/tag/:tag` | Fichas | Publicaciones de esa canción, artista o hashtag |
@@ -698,4 +698,13 @@ flowchart LR
 | Recortar foto y portada | `components/profile/image-cropper.tsx`: la imagen se carga con `createImageBitmap` (respeta la orientación de la cámara), se mueve con puntero o teclado y se acerca hasta ×4; se exporta solo el recorte (800×800 o 1600×600, WebP o PNG) y el servidor lo vuelve a procesar como siempre. Sin dependencias nuevas |
 | Editar texto de una ficha | Lápiz en modo edición para nota, encabezado y pie de foto o vídeo; respeta los límites del servidor (40, 140 y 80 caracteres) |
 | Mantener presionado | 450 ms quieto sobre una ficha propia: entra al modo edición con esa ficha en la mano. Con ratón se arrastra en el mismo gesto. En pantallas táctiles el navegador no deja convertir en arrastre un toque que empezó con desplazamiento permitido (`touch-action`), así que la ficha queda levantada (resaltada) y se arrastra con el siguiente toque. Se bloquean el menú y el arrastre nativos del navegador sobre las fichas propias; deslizar sin esperar sigue desplazando la página |
+
+### Sonora 3.3 a 3.5 (carrusel, privacidad y edición)
+
+| Función | Cómo funciona |
+|---|---|
+| Carrusel | Tabla `post_media` (dueño `posts`). Cada foto o vídeo se sube al elegirlo con `POST /api/posts/media` (límite `post.media`, 30 subidas sin publicar como mucho) y queda sin `post_id`; `createPost` recibe `media` en orden y las asigna en la transacción. El trigger `post_media_check` exige 10 en total, 8 fotos o GIF y 2 vídeos. Lo que no se publica en 24 h lo borra la tarea diaria y su archivo pasa a la cola de borrado. En la web, `components/post/media-picker.tsx` (miniaturas, orden y contadores) y el carrusel de `post-media.tsx` (deslizamiento con imán, flechas, puntos y contador). Las publicaciones de antes siguen con su foto, vídeo o GIF único |
+| «Solo yo» | Valor `private` de `post_visibility`. `can_view_post` no cambia: el autor la ve y para cualquier otra persona cae en `ELSE false`; no es descubrible y las menciones no avisan. La tarjeta muestra a quien publicó un candado «Solo tú» |
+| Edición más amplia | El diálogo de editar ocupa hasta 56 rem de ancho y el 92 % del alto, en dos columnas, con el pie fijo |
+| Letra en menú | `FontPicker` es un `Select` de Radix con la lista bajo el botón (`position="popper"`); cada opción se ve con su letra |
 

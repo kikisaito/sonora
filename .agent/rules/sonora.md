@@ -8,7 +8,8 @@ description: Reglas del proyecto Sonora (siempre activas)
 - **Responde siempre en español.** La persona dueña del proyecto escribe en español y quiere las respuestas en español.
 - La guía completa del proyecto es `AGENTS.md` (raíz): estructura, comandos, reglas de arquitectura y de seguridad obligatorias, mapa de módulos y lecciones aprendidas. Léela antes de cambiar código.
 - Lee también `docs/ARQUITECTURA.md`, `docs/BACKEND.md`, `docs/SEGURIDAD.md` y `docs/AUDITORIA_NORMAS.md` según la tarea.
-- Workflows del proyecto: `/migrar`, `/probar`, `/desplegar`, `/nueva-funcion` (carpeta `.agent/workflows`).
+- Estado actual y pendientes: `.agent/SESION.md` (empieza con `/continuar`).
+- Workflows del proyecto: `/continuar`, `/migrar`, `/probar`, `/desplegar`, `/nueva-funcion` (carpeta `.agent/workflows`).
 
 ## Límites (no negociables)
 
