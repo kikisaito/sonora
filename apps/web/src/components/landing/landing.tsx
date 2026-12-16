@@ -208,7 +208,7 @@ function Features() {
   );
 }
 
-/** Ilustraciones hechas con CSS (sin portadas reales): vidrio y auroras. */
+/** Ilustraciones: las de publicar y letra hechas con CSS; Explorar y Space con capturas reales de la app. */
 function Visual({ kind }: { kind: (typeof FEATURES)[number]["visual"] }) {
   if (kind === "post") {
     return (
@@ -236,15 +236,19 @@ function Visual({ kind }: { kind: (typeof FEATURES)[number]["visual"] }) {
     );
   }
   if (kind === "canvas") {
+    // Captura real del lienzo de Explorar (portadas de las vistas previas de Deezer)
     return (
-      <div className="relative aspect-[4/3] overflow-hidden rounded-[28px] ring-1 ring-white/10">
-        <div className="landing-drift grid grid-cols-4 gap-3 p-3">
-          {Array.from({ length: 24 }, (_, i) => (
-            <span key={i} className={`landing-tile rounded-2xl ${i % 3 === 0 ? "aspect-[3/4]" : "aspect-square"}`} style={{ ["--h" as string]: `${(i * 47) % 360}` }} />
-          ))}
-        </div>
-        <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,transparent_35%,#050505_95%)]" />
-        <span aria-hidden className="absolute left-1/2 top-1/2 size-28 -translate-x-1/2 -translate-y-1/2 rounded-3xl ring-2 ring-white shadow-[0_0_60px_rgb(255_255_255/0.35)]" />
+      <div className="relative aspect-[1400/880] overflow-hidden rounded-[28px] ring-1 ring-white/10 shadow-[0_40px_90px_-30px_rgb(0_0_0/0.9)]">
+        <img
+          src="/landing/explorar.webp"
+          alt="El lienzo de Explorar de Sonora: un mosaico de portadas que se arrastra en cualquier dirección"
+          width={1400}
+          height={880}
+          loading="lazy"
+          decoding="async"
+          className="landing-pan h-full w-full object-cover"
+        />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,transparent_55%,rgb(5_5_5/0.85)_100%)]" />
       </div>
     );
   }
@@ -270,22 +274,36 @@ function Visual({ kind }: { kind: (typeof FEATURES)[number]["visual"] }) {
       </div>
     );
   }
+  // Tu Space al frente y dos Spaces de ejemplo detrás (capturas reales)
   return (
-    <div className="mx-auto grid max-w-md grid-cols-4 gap-3">
-      {[
-        ["col-span-2 row-span-2", "#e8553a"],
-        ["col-span-2", "#6c5ce7"],
-        ["", "#2bb673"],
-        ["", "#f4c542"],
-        ["col-span-2", "#ffffff"],
-        ["col-span-2", "#3a86ff"],
-      ].map(([span, color], i) => (
-        <span
-          key={i}
-          className={`landing-space-tile aspect-square rounded-[22px] ${span} ${span.includes("col-span-2") && !span.includes("row-span-2") ? "aspect-[2/1]" : ""}`}
-          style={{ ["--c" as string]: color, animationDelay: `${i * 0.6}s` }}
-        />
-      ))}
+    <div className="relative mx-auto aspect-[5/4] w-full max-w-xl">
+      <img
+        src="/landing/space-ejemplo-2.webp"
+        alt=""
+        width={1100}
+        height={721}
+        loading="lazy"
+        decoding="async"
+        className="absolute left-0 top-0 w-[68%] -rotate-6 rounded-[22px] opacity-80 ring-1 ring-white/10 shadow-[0_30px_70px_-25px_rgb(0_0_0/0.9)]"
+      />
+      <img
+        src="/landing/space-ejemplo-1.webp"
+        alt=""
+        width={1100}
+        height={721}
+        loading="lazy"
+        decoding="async"
+        className="absolute right-0 top-[6%] w-[68%] rotate-[5deg] rounded-[22px] opacity-90 ring-1 ring-white/10 shadow-[0_30px_70px_-25px_rgb(0_0_0/0.9)]"
+      />
+      <img
+        src="/landing/space-tuyo.webp"
+        alt="Un Space de Sonora: fichas de canciones y fotos sobre un fondo de perfil personalizado"
+        width={1400}
+        height={580}
+        loading="lazy"
+        decoding="async"
+        className="absolute bottom-0 left-1/2 w-[92%] -translate-x-1/2 rounded-[24px] ring-1 ring-white/15 shadow-[0_40px_90px_-25px_rgb(0_0_0/0.95)]"
+      />
     </div>
   );
 }

@@ -462,3 +462,12 @@
 .font-u-artistica { font-family: var(--font-artistica), sans-serif; font-weight: 700; letter-spacing: -0.03em; }
 /* Títulos de la presentación: Bebas Neue (condensada, de póster; la carga bienvenida/page.tsx) */
 .font-landing { font-family: var(--font-bebas), Impact, sans-serif; font-weight: 400; letter-spacing: 0.01em; font-variation-settings: normal; }
+
+/* Presentación: la captura del lienzo se desliza despacio, como al arrastrarlo */
+@keyframes landing-pan {
+  0%, 100% { transform: scale(1.12) translate(2%, 1%); }
+  50% { transform: scale(1.12) translate(-2%, -1.5%); }
+}
+.landing-pan { animation: landing-pan 26s ease-in-out infinite; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .landing-pan { animation: none; transform: scale(1.05); } }
+
