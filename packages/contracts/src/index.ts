@@ -482,12 +482,14 @@ export interface CommentView {
   parentId: string | null;
   /** GIF de GIPHY del comentario, si lo hay. */
   gif: GifRef | null;
+  /** @menciones enlazadas (solo a personas que se siguen mutuamente con quien comenta). */
+  mentions: { start: number; length: number; userId: string; username: string }[];
   author: UserCard;
   createdAt: IsoDate;
   canDelete: boolean;
 }
 
-export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "badge";
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "comment_mention" | "badge";
 
 /** GET /api/me/notifications */
 export interface NotificationView {

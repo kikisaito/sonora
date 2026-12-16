@@ -12,7 +12,8 @@ import { useGifsEnabled } from "@/lib/hooks";
 import { GifPicker } from "@/components/gif/gif-picker";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { MentionTextarea } from "./mention-textarea";
+import { PostText } from "./post-text";
 
 const MAX = 500;
 
@@ -97,7 +98,11 @@ export function Comments({ postId }: { postId: string }) {
                 </button>
               )}
             </div>
-            {c.body && <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>}
+            {c.body && (
+              <div className="text-sm">
+                <PostText post={{ description: c.body, mentions: c.mentions }} />
+              </div>
+            )}
             {c.gif && (
               <img src={c.gif.url} alt="GIF del comentario" width={c.gif.width} height={c.gif.height} loading="lazy" className="mt-1.5 block h-auto max-h-56 w-auto max-w-full rounded-xl" />
             )}
@@ -148,7 +153,7 @@ export function Comments({ postId }: { postId: string }) {
             </button>
           </p>
         )}
-        <Textarea ref={box} id="nuevo-comentario" value={body} onChange={(e) => setBody(e.target.value)} maxLength={MAX} rows={2} placeholder={replyTo ? "Escribe tu respuesta…" : "Escribe un comentario…"} />
+        <MentionTextarea textareaRef={box} id="nuevo-comentario" value={body} onChange={setBody} maxLength={MAX} rows={2} placeholder={replyTo ? "Escribe tu respuesta…" : "Escribe un comentario…"} />
         {gif && (
           <div className="relative inline-block">
             <img src={gif.previewUrl} alt="GIF elegido" className="block h-28 w-auto rounded-xl" />

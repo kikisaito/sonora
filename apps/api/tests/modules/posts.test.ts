@@ -38,7 +38,10 @@ describe("texto: hashtags y menciones", () => {
 describe("publicar", () => {
   it("crea el post con canción, hashtags y menciones enlazadas por id", async () => {
     const ana = await createUser({ username: "ana" });
-    await createUser({ username: "beto" });
+    const beto = await createUser({ username: "beto" });
+    // Solo se menciona a quien se sigue mutuamente
+    await follow(ana, beto);
+    await follow(beto, ana);
     const p = await publish(ana, { description: "Para @beto #verano" });
     expect(p).toMatchObject({ description: "Para @beto #verano", hashtags: ["verano"], viewer: { isAuthor: true } });
     expect(p.song.artists[0]!.name).toBe("Daft Punk");
@@ -50,6 +53,8 @@ describe("publicar", () => {
   it("la mención sigue a la persona aunque cambie de @usuario (hallazgo 5)", async () => {
     const ana = await createUser({ username: "ana" });
     const beto = await createUser({ username: "beto" });
+    await follow(ana, beto);
+    await follow(beto, ana);
     const p = await publish(ana, { description: "Para @beto" });
     await changeUsername(beto, "beto_nuevo");
     expect((await getPost(ana, p.id)).mentions[0]).toMatchObject({ userId: beto.id, username: "beto_nuevo" });

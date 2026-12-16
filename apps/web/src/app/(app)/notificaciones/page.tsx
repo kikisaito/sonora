@@ -19,6 +19,7 @@ const TEXT: Record<NotificationView["kind"], string> = {
   comment: "comentó tu publicación",
   reply: "respondió a tu comentario",
   mention: "te mencionó en una publicación",
+  comment_mention: "te mencionó en un comentario",
   badge: "",
 };
 
@@ -27,7 +28,7 @@ const TEXT: Record<NotificationView["kind"], string> = {
 function href(n: NotificationView, me: string | null | undefined): string {
   if (n.kind === "badge") return me ? `/u/${me}?insignias=1` : "/";
   if (n.kind === "follow_request") return "/settings";
-  if (n.post) return `/p/${n.post.id}${n.kind === "comment" ? "#comentarios" : ""}`;
+  if (n.post) return `/p/${n.post.id}${n.kind === "comment" || n.kind === "reply" || n.kind === "comment_mention" ? "#comentarios" : ""}`;
   return n.actor ? `/u/${n.actor.username}` : "/";
 }
 

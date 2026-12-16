@@ -340,6 +340,9 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 - Chapas: cada insignia se muestra con una chapa del catálogo fijo `CHAPAS` (archivos en `apps/web/public/chapas/`, sin marcas ni personas reales). `setBadgeArt` solo acepta ids del catálogo y solo para insignias que la persona tiene.
 - En un perfil privado que no sigues solo salen las de rol y las otorgadas.
 
+### Menciones entre personas que se siguen (migración 0028)
+`social.mutualsAmong(userId, ids)` decide a quién se puede mencionar (seguimiento aceptado en los dos sentidos) y `social.listMentionable` alimenta el menú de la web. `posts` (descripción) y `comments` (cuerpo, tabla `comment_mentions`, dueño `comments`) solo enlazan a esas personas; el resto queda como texto. La BD lo vuelve a exigir con `mentions_require_mutuals`.
+
 ### 21. `lyrics` ✅: letras sincronizadas (LRCLIB)
 **Dueño de:** `song_lyrics` (migración 0027). **API:** `lyricsForSong`, `lyricsForPicker`, `lyricsForPost`, `parseLrc`, `clipLines`.
 - `lyricsForPicker` (`GET /api/lyrics`): letra completa con tiempos para elegir la línea de inicio al publicar o editar (límite `catalog.search`).

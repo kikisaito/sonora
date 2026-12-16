@@ -116,10 +116,18 @@ describe("notificaciones", () => {
 
   it("menciones: avisan solo si la persona mencionada puede ver el post", async () => {
     const [ana, beto, carla] = await Promise.all([createUser(), createUser(), createUser()]);
+    // Las tres se siguen mutuamente con ana (si no, la mención no se enlaza)
+    for (const u of [beto, carla]) {
+      await follow(ana, u.id);
+      await follow(u, ana.id);
+    }
     await publish(ana, { description: `Para @${beto.username}` });
-    await publish(ana, { description: `Secreto para @${carla.username}`, visibility: "followers" });
-    expect(await kinds(beto)).toEqual([`mention:${ana.username}`]);
-    expect(await kinds(carla)).toEqual([]);
+    // Lista personalizada solo con beto: carla no puede verlo y no recibe aviso
+    await publish(ana, { description: `Secreto para @${carla.username}`, visibility: "custom", audienceMode: "include", audienceUserIds: [beto.id] });
+    // (también reciben «empezó a seguirte»: aquí solo interesan las menciones)
+    const mentionsOf = async (u: typeof beto) => (await kinds(u)).filter((k) => k.startsWith("mention:"));
+    expect(await mentionsOf(beto)).toEqual([`mention:${ana.username}`]);
+    expect(await mentionsOf(carla)).toEqual([]);
   });
 
   it("contador de no leídas y marcar todo como leído", async () => {

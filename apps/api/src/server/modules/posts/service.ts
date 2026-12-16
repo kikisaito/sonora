@@ -9,6 +9,7 @@ import { resolveTrack, songIdsFor } from "../catalog";
 import { discardUpload, uploadImage, uploadVideo } from "../media";
 import { awardBadges } from "../badges";
 import { resolveGif } from "../gifs";
+import { mutualsAmong } from "../social";
 import { hydratePosts, type PostView } from "./hydrate";
 import { createPostSchema, editPostSchema, type CreatePostInput, type EditPostInput, type StyleInput } from "./schemas";
 
@@ -28,8 +29,12 @@ const TRASH_DAYS = 30;
 
 // ───────────────────────── Escritura ─────────────────────────
 
-/** Reescribe hashtags y menciones a partir del texto (misma transacción). */
-async function writeTextLinks(tx: Tx, postId: string, description: string | null | undefined): Promise<void> {
+/**
+ * Reescribe hashtags y menciones a partir del texto (misma transacción). Solo
+ * se enlaza a quien se sigue mutuamente con quien publica; los demás @usuario
+ * se quedan como texto (sin enlace ni aviso).
+ */
+async function writeTextLinks(tx: Tx, postId: string, authorId: string, description: string | null | undefined): Promise<void> {
   await tx.deleteFrom("post_hashtags").where("post_id", "=", postId).execute();
   await tx.deleteFrom("post_mentions").where("post_id", "=", postId).execute();
   const text = description ?? "";
@@ -49,7 +54,8 @@ async function writeTextLinks(tx: Tx, postId: string, description: string | null
       .where("username", "in", [...new Set(mentions.map((m) => m.username))])
       .where("status", "=", "active")
       .execute();
-    const byName = new Map(users.map((u) => [u.username!.toString(), u.id]));
+    const mutuals = await mutualsAmong(authorId, users.map((u) => u.id), tx);
+    const byName = new Map(users.filter((u) => mutuals.has(u.id)).map((u) => [u.username!.toString(), u.id]));
     const values = mentions.flatMap((m) =>
       byName.has(m.username) ? [{ post_id: postId, start_offset: m.start, length: m.length, mentioned_user_id: byName.get(m.username)! }] : [],
     );
@@ -99,7 +105,7 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
         .returning("id")
         .executeTakeFirstOrThrow();
       if (d.visibility === "custom") await writeAudience(tx, post.id, d.audienceUserIds);
-      await writeTextLinks(tx, post.id, d.description);
+      await writeTextLinks(tx, post.id, viewer.id, d.description);
       return post.id;
     });
     // Primera canción, Melómano, Ecléctico, Constante…
@@ -148,7 +154,7 @@ export async function editPost(viewer: Viewer, postId: string, input: EditPostIn
         .execute();
       if (visibility !== "custom") await writeAudience(tx, postId, []);
       else if (d.audienceUserIds !== undefined) await writeAudience(tx, postId, d.audienceUserIds);
-      if (d.description !== undefined) await writeTextLinks(tx, postId, d.description);
+      if (d.description !== undefined) await writeTextLinks(tx, postId, viewer.id, d.description);
     });
   } catch (e) {
     throw fromDbError(e);

@@ -18,7 +18,7 @@ import { audiencePayload, VisibilityPicker, type Audience } from "@/components/p
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { MentionTextarea } from "@/components/post/mention-textarea";
 
 /** Publicar: buscar la canción en el proveedor, añadir foto, texto y visibilidad. */
 export default function PublishPage() {
@@ -264,7 +264,7 @@ function PublishForm() {
         <div className="space-y-6">
           <div className="space-y-1.5">
             <Label htmlFor="description">Un dato, una historia, por qué te gusta</Label>
-            <Textarea id="description" maxLength={280} rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Puedes usar #hashtags y @menciones" />
+            <MentionTextarea id="description" maxLength={280} rows={4} value={description} onChange={setDescription} placeholder="Puedes usar #hashtags y @menciones (a quien te sigue y sigues)" />
             <div className="text-right text-xs text-muted-foreground">{description.length}/280</div>
           </div>
 

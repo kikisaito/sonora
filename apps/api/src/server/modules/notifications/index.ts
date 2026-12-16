@@ -12,7 +12,7 @@ import { badgeLabel } from "../badges";
 import { getUserCards, type UserCard } from "../users";
 
 /** "reply": alguien respondió a tu comentario (en la BD es un "comment" cuyo comentario responde a uno tuyo). */
-export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "badge";
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "comment_mention" | "badge";
 
 export interface NotificationView {
   id: string;
@@ -43,7 +43,7 @@ export async function listNotifications(viewer: Viewer, cursor?: string | null, 
     .leftJoin("comments as cm", "cm.id", "n.comment_id")
     .leftJoin("comments as parent", "parent.id", "cm.parent_id")
     .leftJoin("user_badge_art as ba", (j) => j.onRef("ba.user_id", "=", "n.user_id").onRef("ba.badge", "=", "n.badge"))
-    .select(["n.id", "n.kind", "n.actor_id", "n.post_id", "n.created_at as createdAt", "n.read_at", "s.title", "s.cover_url", "cm.body", "parent.author_id as parent_author", "n.badge", "ba.art"])
+    .select(["n.id", "n.kind", "n.actor_id", "n.post_id", "n.comment_id", "n.created_at as createdAt", "n.read_at", "s.title", "s.cover_url", "cm.body", "parent.author_id as parent_author", "n.badge", "ba.art"])
     .where("n.user_id", "=", viewer.id)
     // Una mención en un post que ya no puedo ver deja de mostrarse
     .where((eb) => eb.or([eb("n.post_id", "is", null), eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("n.post_id")])]))
@@ -65,7 +65,12 @@ export async function listNotifications(viewer: Viewer, cursor?: string | null, 
         ? [
             {
               id: r.id,
-              kind: r.kind === "comment" && r.parent_author === viewer.id ? ("reply" as const) : (r.kind as NotificationKind),
+              kind:
+                r.kind === "comment" && r.parent_author === viewer.id
+                  ? ("reply" as const)
+                  : r.kind === "mention" && r.comment_id
+                    ? ("comment_mention" as const)
+                    : (r.kind as NotificationKind),
               actor: r.actor_id ? cards.get(r.actor_id)! : null,
               badge,
               post: r.post_id ? { id: r.post_id, title: r.title ?? "", coverUrl: r.cover_url } : null,

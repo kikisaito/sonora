@@ -1,4 +1,5 @@
-import { db } from "../../core/db";
+import { sql } from "kysely";
+import { db, type Tx } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
 import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
 import { rateLimit } from "../../core/rate-limit";
@@ -236,4 +237,60 @@ export async function removeGroupMember(viewer: Viewer, groupId: string, userId:
   await rateLimit("group", viewer.id);
   await ownGroup(viewer, groupId);
   await db().deleteFrom("audience_group_members").where("group_id", "=", groupId).where("member_id", "=", userId).execute();
+}
+
+// ───────────────────────── Menciones ─────────────────────────
+
+/**
+ * De estas personas, las que se siguen mutuamente con `userId` (seguimiento
+ * aceptado en los dos sentidos): son las únicas que se pueden mencionar. La BD
+ * lo vuelve a exigir (trigger mentions_require_mutuals).
+ */
+export async function mutualsAmong(userId: string, ids: string[], q: Pick<Tx, "selectFrom"> = db()): Promise<Set<string>> {
+  const unique = [...new Set(ids)].filter((id) => id !== userId);
+  if (!unique.length) return new Set();
+  const rows = await q
+    .selectFrom("follows as a")
+    .innerJoin("follows as b", (j) => j.onRef("b.follower_id", "=", "a.followee_id").onRef("b.followee_id", "=", "a.follower_id"))
+    .select("a.followee_id as id")
+    .where("a.follower_id", "=", userId)
+    .where("a.followee_id", "in", unique)
+    .where("a.status", "=", "accepted")
+    .where("b.status", "=", "accepted")
+    .execute();
+  return new Set(rows.map((r) => r.id));
+}
+
+const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * Personas que puedo mencionar: las que me siguen y a las que sigo. Para el
+ * menú al escribir «@». Filtra por inicio del @usuario o del nombre.
+ */
+export async function listMentionable(viewer: Viewer, rawQuery: string | null | undefined): Promise<UserCard[]> {
+  await rateLimit("search", viewer.id);
+  const text = String(rawQuery ?? "").replace(/^@/, "").trim().slice(0, 30);
+  const rows = await db()
+    .selectFrom("follows as a")
+    .innerJoin("follows as b", (j) => j.onRef("b.follower_id", "=", "a.followee_id").onRef("b.followee_id", "=", "a.follower_id"))
+    .innerJoin("users as u", "u.id", "a.followee_id")
+    .select("u.id")
+    .where("a.follower_id", "=", viewer.id)
+    .where("a.status", "=", "accepted")
+    .where("b.status", "=", "accepted")
+    .where("u.status", "=", "active")
+    .$if(text.length > 0, (qb) =>
+      qb.where((eb) =>
+        eb.or([
+          eb(sql`u.username::text`, "ilike", `${likeEscape(text.toLowerCase())}%`),
+          eb(sql`f_unaccent(u.display_name)`, "ilike", sql`f_unaccent(${`${likeEscape(text)}%`})`),
+          eb(sql`f_unaccent(u.display_name)`, "ilike", sql`f_unaccent(${`% ${likeEscape(text)}%`})`),
+        ]),
+      ),
+    )
+    .orderBy("u.username")
+    .limit(8)
+    .execute();
+  const cards = await getUserCards(rows.map((r) => r.id));
+  return rows.flatMap((r) => (cards.has(r.id) ? [cards.get(r.id)!] : []));
 }

@@ -102,7 +102,7 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 | `space` | Space del perfil (mosaico de canciones, álbumes, artistas, fotos, GIFs, vídeos, notas y encabezados, con ancho, alto y color) y estado de 24 h | profile_tiles, profile_status, space_media |
 | `mail` | Correos (API de Resend o SMTP) | — |
 | `privacy` | Consentimientos, preferencias, exportación y ARCO | consent_records, privacy_preferences, arco_requests |
-| `comments` | Comentarios en los posts | comments |
+| `comments` | Comentarios en los posts, con respuestas y menciones | comments, comment_mentions |
 | `notifications` | Bandeja de notificaciones (las crean triggers) | notifications |
 | `gifs` | Buscador de GIPHY; resuelve el GIF elegido a partir de su id | — |
 | `metrics` | Panel de métricas de la cuenta dueña (solo conteos y datos públicos) | — |

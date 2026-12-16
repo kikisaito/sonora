@@ -4,20 +4,48 @@
  * mantiene el contador (post_stats.comment_count) y las notificaciones.
  */
 import { z } from "zod";
-import { db } from "../../core/db";
-import { AppError } from "../../core/errors";
+import { db, withTx } from "../../core/db";
+import { AppError, fromDbError } from "../../core/errors";
 import { securityLog } from "../../core/log";
 import { decodeCursor, pageSize, toPage, UUID_RE, type Page } from "../../core/pagination";
 import { rateLimit } from "../../core/rate-limit";
 import { safeText } from "../../core/text";
 import { validate } from "../../core/validate";
 import { isStaff, type Viewer } from "../../core/viewer";
-import { getVisiblePostRef } from "../posts";
+import { extractMentions, getVisiblePostRef } from "../posts";
+import { mutualsAmong } from "../social";
 import { getUserCards, type UserCard } from "../users";
 import { awardBadges } from "../badges";
 import { resolveGif, storedGifView } from "../gifs";
 
 export const MAX_COMMENT_LENGTH = 500;
+
+export interface CommentMention {
+  start: number;
+  length: number;
+  userId: string;
+  /** @usuario actual (si cambia de nombre, el enlace sigue funcionando). */
+  username: string;
+}
+
+/** Menciones de varios comentarios, con el @usuario actual. */
+async function mentionsOf(commentIds: string[]): Promise<Map<string, CommentMention[]>> {
+  const map = new Map<string, CommentMention[]>();
+  if (!commentIds.length) return map;
+  const rows = await db()
+    .selectFrom("comment_mentions as m")
+    .innerJoin("users as u", "u.id", "m.mentioned_user_id")
+    .select(["m.comment_id", "m.start_offset", "m.length", "u.id", "u.username"])
+    .where("m.comment_id", "in", commentIds)
+    .where("u.status", "=", "active")
+    .orderBy("m.start_offset")
+    .execute();
+  for (const r of rows) {
+    if (!r.username) continue;
+    map.set(r.comment_id, [...(map.get(r.comment_id) ?? []), { start: r.start_offset, length: r.length, userId: r.id, username: r.username }]);
+  }
+  return map;
+}
 
 export interface CommentView {
   id: string;
@@ -27,6 +55,8 @@ export interface CommentView {
   parentId: string | null;
   /** GIF de GIPHY del comentario, si lo hay. */
   gif: { id: string; url: string; width: number; height: number } | null;
+  /** Menciones enlazadas (solo a personas que se siguen mutuamente con quien comenta). */
+  mentions: CommentMention[];
   author: UserCard;
   createdAt: Date;
   /** Lo puede borrar quien lo escribió o el autor del post. */
@@ -64,13 +94,13 @@ export async function listComments(viewer: Viewer, postId: string, cursor?: stri
     .limit(size + 1)
     .execute();
   const page = toPage(rows, size);
-  const cards = await getUserCards(page.items.map((r) => r.author_id));
+  const [cards, mentions] = await Promise.all([getUserCards(page.items.map((r) => r.author_id)), mentionsOf(page.items.map((r) => r.id))]);
   return {
     nextCursor: page.nextCursor,
     // Las cuentas suspendidas o borradas no aparecen (getUserCards solo devuelve activas)
     items: page.items.flatMap((r) =>
       cards.has(r.author_id)
-        ? [{ id: r.id, postId, body: r.body, parentId: r.parent_id, gif: storedGifView(r), author: cards.get(r.author_id)!, createdAt: r.createdAt, canDelete: r.author_id === viewer.id || post.authorId === viewer.id }]
+        ? [{ id: r.id, postId, body: r.body, parentId: r.parent_id, gif: storedGifView(r), mentions: mentions.get(r.id) ?? [], author: cards.get(r.author_id)!, createdAt: r.createdAt, canDelete: r.author_id === viewer.id || post.authorId === viewer.id }]
         : [],
     ),
   };
@@ -82,14 +112,33 @@ export async function addComment(viewer: Viewer, postId: string, input: CommentI
   await rateLimit("comment", viewer.id);
   await getVisiblePostRef(viewer, postId);
   const gif = gifId ? await resolveGif(gifId) : null;
-  const row = await db()
-    .insertInto("comments")
-    .values({ post_id: postId, author_id: viewer.id, body, parent_id: parentId ?? null, ...gif })
-    .returning(["id", "created_at"])
-    .executeTakeFirstOrThrow();
+  // @menciones: solo a quien se sigue mutuamente con quien comenta; las demás quedan como texto
+  const parsed = extractMentions(body);
+  const users = parsed.length
+    ? await db().selectFrom("users").select(["id", "username"]).where("username", "in", [...new Set(parsed.map((m) => m.username))]).where("status", "=", "active").execute()
+    : [];
+  const mutuals = await mutualsAmong(viewer.id, users.map((u) => u.id));
+  const byName = new Map(users.filter((u) => mutuals.has(u.id)).map((u) => [u.username!.toString(), u.id]));
+  const mentions: CommentMention[] = parsed.flatMap((m) => (byName.has(m.username) ? [{ start: m.start, length: m.length, userId: byName.get(m.username)!, username: m.username }] : []));
+  const row = await withTx(async (tx) => {
+    const c = await tx
+      .insertInto("comments")
+      .values({ post_id: postId, author_id: viewer.id, body, parent_id: parentId ?? null, ...gif })
+      .returning(["id", "created_at"])
+      .executeTakeFirstOrThrow();
+    if (mentions.length) {
+      await tx
+        .insertInto("comment_mentions")
+        .values(mentions.map((m) => ({ comment_id: c.id, start_offset: m.start, length: m.length, mentioned_user_id: m.userId })))
+        .execute();
+    }
+    return c;
+  }).catch((e) => {
+    throw fromDbError(e);
+  });
   await awardBadges(viewer.id);
   const card = (await getUserCards([viewer.id])).get(viewer.id)!;
-  return { id: row.id, postId, body, parentId: parentId ?? null, gif: gif && storedGifView(gif), author: card, createdAt: row.created_at, canDelete: true };
+  return { id: row.id, postId, body, parentId: parentId ?? null, gif: gif && storedGifView(gif), mentions, author: card, createdAt: row.created_at, canDelete: true };
 }
 
 /** Borra un comentario: quien lo escribió, el autor del post o el staff (con MFA). */

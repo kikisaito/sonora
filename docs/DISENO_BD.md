@@ -497,3 +497,12 @@ Dueño: módulo `privacy`. Detalle y justificación en [CUMPLIMIENTO.md](CUMPLIM
 |-----------------|--------|---------|
 | `song_lyrics` (`song_id`, `lines`, `source`, `fetched_at`) | Caché por canción. `lines` es un arreglo JSON de `{ t, text }` (como mucho 400) o NULL si LRCLIB no la tiene; `source` = `lrclib` cuando hay letra | PK `song_id` (borrado en cascada con la canción) |
 | `posts.lyrics_offset_ms` | Milisegundo de la canción completa que suena al inicio de la vista previa (entre −10 min y 1 h). NULL = sin letra | |
+
+## 16. Menciones solo entre personas que se siguen (migración 0028)
+
+| Tabla / función | Reglas | Índices |
+|-----------------|--------|---------|
+| `are_mutuals(a, b)` | `true` si las dos se siguen con el seguimiento aceptado en ambos sentidos (una solicitud pendiente no cuenta) | |
+| `post_mentions` | Trigger `post_mentions_mutuals`: solo a alguien que se sigue mutuamente con el autor del post; nunca a uno mismo | |
+| `comment_mentions` (`comment_id`, `start_offset`, `length`, `mentioned_user_id`) | Igual que en los posts (`comment_mentions_mutuals`). Al insertar, aviso `mention` con `comment_id` si la persona puede ver el post | PK `(comment_id, start_offset)`, `comment_mentions_user` |
+| `notifications` | `comment_id` se admite en `comment` y `mention`. Únicos: me gusta y guardado, uno por post; mención en el post, una por autor; mención en comentario, una por comentario | `notifications_once_post_mention`, `notifications_once_comment_mention` |

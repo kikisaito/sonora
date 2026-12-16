@@ -7,7 +7,7 @@ import type { PostStyle, PostView } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { MentionTextarea } from "./mention-textarea";
 import { audiencePayload, VisibilityPicker, type Audience } from "./visibility-picker";
 import { DEFAULT_STYLE, PostStylePicker } from "./post-style";
 import { LyricsPicker, lyricsOffset } from "./lyrics";
@@ -61,7 +61,7 @@ export function EditPostDialog({
         <p className="text-xs text-muted-foreground">La canción y la foto no se pueden cambiar.</p>
         <div className="space-y-1.5">
           <Label htmlFor="edit-desc">Descripción</Label>
-          <Textarea id="edit-desc" value={description} maxLength={280} onChange={(e) => setDescription(e.target.value)} />
+          <MentionTextarea id="edit-desc" value={description} maxLength={280} onChange={setDescription} />
           <div className="text-right text-xs text-muted-foreground">{description.length}/280</div>
         </div>
         <LyricsPicker source={{ songId: post.song.id }} value={lyricLine} onChange={setLyricLine} />

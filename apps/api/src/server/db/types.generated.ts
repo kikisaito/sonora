@@ -118,6 +118,13 @@ export interface AuthRateLimits {
   last_request: Int8;
 }
 
+export interface CommentMentions {
+  comment_id: string;
+  length: number;
+  mentioned_user_id: string;
+  start_offset: number;
+}
+
 export interface Comments {
   author_id: string;
   body: string;
@@ -774,6 +781,7 @@ export interface DB {
   audience_group_members: AudienceGroupMembers;
   audience_groups: AudienceGroups;
   auth_rate_limits: AuthRateLimits;
+  comment_mentions: CommentMentions;
   comments: Comments;
   consent_records: ConsentRecords;
   discoveries: Discoveries;

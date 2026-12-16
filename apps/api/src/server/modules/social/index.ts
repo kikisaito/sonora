@@ -19,6 +19,8 @@ export {
   listGroupMembers,
   addGroupMember,
   removeGroupMember,
+  mutualsAmong,
+  listMentionable,
   type FollowState,
   type FollowRequest,
   type AudienceGroup,

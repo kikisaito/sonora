@@ -137,6 +137,14 @@ Al publicar (`POST /api/posts`), `previewStartSec` (0–25) indica desde qué se
 | `PUT /api/me/space` | Una ficha `photo` puede llevar `gifId` en lugar de `mediaId` |
 | `GET /api/config` | Incluye `gifs: true` si hay clave de GIPHY |
 
+## Menciones
+
+| Método y ruta | Qué hace |
+|---------------|----------|
+| `GET /api/me/mentionable?q=` | Personas que puedo mencionar: las que me siguen y a las que sigo (`{ users: UserCard[] }`, como mucho 8) |
+
+`@usuario` en la descripción de un post o en un comentario solo se enlaza y avisa si las dos personas se siguen mutuamente; si no, queda como texto. `CommentView.mentions` trae las menciones enlazadas; el aviso de un comentario llega como `kind: "comment_mention"`.
+
 ## Letras (LRCLIB)
 
 | Método y ruta | Qué hace |
