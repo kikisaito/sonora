@@ -110,12 +110,16 @@ function ProfilePageContent() {
 
   return (
     <div>
+      {/* Fondo elegido por la persona: toda la página detrás del perfil (la tarjeta queda igual) */}
+      {backdrop && (
+        <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+          <ProfileBackdropLayer backdrop={backdrop} />
+        </div>
+      )}
       <section className="relative isolate">
         {/* Aura: portadas desenfocadas y el color de la persona, detrás del vidrio */}
         <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden rounded-[28px]">
-          {backdrop ? (
-            <ProfileBackdropLayer backdrop={backdrop} />
-          ) : p.bannerUrl ? (
+          {p.bannerUrl ? (
             <img src={p.bannerUrl} alt="" className="h-full w-full object-cover opacity-70 blur-2xl" />
           ) : (
             <div className="flex h-full w-full">

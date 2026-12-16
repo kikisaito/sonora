@@ -158,11 +158,11 @@ function BackdropForm({ current, onSaved }: { current: ProfileBackdrop | null; o
   return (
     <section className="scroll-mt-24 space-y-4 rounded-[28px] p-6 glass">
       <h2 className="font-display text-3xl">Fondo de tu perfil</h2>
-      <p className="text-sm text-white/65">Lo que se ve detrás de tu tarjeta: un degradado de tus colores, o una foto, un vídeo o un GIF difuminados.</p>
+      <p className="text-sm text-white/65">Lo que se ve alrededor de tu perfil, detrás de todo: un degradado de tus colores, o una foto, un vídeo o un GIF difuminados. Tu tarjeta se queda como está.</p>
 
       <div className="relative isolate h-40 overflow-hidden rounded-[22px] bg-black ring-1 ring-white/10">
         <div className="absolute inset-0 -z-10">{preview && <ProfileBackdropLayer backdrop={preview} />}</div>
-        <div className="glass absolute inset-x-8 bottom-4 top-8 grid place-items-center rounded-[18px] text-sm text-white/80">Tu tarjeta</div>
+        <div className="absolute inset-x-16 bottom-4 top-6 grid place-items-center rounded-[18px] bg-[#0d0d0d] text-sm text-white/70 ring-1 ring-white/10">Tu tarjeta</div>
       </div>
 
       <div className="flex flex-wrap gap-1 rounded-full bg-white/[0.04] p-1 ring-1 ring-white/10" role="group" aria-label="Tipo de fondo">

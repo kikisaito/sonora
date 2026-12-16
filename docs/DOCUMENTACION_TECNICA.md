@@ -681,5 +681,5 @@ flowchart LR
 | Compartir perfil | Hoja con una tarjeta (4 fondos), copiar enlace, WhatsApp, Historias (comparte la imagen 1080 × 1920 en el móvil o la descarga), Telegram, X y «Más» (menú del sistema) |
 | Letra sincronizada | Deezer e iTunes solo dan un fragmento fijo de 30 s; lo que se ajusta es dónde cae dentro de la canción. Con el fragmento sonando, se toca cada línea cuando empieza (descontando ~0,22 s de reacción) y se afina con la barra o ±0,25 s mientras la letra avanza en vivo |
 | Sticker de insignia | En lugar de un emoji, una de tus insignias, con su chapa |
-| Fondo del perfil | Detrás de la tarjeta: degradado de 2–3 colores, o foto, vídeo (sin sonido) o GIF difuminados y oscurecidos a elección |
+| Fondo del perfil | Toda la página alrededor del perfil (la tarjeta queda igual): degradado de 2–3 colores, o foto, vídeo (sin sonido) o GIF difuminados y oscurecidos a elección |
 | Rama `main` protegida | No admite force push ni borrado |
