@@ -29,7 +29,8 @@ function AuthGate() {
   const pathname = usePathname();
   useEffect(() => {
     if (me.isPending) return;
-    if (!me.data) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    // Sin sesión: en la portada, la presentación de Sonora; en el resto, entrar
+    if (!me.data) router.replace(pathname === "/" ? "/bienvenida" : `/login?next=${encodeURIComponent(pathname)}`);
     else if (!me.data.onboarded && pathname !== "/onboarding") router.replace("/onboarding");
   }, [me.isPending, me.data, pathname, router]);
   const ready = !!me.data && (me.data.onboarded || pathname === "/onboarding");

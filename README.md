@@ -14,6 +14,8 @@ Cada publicación es una canción, una foto, un vídeo o un GIF y un dato. Se ex
 
 ## Vista previa
 
+![Presentación de Sonora con su vídeo de fondo](docs/preview/landing.jpg)
+
 | Explorar | Perfil con Space |
 |----------|------------------|
 | ![Explorar: lienzo infinito de portadas](docs/preview/explorar.jpg) | ![Perfil con Space y estado](docs/preview/perfil.jpg) |

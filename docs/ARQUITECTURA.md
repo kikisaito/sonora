@@ -78,6 +78,7 @@ Arquitectura en capas. Cada capa solo conoce a la de abajo:
 
 | Capa | Dónde | Responsabilidad |
 |------|-------|-----------------|
+| **Presentación** | `src/app/(landing)/bienvenida` y `components/landing` | Lo que ve quien no tiene sesión. `proxy.ts` muestra esta página en `/` si no hay cookie de sesión (sin tocar la BD); el vídeo de fondo es propio (`public/landing/`) |
 | **Pantallas** | `src/app/(app)`: inicio, Explorar, perfil (`u`), publicación (`p`), publicar, búsqueda, biblioteca, notificaciones, artista, canción, hashtag, ajustes, panel del staff y onboarding. `(auth)`: entrar, registro, verificación en dos pasos, recuperar contraseña. `(legal)`: aviso y términos | Componer componentes y decidir qué pedir a la API |
 | **Componentes** | `src/components/ui` (shadcn), `app/` (cabecera, buscador con sugerencias, insignias, reproductor), `post/`, `explore/`, `space/`, `gif/`, `staff/`, `brand/` | Presentación. Sin llamadas a la red salvo a través de `lib/` |
 | **Acceso a la API** | `src/lib/api.ts`, `src/lib/auth-client.ts`, `src/lib/hooks.ts` | Único sitio que conoce la URL de la API. `credentials: "include"` |

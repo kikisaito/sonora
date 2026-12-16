@@ -17,9 +17,19 @@ export function proxy(request: NextRequest): NextResponse {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("content-security-policy", csp);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  // Portada: quien no tiene sesión ve la presentación de Sonora (misma dirección «/»).
+  // Solo se mira si existe la cookie; no se toca la BD (eso lo decide la API).
+  const response =
+    request.nextUrl.pathname === "/" && !hasSessionCookie(request)
+      ? NextResponse.rewrite(new URL("/bienvenida", request.url), { request: { headers: requestHeaders } })
+      : NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("content-security-policy", csp);
   return response;
+}
+
+/** Cookie de sesión de Better Auth (con el prefijo __Secure- cuando va por https). */
+function hasSessionCookie(request: NextRequest): boolean {
+  return request.cookies.has("better-auth.session_token") || request.cookies.has("__Secure-better-auth.session_token");
 }
 
 export const config = {
