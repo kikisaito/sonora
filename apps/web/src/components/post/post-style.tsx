@@ -178,7 +178,7 @@ export function FontPicker({ value, onChange, sample = "Aa", legend = "Letra" }:
             <span className="shrink-0 text-xs text-white/55">{current.label}</span>
           </span>
         </SelectTrigger>
-        <SelectContent className="max-h-80">
+        <SelectContent position="popper" sideOffset={6} className="max-h-80 w-(--radix-select-trigger-width) rounded-2xl">
           {FONTS.map((f) => (
             <SelectItem key={f.id} value={f.id} className="py-2.5">
               <span className="flex items-baseline gap-3">
