@@ -691,3 +691,11 @@ flowchart LR
 | Barra inferior | `components/app/mobile-nav.tsx`: solo en pantallas pequeñas (`md:hidden`). Lo activo en blanco con icono negro. Respeta `env(safe-area-inset-bottom)` (el layout declara `viewportFit: "cover"`). El reproductor sube por encima en el móvil |
 | Bienvenida | `components/app/welcome-steps.tsx`: usa las consultas del perfil y del Space ya existentes; se oculta con «Ahora no» (se recuerda en el dispositivo) o al completar los tres pasos |
 
+### Sonora 3.2 (fotos y Space)
+
+| Función | Cómo funciona |
+|---|---|
+| Recortar foto y portada | `components/profile/image-cropper.tsx`: la imagen se carga con `createImageBitmap` (respeta la orientación de la cámara), se mueve con puntero o teclado y se acerca hasta ×4; se exporta solo el recorte (800×800 o 1600×600, WebP o PNG) y el servidor lo vuelve a procesar como siempre. Sin dependencias nuevas |
+| Editar texto de una ficha | Lápiz en modo edición para nota, encabezado y pie de foto o vídeo; respeta los límites del servidor (40, 140 y 80 caracteres) |
+| Mantener presionado | 450 ms quieto sobre una ficha propia: entra al modo edición con esa ficha en la mano. Con ratón se arrastra en el mismo gesto. En pantallas táctiles el navegador no deja convertir en arrastre un toque que empezó con desplazamiento permitido (`touch-action`), así que la ficha queda levantada (resaltada) y se arrastra con el siguiente toque. Se bloquean el menú y el arrastre nativos del navegador sobre las fichas propias; deslizar sin esperar sigue desplazando la página |
+

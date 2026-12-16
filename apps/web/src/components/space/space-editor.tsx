@@ -1,12 +1,12 @@
 "use client";
 
 import { FontPicker } from "@/components/post/post-style";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronLeftIcon, DiscIcon, FilmIcon, Heading1Icon, ImageIcon, Loader2Icon, MinusIcon,
   Music2Icon, PlusIcon, SlidersHorizontalIcon, StickyNoteIcon, Trash2Icon, UploadIcon, UserRoundIcon,
-  SmileIcon,
+  SmileIcon, PencilIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
@@ -14,6 +14,8 @@ import type { GifView, ProfileSpace, SpaceMedia, SpaceTile, SpaceTileInput, Tile
 import { useGifsEnabled } from "@/lib/hooks";
 import { GifPicker } from "@/components/gif/gif-picker";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { ColorRow } from "@/components/post/post-style";
 import { SpaceGrid, SpaceHeader, SpaceTileView, spanClass } from "./space-tile";
@@ -334,6 +336,58 @@ function AdjustTile({ draft, onClose, onChange }: { draft: Draft | null; onClose
   );
 }
 
+/** Fichas que llevan texto: nota y encabezado (obligatorio) y pie de foto o vídeo (opcional). */
+const TEXT_LIMIT: Partial<Record<TileKind, number>> = { header: 40, note: 140, photo: 80, video: 80 };
+
+/** Editar solo el texto de una ficha ya puesta, sin rehacerla. */
+function EditText({ draft, onClose, onSave }: { draft: Draft | null; onClose: () => void; onSave: (text: string) => void }) {
+  const [text, setText] = useState(draft?.view.text ?? "");
+  if (!draft) return null;
+  const kind = draft.view.kind;
+  const max = TEXT_LIMIT[kind] ?? 140;
+  const required = kind === "header" || kind === "note";
+  const title = kind === "header" ? "Editar encabezado" : kind === "note" ? "Editar nota" : "Editar pie";
+  const empty = required && !text.trim();
+  const submit = () => {
+    if (empty) return;
+    onSave(text.trim());
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="gap-4 p-6 sm:max-w-md">
+        <DialogTitle className="font-display text-2xl">{title}</DialogTitle>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+          className="space-y-3"
+        >
+          {kind === "note" ? (
+            <Textarea autoFocus aria-label="Texto" value={text} maxLength={max} rows={4} onChange={(e) => setText(e.target.value)} />
+          ) : (
+            <Input autoFocus aria-label="Texto" value={text} maxLength={max} placeholder={required ? "" : "Pie (opcional)"} onChange={(e) => setText(e.target.value)} />
+          )}
+          <div className="flex items-center justify-between text-xs text-white/55">
+            <span>{empty ? "Escribe algo" : required ? "" : "Déjalo vacío para quitar el pie"}</span>
+            <span className="tabular-nums">
+              {text.length}/{max}
+            </span>
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" onClick={onClose} className={`${PILL} bg-white/10 hover:bg-white/15`}>
+              Cancelar
+            </button>
+            <button type="submit" disabled={empty} className={`${PILL} bg-white text-black disabled:opacity-50`}>
+              Listo
+            </button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Curva suave (sale rápido y frena despacio) para todo el movimiento del editor. */
 const GLIDE = { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
 
@@ -350,6 +404,7 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [adjusting, setAdjusting] = useState<number | null>(null);
+  const [editingText, setEditingText] = useState<number | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [saving, setSaving] = useState(false);
   const tiles = editing ? drafts : space.tiles.map(toDraft);
@@ -370,8 +425,10 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
 
   function startEditing() {
     setDrafts(space.tiles.map(toDraft));
+    setLiftedKey(null);
     setEditing(true);
   }
+
   // ── Mover y cambiar de tamaño arrastrando (solo al editar) ──
   const els = useRef(new Map<string, HTMLDivElement>());
   const drag = useRef<{ key: string; dx: number; dy: number; x: number; y: number; over: string | null } | null>(null);
@@ -379,6 +436,68 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
   const before = useRef<Map<string, DOMRect> | null>(null);
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [resizeKey, setResizeKey] = useState<string | null>(null);
+
+  // ── Mantener presionada una ficha (dueño): entra al modo edición y la ficha
+  // queda «en la mano» para arrastrarla en el mismo gesto (móvil y web) ──
+  const HOLD_MS = 450;
+  const hold = useRef<{ timer: number; index: number; pointerId: number; x: number; y: number } | null>(null);
+  const handoff = useRef<{ index: number; pointerId: number; x: number; y: number } | null>(null);
+  const swallowClick = useRef(false);
+  const [holding, setHolding] = useState<number | null>(null);
+  // Ficha que se cogió manteniendo presionado: hasta soltarla conserva el mismo
+  // contenido que en la vista normal (el toque sigue dirigido a ese elemento y,
+  // si se reemplazara, el navegador desplazaría la página en vez de arrastrar)
+  const [heldKey, setHeldKey] = useState<string | null>(null);
+  // Ficha «levantada» tras mantener presionado en el móvil cuando el navegador
+  // no deja seguir el mismo gesto: queda resaltada hasta el siguiente toque
+  const [liftedKey, setLiftedKey] = useState<string | null>(null);
+
+  function cancelHold() {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+    hold.current = null;
+    setHolding(null);
+  }
+  function onHoldStart(e: React.PointerEvent, index: number) {
+    if (!isMe || editing || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const { pointerId, clientX: x, clientY: y } = e;
+    cancelHold();
+    setHolding(index);
+    const timer = window.setTimeout(() => {
+      const h = hold.current;
+      hold.current = null;
+      setHolding(null);
+      if (!h) return;
+      swallowClick.current = true;
+      navigator.vibrate?.(15);
+      handoff.current = { index, pointerId, x: h.x, y: h.y };
+      startEditing();
+    }, HOLD_MS);
+    hold.current = { timer, index, pointerId, x, y };
+  }
+  function onHoldMove(e: React.PointerEvent) {
+    const h = hold.current;
+    if (!h) return;
+    // Si el dedo se mueve antes de tiempo, es que quiere desplazarse por la página
+    if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 8) cancelHold();
+  }
+  /** Ya en modo edición: la ficha presionada pasa a seguir al mismo dedo o ratón. */
+  function pickUpHeld(current: Draft[]) {
+    const h = handoff.current;
+    if (!h) return;
+    handoff.current = null;
+    const d = current[h.index];
+    const el = d && els.current.get(d.key);
+    if (!d || !el) return;
+    try {
+      el.setPointerCapture(h.pointerId);
+    } catch {
+      return; // ya soltó: se queda en modo edición sin arrastrar
+    }
+    const r = el.getBoundingClientRect();
+    drag.current = { key: d.key, dx: h.x - r.left, dy: h.y - r.top, x: h.x, y: h.y, over: null };
+    setDragKey(d.key);
+    setHeldKey(d.key);
+  }
 
   /** Foto de dónde está cada ficha antes de reordenar (para animar el cambio). */
   function snapshot() {
@@ -397,6 +516,7 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
   }
   // Tras cada cambio de orden: la arrastrada sigue al puntero y las demás se deslizan a su sitio
   useLayoutEffect(() => {
+    pickUpHeld(drafts);
     follow();
     const prev = before.current;
     if (!prev) return;
@@ -412,6 +532,35 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
       if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], GLIDE);
     });
   }, [drafts]);
+
+  // Mientras hay una ficha en la mano, el dedo no desplaza la página. El
+  // escuchador (no pasivo) tiene que existir ANTES de tocar la pantalla: Chrome
+  // decide al empezar el toque si el gesto se puede frenar. Va en `document`
+  // porque al entrar en modo edición la ficha tocada se reemplaza y sus eventos
+  // ya no suben por el Space. Solo en tu propio perfil.
+  useEffect(() => {
+    if (!isMe) return;
+    const stop = (e: TouchEvent) => {
+      if (drag.current || handoff.current) e.preventDefault();
+    };
+    // El menú del navegador al mantener el dedo quieto cancelaría el arrastre
+    const noMenu = (e: Event) => {
+      if (drag.current || handoff.current || hold.current) e.preventDefault();
+    };
+    // Mantener presionada una imagen o un enlace inicia el arrastre NATIVO del
+    // navegador (y cancela el nuestro): en las fichas del Space no se permite
+    const noNativeDrag = (e: DragEvent) => {
+      if ((e.target as Element | null)?.closest?.('section[aria-label="Space"]')) e.preventDefault();
+    };
+    document.addEventListener("touchmove", stop, { passive: false });
+    document.addEventListener("contextmenu", noMenu, true);
+    document.addEventListener("dragstart", noNativeDrag, true);
+    return () => {
+      document.removeEventListener("touchmove", stop);
+      document.removeEventListener("contextmenu", noMenu, true);
+      document.removeEventListener("dragstart", noNativeDrag, true);
+    };
+  }, [isMe]);
 
   function reorder(fromKey: string, toKey: string) {
     snapshot();
@@ -448,6 +597,7 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
     el.setPointerCapture(e.pointerId);
     drag.current = { key, dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, over: null };
     setDragKey(key);
+    setLiftedKey(null);
   }
   const frame = useRef(0);
   function onDragMove(e: React.PointerEvent<HTMLDivElement>) {
@@ -486,6 +636,24 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
     if (el) land(el);
     drag.current = null;
     setDragKey(null);
+    setHeldKey(null);
+    window.setTimeout(() => (swallowClick.current = false), 50);
+  }
+
+  /**
+   * El navegador canceló el gesto (en el móvil, un toque que empezó en la vista
+   * normal no se puede convertir en arrastre). Se queda en modo edición con la
+   * ficha levantada: con el siguiente toque se arrastra al instante.
+   */
+  function onDragCancel(e: React.PointerEvent<HTMLDivElement>) {
+    const held = heldKey;
+    onDragEnd();
+    if (held && e.pointerType === "touch") {
+      setLiftedKey(held);
+      toast("Ya puedes moverla: arrástrala a su sitio", { duration: 3000 });
+      // Si el dedo llegó a desplazar la página, la ficha levantada vuelve a la vista
+      requestAnimationFrame(() => els.current.get(held)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+    }
   }
 
   function onResizeStart(e: React.PointerEvent<HTMLSpanElement>, d: Draft) {
@@ -522,7 +690,17 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
   }
 
   return (
-    <section aria-label="Space">
+    <section
+      aria-label="Space"
+      onClickCapture={(e) => {
+        // Tras mantener presionado, soltar no debe abrir la canción ni pulsar un botón
+        if (swallowClick.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          swallowClick.current = false;
+        }
+      }}
+    >
       {isMe && (
         <div className="mb-5 flex flex-wrap items-center gap-2">
           {!editing ? (
@@ -531,9 +709,12 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
                 <PlusIcon className="size-4" /> Agregar
               </button>
               {space.tiles.length > 0 && (
-                <button type="button" onClick={startEditing} className={`${PILL} glass hover:bg-white/15`}>
-                  <SlidersHorizontalIcon className="size-4" /> Editar
-                </button>
+                <>
+                  <button type="button" onClick={startEditing} className={`${PILL} glass hover:bg-white/15`}>
+                    <SlidersHorizontalIcon className="size-4" /> Editar
+                  </button>
+                  <span className="text-sm text-white/55">o mantén presionada una ficha para moverla</span>
+                </>
               )}
             </>
           ) : (
@@ -544,7 +725,7 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
               <button type="button" onClick={() => setEditing(false)} className={`${PILL} bg-white/10 hover:bg-white/15`}>
                 Cancelar
               </button>
-              <span className="text-sm text-white/55">Arrastra las fichas para moverlas y estira la esquina para cambiar su tamaño.</span>
+              <span className="text-sm text-white/55">Arrastra las fichas para moverlas, estira la esquina para cambiar su tamaño y usa el lápiz para cambiar su texto.</span>
             </>
           )}
         </div>
@@ -561,7 +742,28 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
           items={tiles}
           tileOf={(d) => d.view}
           render={(d, i) => {
-            if (!editing) return d.view.kind === "header" ? <SpaceHeader key={d.key} text={d.view.text} font={d.view.font} /> : <div key={d.key} className={spanClass(d.view)}><SpaceTileView tile={d.view} /></div>;
+            if (!editing) {
+              const holdProps = isMe
+                ? {
+                    onPointerDown: (e: React.PointerEvent) => onHoldStart(e, i),
+                    onPointerMove: onHoldMove,
+                    onPointerUp: cancelHold,
+                    onPointerCancel: cancelHold,
+                    onPointerLeave: cancelHold,
+                    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+                  }
+                : {};
+              const pressed = holding === i ? "scale-[0.97] transition-transform duration-300" : "transition-transform duration-200";
+              return d.view.kind === "header" ? (
+                <div key={d.key} {...holdProps} className={`${isMe ? "select-none [-webkit-touch-callout:none] [&_a]:[-webkit-user-drag:none] [&_img]:[-webkit-user-drag:none]" : ""} ${pressed}`}>
+                  <SpaceHeader text={d.view.text} font={d.view.font} />
+                </div>
+              ) : (
+                <div key={d.key} {...holdProps} className={`${spanClass(d.view)} ${isMe ? "select-none [-webkit-touch-callout:none] [&_a]:[-webkit-user-drag:none] [&_img]:[-webkit-user-drag:none]" : ""} ${pressed}`}>
+                  <SpaceTileView tile={d.view} />
+                </div>
+              );
+            }
             const dragging = dragKey === d.key;
             const resizing = resizeKey === d.key;
             return (
@@ -578,16 +780,30 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
                 onPointerDown={(e) => onDragStart(e, d.key)}
                 onPointerMove={onDragMove}
                 onPointerUp={onDragEnd}
-                onPointerCancel={onDragEnd}
+                onPointerCancel={onDragCancel}
                 onKeyDown={(e) => onTileKey(e, i, d)}
                 className={`relative touch-none select-none rounded-[22px] outline-none transition-[scale,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:ring-2 focus-visible:ring-white/70 ${d.view.kind === "header" ? "" : spanClass(d.view)} ${
-                  dragging ? "z-30 cursor-grabbing scale-[1.04] shadow-[0_34px_80px_-24px_rgb(0_0_0/0.95)]" : "cursor-grab"
+                  dragging
+                    ? "z-30 cursor-grabbing scale-[1.04] shadow-[0_34px_80px_-24px_rgb(0_0_0/0.95)]"
+                    : liftedKey === d.key
+                      ? "z-20 cursor-grab scale-[1.04] shadow-[0_34px_80px_-24px_rgb(0_0_0/0.95)] ring-2 ring-white"
+                      : "cursor-grab"
                 }`}
               >
-                <div className={`pointer-events-none h-full ${dragging ? "opacity-95" : "opacity-90"}`}>
-                  {d.view.kind === "header" ? <SpaceHeader text={d.view.text} font={d.view.font} /> : <SpaceTileView tile={d.view} interactive={false} />}
-                </div>
+                {heldKey === d.key ? (
+                  // El mismo contenido que en la vista normal: React conserva los nodos
+                  d.view.kind === "header" ? <SpaceHeader text={d.view.text} font={d.view.font} /> : <SpaceTileView tile={d.view} />
+                ) : (
+                  <div className={`pointer-events-none h-full ${dragging ? "opacity-95" : "opacity-90"}`}>
+                    {d.view.kind === "header" ? <SpaceHeader text={d.view.text} font={d.view.font} /> : <SpaceTileView tile={d.view} interactive={false} />}
+                  </div>
+                )}
                 <div className="absolute right-2 top-2 flex flex-wrap justify-end gap-1 rounded-full p-1 glass-strong">
+                  {TEXT_LIMIT[d.view.kind] !== undefined && (
+                    <button type="button" aria-label={d.view.kind === "header" ? "Editar el encabezado" : "Editar el texto"} onClick={() => setEditingText(i)} className="grid size-8 place-items-center rounded-full hover:bg-white/15">
+                      <PencilIcon className="size-4" />
+                    </button>
+                  )}
                   {d.view.kind !== "header" && (
                     <button type="button" aria-label="Ajustar tamaño y color" onClick={() => setAdjusting(i)} className="grid size-8 place-items-center rounded-full hover:bg-white/15">
                       <SlidersHorizontalIcon className="size-4" />
@@ -623,6 +839,21 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
       )}
 
       {isMe && <AddTile open={adding} onClose={() => setAdding(false)} onAdd={(d) => void save([...space.tiles.map(toDraft), d])} />}
+      <EditText
+        key={editingText ?? -1}
+        draft={editingText === null ? null : (drafts[editingText] ?? null)}
+        onClose={() => setEditingText(null)}
+        onSave={(text) => {
+          setDrafts((ds) =>
+            ds.map((x, j) => {
+              if (j !== editingText) return x;
+              const value = text || null;
+              return { ...x, view: { ...x.view, text: value }, input: { ...x.input, text: x.view.kind === "header" || x.view.kind === "note" ? text : value } as SpaceTileInput };
+            }),
+          );
+          setEditingText(null);
+        }}
+      />
       <AdjustTile
         draft={adjusting === null ? null : (drafts[adjusting] ?? null)}
         onClose={() => setAdjusting(null)}

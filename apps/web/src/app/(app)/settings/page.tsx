@@ -2,6 +2,7 @@
 
 import { FontPicker } from "@/components/post/post-style";
 import { BackdropEditor } from "@/components/profile/backdrop";
+import { ImageCropper } from "@/components/profile/image-cropper";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,6 +63,9 @@ function ProfileForm({ p }: { p: Profile }) {
     }
   }
 
+  // Antes de subir, se elige qué parte de la foto se ve (ImageCropper)
+  const [crop, setCrop] = useState<{ kind: "avatar" | "banner"; file: File } | null>(null);
+
   async function upload(kind: "avatar" | "banner", file: File | undefined) {
     if (!file) return;
     const fd = new FormData();
@@ -82,11 +86,11 @@ function ProfileForm({ p }: { p: Profile }) {
         {<UserAvatar name={p.displayName} url={p.avatarUrl} size={72} />}
         <label className="inline-flex h-9 cursor-pointer items-center rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/15 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/50">
           Cambiar foto
-          <input type="file" accept="image/*" className="sr-only" onChange={(e) => void upload("avatar", e.target.files?.[0])} />
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setCrop({ kind: "avatar", file: f }); }} />
         </label>
         <label className="inline-flex h-9 cursor-pointer items-center rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/15 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/50">
           Cambiar portada
-          <input type="file" accept="image/*" className="sr-only" onChange={(e) => void upload("banner", e.target.files?.[0])} />
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setCrop({ kind: "banner", file: f }); }} />
         </label>
         {p.bannerUrl && (
           <button type="button" className="inline-flex h-9 items-center rounded-full px-3 text-sm text-white/65 hover:bg-white/[0.07] hover:text-white" onClick={() => void api("/api/me/banner", { method: "DELETE" }).then(() => qc.invalidateQueries())}>
@@ -136,6 +140,15 @@ function ProfileForm({ p }: { p: Profile }) {
           <input type="color" aria-label="Color personalizado" value={form.accentColor} onChange={(e) => setForm({ ...form, accentColor: e.target.value })} className="size-8 bg-transparent" />
         </div>
       </div>
+      <ImageCropper
+        file={crop?.file ?? null}
+        shape={crop?.kind === "banner" ? "banner" : "circle"}
+        onCancel={() => setCrop(null)}
+        onDone={async (f) => {
+          await upload(crop!.kind, f);
+          setCrop(null);
+        }}
+      />
       <FontPicker legend="Letra de tu nombre" value={form.nameFont} onChange={(nameFont) => setForm({ ...form, nameFont })} sample={form.displayName || "Tu nombre"} />
       <Button onClick={() => void save()}>Guardar perfil</Button>
     </Card>

@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.2.0] — 2026-12-16
+
+### Añadido
+- Recortar la foto de perfil y la portada antes de subirlas: arrastrar para centrar y acercar con la barra, la rueda, los botones o pellizcando (también con el teclado).
+- Space: editar solo el texto de una nota, un encabezado o un pie ya puestos (lápiz en modo edición).
+- Space: mantener presionada una ficha entra al modo edición. En escritorio se arrastra en el mismo gesto; en el móvil la ficha queda levantada y se arrastra con el siguiente toque, y las demás se acomodan al moverla.
+- Fotos reales del lienzo de Explorar y de un Space en la presentación.
+
 ## [3.1.0] — 2026-12-16
 
 ### Añadido
