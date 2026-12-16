@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeftIcon, ArrowRightIcon, ChevronLeftIcon, DiscIcon, FilmIcon, Heading1Icon, ImageIcon, Loader2Icon, MinusIcon,
+  ChevronLeftIcon, DiscIcon, FilmIcon, Heading1Icon, ImageIcon, Loader2Icon, MinusIcon,
   Music2Icon, PlusIcon, SlidersHorizontalIcon, StickyNoteIcon, Trash2Icon, UploadIcon, UserRoundIcon,
   SmileIcon,
 } from "lucide-react";
@@ -330,6 +330,13 @@ function AdjustTile({ draft, onClose, onChange }: { draft: Draft | null; onClose
   );
 }
 
+/** La ficha soltada aterriza en su hueco con suavidad. */
+function land(el: HTMLElement) {
+  const from = el.style.translate || "0px 0px";
+  el.style.translate = "";
+  el.animate([{ translate: from }, { translate: "0px 0px" }], { duration: 220, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+}
+
 /** Space de un perfil: se ve como mosaico; su dueño puede agregar y editar. */
 export function SpaceEditor({ username, space, isMe }: { username: string; space: ProfileSpace; isMe: boolean }) {
   const qc = useQueryClient();
@@ -358,14 +365,137 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
     setDrafts(space.tiles.map(toDraft));
     setEditing(true);
   }
-  function move(i: number, dir: -1 | 1) {
+  // ── Mover y cambiar de tamaño arrastrando (solo al editar) ──
+  const els = useRef(new Map<string, HTMLDivElement>());
+  const drag = useRef<{ key: string; dx: number; dy: number; x: number; y: number; over: string | null } | null>(null);
+  const resize = useRef<{ key: string; x: number; y: number; cols: number; rows: number; stepX: number; stepY: number } | null>(null);
+  const before = useRef<Map<string, DOMRect> | null>(null);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [resizeKey, setResizeKey] = useState<string | null>(null);
+
+  /** Foto de dónde está cada ficha antes de reordenar (para animar el cambio). */
+  function snapshot() {
+    const m = new Map<string, DOMRect>();
+    els.current.forEach((el, k) => k !== drag.current?.key && m.set(k, el.getBoundingClientRect()));
+    before.current = m;
+  }
+  /** La ficha arrastrada sigue al puntero, esté donde esté su hueco en la rejilla. */
+  function follow() {
+    const d = drag.current;
+    const el = d && els.current.get(d.key);
+    if (!d || !el) return;
+    const [tx = 0, ty = 0] = (el.style.translate || "0px 0px").split(" ").map((v) => parseFloat(v) || 0);
+    const r = el.getBoundingClientRect();
+    el.style.translate = `${d.x - d.dx - (r.left - tx)}px ${d.y - d.dy - (r.top - ty)}px`;
+  }
+  // Tras cada cambio de orden: la arrastrada sigue al puntero y las demás se deslizan a su sitio
+  useLayoutEffect(() => {
+    follow();
+    const prev = before.current;
+    if (!prev) return;
+    before.current = null;
+    els.current.forEach((el, k) => {
+      const p = prev.get(k);
+      if (!p) return;
+      const r = el.getBoundingClientRect();
+      const dx = p.left - r.left;
+      const dy = p.top - r.top;
+      if (dx || dy) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+    });
+  }, [drafts]);
+
+  function reorder(fromKey: string, toKey: string) {
+    snapshot();
     setDrafts((ds) => {
-      const j = i + dir;
-      if (j < 0 || j >= ds.length) return ds;
+      const from = ds.findIndex((d) => d.key === fromKey);
+      const to = ds.findIndex((d) => d.key === toKey);
+      if (from < 0 || to < 0 || from === to) return ds;
       const copy = [...ds];
-      [copy[i], copy[j]] = [copy[j]!, copy[i]!];
+      const [it] = copy.splice(from, 1);
+      copy.splice(to, 0, it!);
       return copy;
     });
+  }
+  function move(i: number, dir: -1 | 1) {
+    const j = i + dir;
+    if (j < 0 || j >= drafts.length) return;
+    reorder(drafts[i]!.key, drafts[j]!.key);
+  }
+  function setSize(key: string, cols: number, rows: number) {
+    const max = typeof window !== "undefined" && window.innerWidth < 640 ? 2 : 4;
+    const c = Math.min(max, Math.max(1, cols));
+    const r = Math.min(4, Math.max(1, rows));
+    snapshot();
+    setDrafts((ds) =>
+      ds.map((d) => (d.key === key && (d.view.cols !== c || d.view.rows !== r) ? { ...d, view: { ...d.view, cols: c, rows: r }, input: { ...d.input, cols: c, rows: r } as SpaceTileInput } : d)),
+    );
+  }
+
+  function onDragStart(e: React.PointerEvent<HTMLDivElement>, key: string) {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button, [data-resize]")) return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    el.setPointerCapture(e.pointerId);
+    drag.current = { key, dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, over: null };
+    setDragKey(key);
+  }
+  function onDragMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    if (!d) return;
+    d.x = e.clientX;
+    d.y = e.clientY;
+    follow();
+    // ¿Sobre qué ficha está? Solo cuenta su parte central (evita que tiemble entre dos)
+    let target: string | null = null;
+    els.current.forEach((el, k) => {
+      if (k === d.key || target) return;
+      const r = el.getBoundingClientRect();
+      const ix = r.width * 0.2;
+      const iy = r.height * 0.2;
+      if (e.clientX > r.left + ix && e.clientX < r.right - ix && e.clientY > r.top + iy && e.clientY < r.bottom - iy) target = k;
+    });
+    if (target && target !== d.over) reorder(d.key, target);
+    d.over = target;
+  }
+  function onDragEnd() {
+    const d = drag.current;
+    const el = d && els.current.get(d.key);
+    if (el) land(el);
+    drag.current = null;
+    setDragKey(null);
+  }
+
+  function onResizeStart(e: React.PointerEvent<HTMLSpanElement>, d: Draft) {
+    e.stopPropagation();
+    const el = els.current.get(d.key);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const GAP = 12;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    resize.current = { key: d.key, x: e.clientX, y: e.clientY, cols: d.view.cols, rows: d.view.rows, stepX: (r.width + GAP) / d.view.cols, stepY: (r.height + GAP) / d.view.rows };
+    setResizeKey(d.key);
+  }
+  function onResizeMove(e: React.PointerEvent<HTMLSpanElement>) {
+    const z = resize.current;
+    if (!z) return;
+    setSize(z.key, z.cols + Math.round((e.clientX - z.x) / z.stepX), z.rows + Math.round((e.clientY - z.y) / z.stepY));
+  }
+  function onResizeEnd() {
+    resize.current = null;
+    setResizeKey(null);
+  }
+  /** Teclado: flechas mueven; Mayús + flechas cambian el tamaño. */
+  function onTileKey(e: React.KeyboardEvent<HTMLDivElement>, i: number, d: Draft) {
+    if (e.target !== e.currentTarget) return;
+    const k = e.key;
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(k)) return;
+    e.preventDefault();
+    if (e.shiftKey && d.view.kind !== "header") {
+      setSize(d.key, d.view.cols + (k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0), d.view.rows + (k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0));
+    } else {
+      move(i, k === "ArrowLeft" || k === "ArrowUp" ? -1 : 1);
+      requestAnimationFrame(() => els.current.get(d.key)?.focus());
+    }
   }
 
   return (
@@ -391,7 +521,7 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
               <button type="button" onClick={() => setEditing(false)} className={`${PILL} bg-white/10 hover:bg-white/15`}>
                 Cancelar
               </button>
-              <span className="text-sm text-white/55">Mueve las fichas, ajusta su tamaño y color, o quítalas.</span>
+              <span className="text-sm text-white/55">Arrastra las fichas para moverlas y estira la esquina para cambiar su tamaño.</span>
             </>
           )}
         </div>
@@ -409,18 +539,32 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
           tileOf={(d) => d.view}
           render={(d, i) => {
             if (!editing) return d.view.kind === "header" ? <SpaceHeader key={d.key} text={d.view.text} /> : <div key={d.key} className={spanClass(d.view)}><SpaceTileView tile={d.view} /></div>;
+            const dragging = dragKey === d.key;
+            const resizing = resizeKey === d.key;
             return (
-              <div key={d.key} className={`relative ${d.view.kind === "header" ? "" : spanClass(d.view)}`}>
-                <div className="pointer-events-none h-full opacity-90">
+              <div
+                key={d.key}
+                ref={(el) => {
+                  if (el) els.current.set(d.key, el);
+                  else els.current.delete(d.key);
+                }}
+                tabIndex={0}
+                role="group"
+                aria-roledescription="ficha movible"
+                aria-label={`${d.view.kind === "header" ? "Encabezado" : "Ficha"} ${i + 1} de ${tiles.length}. Arrástrala para moverla${d.view.kind === "header" ? "" : " y estira la esquina para cambiar su tamaño"}. Con el teclado: flechas para mover${d.view.kind === "header" ? "" : ", Mayús + flechas para el tamaño"}.`}
+                onPointerDown={(e) => onDragStart(e, d.key)}
+                onPointerMove={onDragMove}
+                onPointerUp={onDragEnd}
+                onPointerCancel={onDragEnd}
+                onKeyDown={(e) => onTileKey(e, i, d)}
+                className={`relative touch-none select-none rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${d.view.kind === "header" ? "" : spanClass(d.view)} ${
+                  dragging ? "z-30 cursor-grabbing scale-[1.03] shadow-[0_30px_70px_-20px_rgb(0_0_0/0.9)]" : "cursor-grab"
+                }`}
+              >
+                <div className={`pointer-events-none h-full ${dragging ? "opacity-95" : "opacity-90"}`}>
                   {d.view.kind === "header" ? <SpaceHeader text={d.view.text} /> : <SpaceTileView tile={d.view} interactive={false} />}
                 </div>
                 <div className="absolute right-2 top-2 flex flex-wrap justify-end gap-1 rounded-full p-1 glass-strong">
-                  <button type="button" aria-label="Mover antes" onClick={() => move(i, -1)} className="grid size-8 place-items-center rounded-full hover:bg-white/15">
-                    <ArrowLeftIcon className="size-4" />
-                  </button>
-                  <button type="button" aria-label="Mover después" onClick={() => move(i, 1)} className="grid size-8 place-items-center rounded-full hover:bg-white/15">
-                    <ArrowRightIcon className="size-4" />
-                  </button>
                   {d.view.kind !== "header" && (
                     <button type="button" aria-label="Ajustar tamaño y color" onClick={() => setAdjusting(i)} className="grid size-8 place-items-center rounded-full hover:bg-white/15">
                       <SlidersHorizontalIcon className="size-4" />
@@ -430,6 +574,25 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
                     <Trash2Icon className="size-4" />
                   </button>
                 </div>
+                {d.view.kind !== "header" && (
+                  <span
+                    data-resize
+                    aria-hidden
+                    title="Arrastra para cambiar el tamaño"
+                    onPointerDown={(e) => onResizeStart(e, d)}
+                    onPointerMove={onResizeMove}
+                    onPointerUp={onResizeEnd}
+                    onPointerCancel={onResizeEnd}
+                    className="absolute bottom-1.5 right-1.5 z-10 grid size-9 cursor-nwse-resize touch-none place-items-center rounded-full bg-black/45 backdrop-blur-sm"
+                  >
+                    <span className="block size-3.5 rounded-br-[5px] border-b-2 border-r-2 border-white" />
+                  </span>
+                )}
+                {resizing && (
+                  <span className="pointer-events-none absolute bottom-12 right-2 rounded-full bg-white px-2.5 py-1 text-xs font-semibold tabular-nums text-black">
+                    {d.view.cols} × {d.view.rows}
+                  </span>
+                )}
               </div>
             );
           }}
