@@ -55,7 +55,7 @@ jobs:
       MAIL_FROM: "Sonora <ci@example.test>"
       CLIENT_IP_HEADER: x-forwarded-for
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: 24
