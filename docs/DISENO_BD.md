@@ -525,3 +525,9 @@ Las insignias no dan permisos: revisar reportes y solicitudes ARCO es del rol `a
 | `posts.sticker_badge`, `sticker_badge_art` | Insignia lucida como sticker (la API comprueba que sea tuya). No se combina con el emoji (`posts_one_sticker`) | — |
 | `comment_likes` (`comment_id`, `user_id`, `created_at`) | `assert_active_actor`; `comment_likes_check` exige poder ver el post. `comment_likes_after` mantiene `comments.like_count` y crea o borra el aviso `comment_like` | PK `(comment_id, user_id)`, `comment_likes_user` |
 | `profile_backdrop` (`user_id`, `kind`, `colors`, `angle`, `media_id`, `gif_id`, `gif_url`, `blur`, `dim`) | `kind` ∈ gradient, media, gif. `are_hex_colors()` y 2–3 colores; `profile_backdrop_check` exige que el archivo sea de la misma persona. `purgeOrphanMedia` no borra un archivo usado como fondo | PK `user_id`, `profile_backdrop_media` |
+
+### Migración 0031: endurecimiento v3
+
+- `posts_short_id_guard` (BEFORE INSERT OR UPDATE OF short_id): regenera el código si ya existe y prohíbe cambiarlo.
+- `comment_likes_check`: además exige `posts.deleted_at IS NULL`.
+- `profile_backdrop_check`: vacía los campos que no son del tipo elegido y deja que `ON DELETE SET NULL` del archivo no bloquee su borrado.

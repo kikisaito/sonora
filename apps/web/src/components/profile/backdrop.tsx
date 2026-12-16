@@ -36,11 +36,29 @@ const noop = () => () => {};
 export function ProfileBackdropLayer({ backdrop }: { backdrop: ProfileBackdrop }) {
   const still = useSyncExternalStore(noop, reducedMotion, () => false);
   const video = useRef<HTMLVideoElement>(null);
+  // El vídeo solo corre con la pestaña a la vista, sin «reducir movimiento» y sin ahorro de datos
   useEffect(() => {
-    if (still) video.current?.pause();
-  }, [still]);
+    const v = video.current;
+    if (!v) return;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    const sync = () => {
+      if (still || saveData || document.hidden) v.pause();
+      else void v.play().catch(() => {});
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [still, backdrop.media?.url]);
   const veil = <div className="absolute inset-0 bg-black" style={{ opacity: backdrop.dim / 100 }} />;
-  const blur = { filter: backdrop.blur ? `blur(${backdrop.blur}px)` : undefined, transform: backdrop.blur ? "scale(1.12)" : undefined };
+  // Difuminar a pantalla completa en cada fotograma es caro: se pinta a 1/4 de
+  // tamaño y se amplía ×4 (la ampliación ya suaviza), con un blur 4 veces menor.
+  const small = {
+    width: "25%",
+    height: "25%",
+    transform: "scale(4)",
+    transformOrigin: "0 0",
+    filter: backdrop.blur ? `blur(${Math.max(1, Math.round(backdrop.blur / 4))}px)` : undefined,
+  } as const;
 
   if (backdrop.kind === "gradient" && backdrop.colors?.length) {
     const colors = backdrop.colors.map(safe);
@@ -54,19 +72,19 @@ export function ProfileBackdropLayer({ backdrop }: { backdrop: ProfileBackdrop }
   }
   if (backdrop.kind === "gif" && backdrop.gif) {
     return (
-      <div className="absolute inset-0">
-        <img src={backdrop.gif.url} alt="" className="absolute inset-0 h-full w-full object-cover" style={blur} />
+      <div className="absolute inset-0 overflow-hidden">
+        <img src={backdrop.gif.url} alt="" decoding="async" className="absolute left-0 top-0 object-cover" style={small} />
         {veil}
       </div>
     );
   }
   if (backdrop.kind === "media" && backdrop.media?.url) {
     return (
-      <div className="absolute inset-0">
+      <div className="absolute inset-0 overflow-hidden">
         {backdrop.media.kind === "video" ? (
-          <video ref={video} src={backdrop.media.url} muted loop playsInline autoPlay={!still} preload="metadata" className="absolute inset-0 h-full w-full object-cover" style={blur} />
+          <video ref={video} src={backdrop.media.url} muted loop playsInline preload="metadata" disablePictureInPicture className="absolute left-0 top-0 object-cover" style={small} />
         ) : (
-          <img src={backdrop.media.url} alt="" className="absolute inset-0 h-full w-full object-cover" style={blur} />
+          <img src={backdrop.media.url} alt="" decoding="async" className="absolute left-0 top-0 object-cover" style={small} />
         )}
         {veil}
       </div>

@@ -391,7 +391,7 @@ export async function purgeOrphanMedia(): Promise<number> {
  */
 export async function statusPlayable(viewer: Viewer, username: string): Promise<{ url: string | null; embedUrl: string | null; provider: string; providerUrl: string | null } | null> {
   if (!/^[a-z0-9_.]{3,30}$/i.test(String(username))) throw new AppError("NOT_FOUND", "Perfil no encontrado");
-  await rateLimit("feed", viewer.id);
+  await rateLimit("status.play", viewer.id);
   const row = await db()
     .selectFrom("users as u")
     .innerJoin("profile_status as ps", "ps.user_id", "u.id")

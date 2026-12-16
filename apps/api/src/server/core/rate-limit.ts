@@ -29,6 +29,10 @@ export const LIMITS = {
   "feed.rank": { max: 6, windowSec: 60 },
   /** Comentar o borrar comentarios. */
   "comment": { max: 60, windowSec: 3600 },
+  /** Dar o quitar la nota de un comentario (cada vez puede crear un aviso). */
+  "comment.like": { max: 150, windowSec: 3600 },
+  /** Escuchar la canción de un estado: puede pedir la preview al proveedor. */
+  "status.play": { max: 30, windowSec: 60 },
   /** Privacidad: cambiar preferencias, exportar datos (caro) y solicitudes ARCO. */
   "privacy": { max: 30, windowSec: 3600 },
   "privacy.export": { max: 5, windowSec: 3600 },

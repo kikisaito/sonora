@@ -179,8 +179,16 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
     const img = new Image();
     // Sin CORS la foto «mancharía» el lienzo y no se podría exportar: se usa la inicial
     img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    // Si la foto tarda, la tarjeta sale igual con la inicial
+    const t = setTimeout(() => resolve(null), 4000);
+    img.onload = () => {
+      clearTimeout(t);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(t);
+      resolve(null);
+    };
     img.src = src;
   });
 }

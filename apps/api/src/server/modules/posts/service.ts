@@ -244,16 +244,18 @@ export async function getVisiblePostRef(viewer: Viewer, postId: string): Promise
 const SHORT_ID_RE = /^[0-9A-Za-z]{10}$/;
 
 /** Acepta el id (uuid) o el enlace corto (/p/<10 caracteres>) de una publicación. */
-export async function resolvePostId(idOrShort: string): Promise<string> {
+export async function resolvePostId(idOrShort: string, viewerId?: string): Promise<string> {
   if (UUID_RE.test(idOrShort)) return idOrShort;
   if (!SHORT_ID_RE.test(idOrShort)) throw new AppError("NOT_FOUND", "Publicación no encontrada");
+  // Adivinar códigos es inútil (~59 bits), pero además cada intento cuenta
+  if (viewerId) await rateLimit("feed", viewerId);
   const r = await db().selectFrom("posts").select("id").where("short_id", "=", idOrShort).executeTakeFirst();
   if (!r) throw new AppError("NOT_FOUND", "Publicación no encontrada");
   return r.id;
 }
 
 export async function getPost(viewer: Viewer, idOrShort: string): Promise<PostView> {
-  const postId = await resolvePostId(idOrShort);
+  const postId = await resolvePostId(idOrShort, viewer.id);
   await getVisiblePostRef(viewer, postId);
   const [post] = await hydratePosts(viewer, [postId]);
   if (!post) throw new AppError("NOT_FOUND", "Publicación no encontrada");

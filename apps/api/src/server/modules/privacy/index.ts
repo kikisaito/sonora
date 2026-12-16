@@ -130,17 +130,17 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
   await rateLimit("privacy.export", viewer.id);
   const uid = viewer.id;
   const q = db();
-  const [account, genres, posts, likes, saves, following, followers, groups, discoveries, plays, status, tiles, sessions, consents, arco, prefs, identities, comments] = await Promise.all([
+  const [account, genres, posts, likes, saves, following, followers, groups, discoveries, plays, status, tiles, sessions, consents, arco, prefs, identities, comments, commentLikes, backdrop, spaceMedia] = await Promise.all([
     q
       .selectFrom("users")
-      .select(["email", "email_verified", "username", "display_name", "bio", "location", "accent_color", "is_private", "role", "status", "created_at", "updated_at", "terms_version", "terms_accepted_at", "onboarding_completed_at", "two_factor_enabled", "avatar_path", "banner_path"])
+      .select(["email", "email_verified", "username", "display_name", "bio", "location", "accent_color", "name_font", "is_private", "role", "status", "created_at", "updated_at", "terms_version", "terms_accepted_at", "onboarding_completed_at", "two_factor_enabled", "avatar_path", "banner_path"])
       .where("id", "=", uid)
       .executeTakeFirstOrThrow(),
     q.selectFrom("user_favorite_genres as f").innerJoin("genres as g", "g.id", "f.genre_id").select("g.name").where("f.user_id", "=", uid).execute(),
     q
       .selectFrom("posts as p")
       .innerJoin("songs as s", "s.id", "p.song_id")
-      .select(["p.id", "s.title as song", "p.description", "p.visibility", "p.image_path", "p.created_at", "p.edited_at", "p.deleted_at"])
+      .select(["p.id", "p.short_id", "s.title as song", "p.description", "p.text_font", "p.sticker_badge", "p.visibility", "p.image_path", "p.created_at", "p.edited_at", "p.deleted_at"])
       .where("p.author_id", "=", uid)
       .orderBy("p.created_at", "desc")
       .execute(),
@@ -166,13 +166,16 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
     q.selectFrom("discoveries as d").innerJoin("songs as s", "s.id", "d.song_id").select(["s.title as song", "d.discovered_at"]).where("d.user_id", "=", uid).orderBy("d.discovered_at", "desc").execute(),
     q.selectFrom("plays").select(["post_id", "played_on", "listened_ms"]).where("user_id", "=", uid).orderBy("played_on", "desc").limit(5000).execute(),
     q.selectFrom("profile_status").select(["text", "song_id", "set_at"]).where("user_id", "=", uid).executeTakeFirst(),
-    q.selectFrom("profile_tiles").select(["kind", "text", "song_id", "artist_id", "position"]).where("user_id", "=", uid).orderBy("position").execute(),
+    q.selectFrom("profile_tiles").select(["kind", "text", "song_id", "artist_id", "position", "font"]).where("user_id", "=", uid).orderBy("position").execute(),
     q.selectFrom("sessions").select(["created_at", "expires_at", "ip_address", "user_agent"]).where("user_id", "=", uid).execute(),
     q.selectFrom("consent_records").select(["purpose", "granted", "document_version", "ip_encrypted", "user_agent", "created_at"]).where("user_id", "=", uid).orderBy("id").execute(),
     q.selectFrom("arco_requests").select(["right_type", "status", "details_encrypted", "response", "created_at", "due_at", "resolved_at"]).where("user_id", "=", uid).orderBy("created_at").execute(),
     q.selectFrom("privacy_preferences").select(["secondary_email", "personalization", "updated_at"]).where("user_id", "=", uid).executeTakeFirst(),
     q.selectFrom("user_identities").select(["provider_id", "created_at"]).where("user_id", "=", uid).execute(),
     q.selectFrom("comments").select(["post_id", "body", "created_at"]).where("author_id", "=", uid).orderBy("created_at", "desc").execute(),
+    q.selectFrom("comment_likes").select(["comment_id", "created_at"]).where("user_id", "=", uid).orderBy("created_at", "desc").execute(),
+    q.selectFrom("profile_backdrop").select(["kind", "colors", "angle", "media_id", "gif_id", "blur", "dim", "updated_at"]).where("user_id", "=", uid).executeTakeFirst(),
+    q.selectFrom("space_media").select(["id", "kind", "path", "created_at"]).where("user_id", "=", uid).orderBy("created_at").execute(),
   ]);
   securityLog("info", "personal_data_exported", { userId: uid, ip: meta.ip ? "registrada" : "desconocida" });
   return {
@@ -196,6 +199,9 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
     playsLast90Days: plays,
     status: status ?? null,
     spaceTiles: tiles,
+    spaceFiles: spaceMedia,
+    profileBackdrop: backdrop ?? null,
+    commentNotesGiven: commentLikes,
     sessions,
   };
 }

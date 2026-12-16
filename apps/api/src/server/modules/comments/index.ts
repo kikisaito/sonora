@@ -177,7 +177,7 @@ export async function deleteComment(viewer: Viewer, commentId: string): Promise<
  */
 export async function likeComment(viewer: Viewer, commentId: string, liked: boolean): Promise<{ likes: number; likedByMe: boolean }> {
   if (!UUID_RE.test(commentId)) throw new AppError("NOT_FOUND", "Comentario no encontrado");
-  await rateLimit("interaction", viewer.id);
+  await rateLimit("comment.like", viewer.id);
   try {
     if (liked) {
       await db().insertInto("comment_likes").values({ comment_id: commentId, user_id: viewer.id }).onConflict((oc) => oc.doNothing()).execute();

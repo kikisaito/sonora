@@ -460,3 +460,20 @@ Se repasó una lista de 23 amenazas frecuentes (clave expuesta, phishing, troyan
 | 4 | El buzón de pruebas (`sonora-mail`, Mailpit) seguía encendido en producción | `SMTP_HOST` pasa a ser opcional (en producción el correo sale por Resend; el worker no envía correos) y el servicio `sonora-mail` se borró de Railway el 16/12/2026 |
 
 Pendiente por decisión: CAPTCHA en el registro (Cloudflare Turnstile; requiere cuenta) e insignia de cuenta verificada.
+
+## Hardening de Sonora v3 (migración 0031)
+
+| Riesgo | Medida | Prueba |
+|---|---|---|
+| Dos publicaciones con el mismo enlace corto | `posts_short_id_guard` genera otro código si el azar repite uno | `hardening-v3`: colisión forzada |
+| Cambiar o «robar» el enlace de una publicación | El código no se puede modificar después de crearse | `hardening-v3` |
+| Adivinar enlaces cortos | ~59 bits de azar y cada intento cuenta en el límite `feed` | `sonora-v3`, `hardening-v3` |
+| Llenar de avisos a alguien dando y quitando la nota | La clave de `comment_likes` permite un solo aviso por persona y comentario; al quitarla se borra; límite propio `comment.like` (150/h) | `hardening-v3` |
+| Notas a comentarios de publicaciones en la papelera | `comment_likes_check` exige que la publicación siga publicada | `hardening-v3` |
+| Carreras (muchas notas a la vez) | Clave primaria + `ON CONFLICT DO NOTHING`; el contador solo sube con inserciones reales | 20 en paralelo de la misma persona = 1 |
+| Abuso del proveedor con la canción del estado | Límite propio `status.play` (30/min) | `hardening-v3` |
+| Fondo con datos sobrantes o CSS inyectado | Validación estricta (#rrggbb, rangos) y el trigger vacía los campos que no tocan al tipo | `hardening-v3` |
+| Borrar un archivo usado como fondo bloqueaba el borrado | El trigger permite quedarse sin archivo (el perfil se ve sin fondo); la limpieza diaria no borra archivos en uso | `hardening-v3` |
+| Insignia o chapa falsificadas desde la web | El servidor solo toma el id, comprueba que la insignia sea tuya y pone la chapa real | `hardening-v3` |
+| Derecho de acceso incompleto | La exportación incluye notas dadas, fondo del perfil, archivos del Space, tipografías y enlaces cortos | `hardening-v3` |
+| Rendimiento del fondo con vídeo o GIF | Se pinta a 1/4 y se amplía (blur 4 veces menor); el vídeo se pausa con la pestaña oculta, con «reducir movimiento» o con ahorro de datos | Revisión manual |
