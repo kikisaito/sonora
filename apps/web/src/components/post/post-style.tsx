@@ -6,6 +6,7 @@ import { prefersDarkText, safeHex, SWATCHES } from "@/lib/colors";
 import { FONTS, fontClass } from "@/lib/fonts";
 import type { FontId } from "@/lib/types";
 import { Chapa, useMyBadges } from "@/components/app/badges";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 
 export const DEFAULT_STYLE: PostStyle = { theme: "glass", color: null, layout: "stack", textStyle: "normal", font: "sonora", sticker: null, badge: null };
 
@@ -161,27 +162,36 @@ export function ColorRow({ value, onChange, allowNone }: { value: string | null;
   );
 }
 
-/** Elegir la tipografía (publicaciones, notas del Space y nombre del perfil). */
+/** Elegir la tipografía (publicaciones, notas del Space y nombre del perfil): menú desplegable, cada opción con su letra. */
 export function FontPicker({ value, onChange, sample = "Aa", legend = "Letra" }: { value: FontId; onChange: (f: FontId) => void; sample?: string; legend?: string }) {
+  const current = FONTS.find((f) => f.id === value) ?? FONTS[0]!;
+  const id = `letra-${legend.replace(/\W+/g, "-").toLowerCase()}`;
   return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">{legend}</legend>
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-        {FONTS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            title={f.hint}
-            aria-pressed={value === f.id}
-            onClick={() => onChange(f.id)}
-            className={`flex flex-col items-start gap-0.5 rounded-2xl px-3 py-2 text-left ring-1 ${value === f.id ? "bg-white text-black ring-white" : "bg-white/[0.04] ring-white/10 hover:bg-white/10"}`}
-          >
-            <span className={`truncate text-lg leading-tight ${f.id === "sonora" ? "font-display" : fontClass(f.id)}`}>{sample}</span>
-            <span className={`text-[11px] ${value === f.id ? "text-black/60" : "text-white/55"}`}>{f.label}</span>
-          </button>
-        ))}
-      </div>
-    </fieldset>
+    <div className="space-y-2">
+      <label htmlFor={id} className="text-sm font-medium">
+        {legend}
+      </label>
+      <Select value={value} onValueChange={(v) => onChange(v as FontId)}>
+        <SelectTrigger id={id} className="h-14 w-full rounded-2xl bg-white/[0.04] px-4 ring-1 ring-white/10">
+          <span className="flex min-w-0 items-baseline gap-3">
+            <span className={`truncate text-xl leading-none ${current.id === "sonora" ? "font-display" : fontClass(current.id)}`}>{sample}</span>
+            <span className="shrink-0 text-xs text-white/55">{current.label}</span>
+          </span>
+        </SelectTrigger>
+        <SelectContent className="max-h-80">
+          {FONTS.map((f) => (
+            <SelectItem key={f.id} value={f.id} className="py-2.5">
+              <span className="flex items-baseline gap-3">
+                <span className={`text-lg leading-none ${f.id === "sonora" ? "font-display" : fontClass(f.id)}`}>{sample}</span>
+                <span className="text-xs text-white/55">
+                  {f.label}, {f.hint.toLowerCase()}
+                </span>
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 

@@ -54,20 +54,26 @@ export function EditPostDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[92vh] w-[min(100%-2rem,56rem)] gap-6 overflow-y-auto p-6 sm:max-w-4xl sm:p-8">
         <DialogHeader>
-          <DialogTitle>Editar publicación</DialogTitle>
+          <DialogTitle className="font-display text-3xl">Editar publicación</DialogTitle>
+          <p className="text-sm text-white/65">La canción y las fotos o vídeos no se pueden cambiar.</p>
         </DialogHeader>
-        <p className="text-xs text-muted-foreground">La canción y la foto no se pueden cambiar.</p>
-        <div className="space-y-1.5">
-          <Label htmlFor="edit-desc">Descripción</Label>
-          <MentionTextarea id="edit-desc" value={description} maxLength={280} onChange={setDescription} />
-          <div className="text-right text-xs text-muted-foreground">{description.length}/280</div>
+        <div className="grid gap-8 md:grid-cols-2">
+          <div className="min-w-0 space-y-6">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-desc">Descripción</Label>
+              <MentionTextarea id="edit-desc" value={description} maxLength={280} onChange={setDescription} />
+              <div className="text-right text-xs text-muted-foreground">{description.length}/280</div>
+            </div>
+            <LyricsPicker source={{ songId: post.song.id }} value={lyricsAt} onChange={setLyricsAt} loadPreview={async () => (await api<{ playable: { url: string } | null }>(`/api/posts/${post.id}/play`)).playable?.url ?? null} />
+            <VisibilityPicker value={audience} onChange={setAudience} />
+          </div>
+          <div className="min-w-0">
+            <PostStylePicker value={style} onChange={setStyle} />
+          </div>
         </div>
-        <LyricsPicker source={{ songId: post.song.id }} value={lyricsAt} onChange={setLyricsAt} loadPreview={async () => (await api<{ playable: { url: string } | null }>(`/api/posts/${post.id}/play`)).playable?.url ?? null} />
-        <PostStylePicker value={style} onChange={setStyle} />
-        <VisibilityPicker value={audience} onChange={setAudience} />
-        <DialogFooter>
+        <DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t border-white/10 bg-[#0d0d0f]/95 px-6 py-4 backdrop-blur sm:-mx-8 sm:-mb-8 sm:px-8">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
