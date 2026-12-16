@@ -477,3 +477,25 @@ Pendiente por decisión: CAPTCHA en el registro (Cloudflare Turnstile; requiere 
 | Insignia o chapa falsificadas desde la web | El servidor solo toma el id, comprueba que la insignia sea tuya y pone la chapa real | `hardening-v3` |
 | Derecho de acceso incompleto | La exportación incluye notas dadas, fondo del perfil, archivos del Space, tipografías y enlaces cortos | `hardening-v3` |
 | Rendimiento del fondo con vídeo o GIF | Se pinta a 1/4 y se amplía (blur 4 veces menor); el vídeo se pausa con la pestaña oculta, con «reducir movimiento» o con ahorro de datos | Revisión manual |
+
+### Estrés de Sonora v3 (`tests/stress/v3.stress.ts`)
+
+Volumen: 1 000 usuarios, 10 000 posts con enlace corto, 3 000 comentarios en un post viral y 20 000 notas. Medido en local (Postgres 18 en Docker):
+
+| Prueba | Tiempo | Límite |
+|---|---|---|
+| Sembrar 10 000 posts (cada uno genera su enlace corto) | 1,1 s | 60 s |
+| Sembrar 20 000 notas (privacidad, contador y aviso por fila) | 8,9 s | 120 s |
+| Abrir un post por su enlace corto | 12 ms | 300 ms |
+| Primera página de comentarios del post viral | 8 ms | 300 ms |
+| Dar y quitar la nota en un comentario con 1 000 notas | 11 ms | 200 ms |
+| Avisos de quien recibió miles de notas | 5 ms | 400 ms |
+| Exportar los datos de una persona | 10 ms | 2,5 s |
+| Perfil con fondo | 6 ms | 300 ms |
+
+Concurrencia: 100 notas simultáneas al mismo comentario (contador exacto), dar y quitar alternado en paralelo (contador = filas), borrar el comentario mientras llegan 50 notas, 50 publicaciones a la vez (50 enlaces distintos), 20 cambios de fondo a la vez (una fila coherente) y 50 personas escuchando el mismo estado.
+
+Escenarios inesperados: Deezer caído o devolviendo basura al escuchar un estado, GIPHY caído al poner un GIF de fondo (se conserva el fondo anterior) y una cuenta suspendida a mitad de una ráfaga de notas. En todos, cualquier fallo es un error con código conocido, nunca un error crudo.
+
+Observación: una sentencia que inserta miles de notas de golpe supera el `statement_timeout` (cada fila comprueba la privacidad y crea un aviso). En la app las notas llegan de una en una, así que no afecta; las siembras masivas van por tandas.
+
