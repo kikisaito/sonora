@@ -6,8 +6,8 @@ import { BellIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 
-/** Campana de la cabecera con el número de notificaciones sin leer (se consulta cada minuto). */
-export function NotificationsBell() {
+/** Notificaciones sin leer (se consulta cada minuto; la comparten la campana y la barra del móvil). */
+export function useUnreadCount(): number {
   const me = useMe();
   const q = useQuery({
     queryKey: ["notifications-unread"],
@@ -16,7 +16,12 @@ export function NotificationsBell() {
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   });
-  const n = q.data?.unread ?? 0;
+  return q.data?.unread ?? 0;
+}
+
+/** Campana de la cabecera con el número de notificaciones sin leer. */
+export function NotificationsBell() {
+  const n = useUnreadCount();
   return (
     <Link
       href="/notificaciones"

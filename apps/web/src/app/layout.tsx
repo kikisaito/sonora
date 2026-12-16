@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { Providers } from "@/components/app/providers";
 import { fontVariables } from "./fonts";
@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: { default: "Sonora", template: "%s | Sonora" },
   description: "Descubre música en un muro infinito: canciones, fotos y datos compartidos por la gente.",
 };
+
+/** viewport-fit=cover: la barra inferior del móvil puede respetar la zona del iPhone (safe-area). */
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#050505" };
 
 /**
  * Con CSP por nonce, el HTML se genera en cada petición (el nonce cambia

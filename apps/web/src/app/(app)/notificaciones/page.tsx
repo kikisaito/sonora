@@ -10,6 +10,7 @@ import type { NotificationView, Page } from "@/lib/types";
 import { useMe } from "@/lib/hooks";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
+import { Suggestions } from "@/components/app/suggestions";
 
 const TEXT: Record<NotificationView["kind"], string> = {
   follow: "empezó a seguirte",
@@ -104,7 +105,10 @@ export default function NotificationsPage() {
       {q.isError && <p role="alert">{errorMessage(q.error)}</p>}
       {q.isPending && <p className="text-white/65">Cargando…</p>}
       {q.isSuccess && !items.length && (
-        <p className="py-16 text-center text-white/65">Aquí verás quién te sigue y quién le da me gusta, guarda o comenta tus publicaciones.</p>
+        <>
+          <p className="pb-10 pt-12 text-center text-white/70">Aquí verás quién te sigue y quién le da me gusta, guarda o comenta tus publicaciones.</p>
+          <Suggestions />
+        </>
       )}
       <ul className="space-y-2">
         {items.map((n) =>

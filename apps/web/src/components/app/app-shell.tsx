@@ -9,6 +9,7 @@ import { authClient } from "@/lib/auth-client";
 import { isStaff, useMe } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MobileNav } from "./mobile-nav";
 import { NotificationsBell } from "./notifications-bell";
 import { PlayerBar } from "./player-bar";
 import { TermsUpdateDialog } from "./terms-update";
@@ -62,7 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen pb-28">
+    <div className="min-h-screen pb-44 md:pb-28">
       {/* WCAG 2.4.1: saltar la navegación con el teclado */}
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-black">
         Saltar al contenido
@@ -82,7 +83,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Logo compact />
             </span>
           </Link>
-          <nav aria-label="Secciones" className="flex shrink-0 items-center gap-1 rounded-full bg-white/[0.07] p-1">
+          <nav aria-label="Secciones" className="hidden shrink-0 items-center gap-1 rounded-full bg-white/[0.07] p-1 md:flex">
             {[
               { href: "/", label: "Inicio" },
               { href: "/explorar", label: "Explorar" },
@@ -104,12 +105,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/search" aria-label="Buscar" className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] md:hidden">
             <SearchIcon className="size-4" />
           </Link>
-          <Button asChild className="h-9 shrink-0 rounded-full px-3 font-semibold sm:h-10 sm:px-4 md:ml-auto">
+          <Button asChild className="hidden h-10 shrink-0 rounded-full px-4 font-semibold md:ml-auto md:inline-flex">
             <Link href="/publish">
               <PlusIcon /> <span className="hidden sm:inline">Publicar</span>
             </Link>
           </Button>
-          {account && <NotificationsBell />}
+          {account && (
+            <span className="hidden md:block">
+              <NotificationsBell />
+            </span>
+          )}
           {account && (
           <DropdownMenu>
             <DropdownMenuTrigger className="rounded-full" aria-label="Menú de la cuenta">
@@ -156,6 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
       <PlayerBar />
+      <MobileNav />
     </div>
   );
 }

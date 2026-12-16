@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { PostFeed } from "@/components/post/post-feed";
 import { Suggestions } from "@/components/app/suggestions";
+import { WelcomeSteps } from "@/components/app/welcome-steps";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TABS = [
@@ -45,6 +46,7 @@ function Home() {
         </Tabs>
       </div>
 
+      {tab === "for-you" && <WelcomeSteps />}
       {tab === "for-you" && <Suggestions />}
 
       {tab === "for-you" && (

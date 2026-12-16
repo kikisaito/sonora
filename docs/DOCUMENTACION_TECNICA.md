@@ -683,3 +683,11 @@ flowchart LR
 | Sticker de insignia | En lugar de un emoji, una de tus insignias, con su chapa |
 | Fondo del perfil | Toda la página alrededor del perfil (la tarjeta queda igual): degradado de 2–3 colores, o foto, vídeo (sin sonido) o GIF difuminados y oscurecidos a elección |
 | Rama `main` protegida | No admite force push ni borrado |
+
+### Sonora 3.1 (experiencia en el móvil)
+
+| Función | Cómo funciona |
+|---|---|
+| Barra inferior | `components/app/mobile-nav.tsx`: solo en pantallas pequeñas (`md:hidden`). Lo activo en blanco con icono negro. Respeta `env(safe-area-inset-bottom)` (el layout declara `viewportFit: "cover"`). El reproductor sube por encima en el móvil |
+| Bienvenida | `components/app/welcome-steps.tsx`: usa las consultas del perfil y del Space ya existentes; se oculta con «Ahora no» (se recuerda en el dispositivo) o al completar los tres pasos |
+
