@@ -6,10 +6,11 @@
  * Usuario) y escribe en moderation_log EN LA MISMA TRANSACCIÓN: si la
  * auditoría falla, la acción no ocurre.
  */
+import { sql } from "kysely";
 import { z } from "zod";
 import { db, withTx, type Tx } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
-import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
+import { decodeCursor, pageSize, toPage, UUID_RE, type Page } from "../../core/pagination";
 import { securityLog } from "../../core/log";
 import { rateLimit } from "../../core/rate-limit";
 import { validate } from "../../core/validate";
@@ -316,4 +317,118 @@ export async function listModerationLog(staff: Viewer, opts: { limit?: number; b
     reportId: r.report_id,
     note: r.note,
   }));
+}
+
+// ───────────────────────── Equipo de moderación ─────────────────────────
+
+export type StaffInvitationStatus = "pending" | "accepted" | "declined" | "revoked";
+
+export interface StaffMember {
+  user: UserCard;
+  /** Moderación (admin) o la cuenta dueña (dev). */
+  role: "admin" | "dev";
+  /** Sin verificación en dos pasos no puede usar el panel aunque tenga el rol. */
+  mfa: boolean;
+}
+
+export interface StaffInvitation {
+  user: UserCard;
+  status: StaffInvitationStatus;
+  createdAt: Date;
+  respondedAt: Date | null;
+}
+
+export interface StaffTeam {
+  members: StaffMember[];
+  invitations: StaffInvitation[];
+}
+
+/** Solo la cuenta dueña (dev con MFA; la BD lo vuelve a exigir al invitar). */
+function requireOwner(viewer: Viewer | null): Viewer {
+  const staff = requireStaff(viewer);
+  if (staff.role !== "dev") throw new AppError("FORBIDDEN", "Solo la cuenta dueña de Sonora gestiona el equipo");
+  return staff;
+}
+
+const usernameInput = z.string().regex(/^@?[a-z0-9_.]{3,30}$/i, "Usuario no válido").transform((u) => u.replace(/^@/, "").toLowerCase());
+
+/** Equipo actual e invitaciones (para el panel de la cuenta dueña). */
+export async function staffTeam(viewer: Viewer | null): Promise<StaffTeam> {
+  requireOwner(viewer);
+  const [members, invitations] = await Promise.all([
+    db().selectFrom("users").select(["id", "role", "two_factor_enabled"]).where("role", "in", ["admin", "dev"]).where("status", "=", "active").orderBy("role", "desc").execute(),
+    db().selectFrom("staff_invitations").select(["user_id", "status", "created_at", "responded_at"]).where("status", "in", ["pending", "declined"]).orderBy("created_at", "desc").limit(50).execute(),
+  ]);
+  const cards = await getUserCards([...members.map((m) => m.id), ...invitations.map((i) => i.user_id)]);
+  return {
+    members: members.flatMap((m) => (cards.has(m.id) ? [{ user: cards.get(m.id)!, role: m.role as "admin" | "dev", mfa: m.two_factor_enabled }] : [])),
+    invitations: invitations.flatMap((i) =>
+      cards.has(i.user_id) ? [{ user: cards.get(i.user_id)!, status: i.status as StaffInvitationStatus, createdAt: i.created_at, respondedAt: i.responded_at }] : [],
+    ),
+  };
+}
+
+/**
+ * Invita a alguien a moderar. Le llega un aviso para aceptar o rechazar; el rol
+ * solo cambia si acepta. Invitar otra vez a quien rechazó vuelve a avisarle.
+ */
+export async function inviteModerator(viewer: Viewer | null, username: string): Promise<StaffTeam> {
+  const owner = requireOwner(viewer);
+  const u = validate(usernameInput, username);
+  await rateLimit("staff.team", owner.id);
+  const target = await db().selectFrom("users").select(["id", "role"]).where("username", "=", u).where("status", "=", "active").executeTakeFirst();
+  if (!target) throw new AppError("NOT_FOUND", "No hay nadie con ese @usuario");
+  if (target.role !== "user") throw new AppError("CONFLICT", "Esa persona ya es parte del equipo");
+  try {
+    await db()
+      .insertInto("staff_invitations")
+      .values({ user_id: target.id, invited_by: owner.id, status: "pending" })
+      .onConflict((oc) => oc.column("user_id").doUpdateSet({ invited_by: owner.id, status: "pending", created_at: sql`now()`, responded_at: null }))
+      .execute();
+  } catch (e) {
+    throw fromDbError(e);
+  }
+  securityLog("info", "staff_invited", { actorId: owner.id, userId: target.id });
+  return staffTeam(owner);
+}
+
+/** Quita a alguien del equipo (vuelve a ser usuario) o retira su invitación pendiente. */
+export async function removeFromTeam(viewer: Viewer | null, userId: string): Promise<StaffTeam> {
+  const owner = requireOwner(viewer);
+  if (!UUID_RE.test(userId)) throw new AppError("NOT_FOUND", "Persona no encontrada");
+  if (userId === owner.id) throw new AppError("VALIDATION", "No puedes quitarte a ti");
+  await rateLimit("staff.team", owner.id);
+  await withTx(async (tx) => {
+    await tx.updateTable("staff_invitations").set({ status: "revoked", responded_at: sql`now()` }).where("user_id", "=", userId).where("status", "=", "pending").execute();
+    const u = await tx.selectFrom("users").select("role").where("id", "=", userId).executeTakeFirst();
+    if (u?.role === "admin") {
+      await tx.updateTable("users").set({ role: "user" }).where("id", "=", userId).execute();
+      await audit(tx, owner, "change_role", { userId, note: "admin → user: salió del equipo" });
+    }
+  });
+  securityLog("info", "staff_removed", { actorId: owner.id, userId });
+  return staffTeam(owner);
+}
+
+/** Responder a mi invitación: aceptar me da el rol de moderación; rechazar no cambia nada. */
+export async function respondStaffInvitation(viewer: Viewer, accept: boolean): Promise<{ role: Role }> {
+  const me = requireViewer(viewer);
+  await rateLimit("interaction", me.id);
+  const pending = await db().selectFrom("staff_invitations").select("invited_by").where("user_id", "=", me.id).where("status", "=", "pending").executeTakeFirst();
+  if (!pending) throw new AppError("NOT_FOUND", "Esta invitación ya no está disponible");
+  if (accept) {
+    const ok = await withTx(async (tx) => {
+      const { rows } = await sql<{ ok: boolean }>`select accept_staff_invitation(${me.id}) as ok`.execute(tx);
+      if (!rows[0]?.ok) return false;
+      // Queda en la auditoría como un cambio de rol hecho por quien invitó
+      if (pending.invited_by) await audit(tx, { ...me, id: pending.invited_by, role: "dev" }, "change_role", { userId: me.id, note: "user → admin: aceptó la invitación a moderar" });
+      return true;
+    });
+    if (!ok) throw new AppError("CONFLICT", "No se pudo aceptar: tu cuenta ya tiene otro rol");
+    securityLog("info", "staff_invitation_accepted", { userId: me.id });
+    return { role: "admin" };
+  }
+  await db().updateTable("staff_invitations").set({ status: "declined", responded_at: sql`now()` }).where("user_id", "=", me.id).where("status", "=", "pending").execute();
+  securityLog("info", "staff_invitation_declined", { userId: me.id });
+  return { role: me.role };
 }

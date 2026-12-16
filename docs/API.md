@@ -137,6 +137,15 @@ Al publicar (`POST /api/posts`), `previewStartSec` (0–25) indica desde qué se
 | `PUT /api/me/space` | Una ficha `photo` puede llevar `gifId` en lugar de `mediaId` |
 | `GET /api/config` | Incluye `gifs: true` si hay clave de GIPHY |
 
+## Equipo de moderación
+
+| Método y ruta | Qué hace |
+|---------------|----------|
+| `GET /api/staff/team` | Equipo (rol y si tiene MFA) e invitaciones; solo la cuenta dueña |
+| `POST /api/staff/team` | Invitar a moderar: `{ username }`. Le llega un aviso `staff_invite` |
+| `DELETE /api/staff/team?userId=` | Retirar la invitación pendiente o quitar el rol de moderación |
+| `POST /api/me/staff-invitation` | Responder a mi invitación: `{ accept }`. Aceptar da el rol `admin` |
+
 ## Menciones
 
 | Método y ruta | Qué hace |

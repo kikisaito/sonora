@@ -39,7 +39,7 @@ export type ModerationAction = "change_role" | "delete_post" | "dismiss_report" 
 
 export type MusicProvider = "deezer" | "itunes";
 
-export type NotificationKind = "badge" | "comment" | "follow" | "follow_accepted" | "follow_request" | "like" | "mention" | "save";
+export type NotificationKind = "badge" | "comment" | "follow" | "follow_accepted" | "follow_request" | "like" | "mention" | "save" | "staff_invite";
 
 export type PgbossJobState = "active" | "cancelled" | "completed" | "created" | "failed" | "retry";
 
@@ -652,6 +652,14 @@ export interface SpaceMedia {
   width: number | null;
 }
 
+export interface StaffInvitations {
+  created_at: Generated<Timestamp>;
+  invited_by: string | null;
+  responded_at: Timestamp | null;
+  status: Generated<string>;
+  user_id: string;
+}
+
 export interface StorageDeletions {
   path: string;
   queued_at: Generated<Timestamp>;
@@ -829,6 +837,7 @@ export interface DB {
   song_lyrics: SongLyrics;
   songs: Songs;
   space_media: SpaceMedia;
+  staff_invitations: StaffInvitations;
   storage_deletions: StorageDeletions;
   two_factors: TwoFactors;
   user_artist_affinity: UserArtistAffinity;

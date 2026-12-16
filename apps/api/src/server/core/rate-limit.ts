@@ -37,6 +37,8 @@ export const LIMITS = {
   "staff.metrics": { max: 20, windowSec: 60 },
   /** Dar o quitar insignias a mano. */
   "staff.badges": { max: 60, windowSec: 3600 },
+  /** Invitar a moderar o quitar a alguien del equipo. */
+  "staff.team": { max: 30, windowSec: 3600 },
 } as const;
 
 export type LimitName = keyof typeof LIMITS;

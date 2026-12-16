@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import type { DayCount, GrantedBadge, GrantedBadges, NewMember, Page, StaffMetrics } from "@/lib/types";
+import type { DayCount, GrantedBadge, GrantedBadges, NewMember, Page, StaffMetrics, StaffTeam } from "@/lib/types";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { UserPicker } from "@/components/app/user-picker";
 import { Button } from "@/components/ui/button";
@@ -205,6 +205,113 @@ export function BadgeGrants() {
             );
           })}
         </ul>
+      )}
+    </div>
+  );
+}
+
+const INVITE_STATUS: Record<StaffTeam["invitations"][number]["status"], string> = {
+  pending: "Esperando respuesta",
+  declined: "Rechazó la invitación",
+  accepted: "Aceptó",
+  revoked: "Retirada",
+};
+
+/**
+ * Equipo de moderación: invitar a alguien (le llega un aviso para aceptar o
+ * rechazar) y quitar a quien ya está. Moderación revisa reportes y ARCO.
+ */
+export function TeamPanel() {
+  const qc = useQueryClient();
+  const [username, setUsername] = useState("");
+  const [busy, setBusy] = useState(false);
+  const q = useQuery({ queryKey: ["staff-team"], queryFn: () => api<StaffTeam>("/api/staff/team") });
+
+  async function run(p: Promise<StaffTeam>, ok: string) {
+    setBusy(true);
+    try {
+      qc.setQueryData(["staff-team"], await p);
+      toast.success(ok);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const invite = (name: string) =>
+    void run(api<StaffTeam>("/api/staff/team", { method: "POST", body: { username: name.trim().replace(/^@/, "") } }), "Invitación enviada: le llegará un aviso para aceptar o rechazar").then(() => setUsername(""));
+  const remove = (id: string, ok: string) => void run(api<StaffTeam>(`/api/staff/team?userId=${encodeURIComponent(id)}`, { method: "DELETE" }), ok);
+
+  return (
+    <div className="space-y-6">
+      <p className="text-sm text-white/65">
+        Quien esté en Moderación puede revisar reportes y solicitudes ARCO. No es una insignia: es un permiso. La persona decide si acepta y necesita la verificación en dos pasos para usar el panel.
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (username.trim()) invite(username);
+        }}
+        className="flex max-w-md gap-2"
+      >
+        <UserPicker value={username} onChange={setUsername} onPick={(u) => invite(u.username)} label="Invitar a moderar" placeholder="@usuario a invitar" />
+        <Button type="submit" disabled={busy || !username.trim()}>
+          Invitar
+        </Button>
+      </form>
+      {q.isError && <p role="alert">{errorMessage(q.error)}</p>}
+      {q.data && (
+        <>
+          <section className="space-y-2">
+            <h3 className="font-display text-xl">Equipo</h3>
+            <ul className="space-y-2">
+              {q.data.members.map((m) => (
+                <li key={m.user.id} className="glass flex items-center gap-3 rounded-[22px] p-3">
+                  <UserAvatar name={m.user.displayName} url={m.user.avatarUrl} size={36} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold">{m.user.displayName}</div>
+                    <div className="text-xs text-white/65">
+                      @{m.user.username}. {m.role === "dev" ? "Cuenta dueña" : "Moderación"}
+                      {!m.mfa && ". Le falta activar la verificación en dos pasos"}
+                    </div>
+                  </div>
+                  {m.role === "admin" && (
+                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => remove(m.user.id, `${m.user.displayName} ya no está en Moderación`)}>
+                      Quitar
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+          {q.data.invitations.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="font-display text-xl">Invitaciones</h3>
+              <ul className="space-y-2">
+                {q.data.invitations.map((i) => (
+                  <li key={i.user.id} className="glass flex items-center gap-3 rounded-[22px] p-3">
+                    <UserAvatar name={i.user.displayName} url={i.user.avatarUrl} size={36} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-semibold">{i.user.displayName}</div>
+                      <div className="text-xs text-white/65">
+                        @{i.user.username}. {INVITE_STATUS[i.status]}
+                      </div>
+                    </div>
+                    {i.status === "pending" ? (
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => remove(i.user.id, "Invitación retirada")}>
+                        Retirar
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => invite(i.user.username)}>
+                        Invitar otra vez
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
     </div>
   );

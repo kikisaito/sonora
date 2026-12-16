@@ -506,3 +506,12 @@ Dueño: módulo `privacy`. Detalle y justificación en [CUMPLIMIENTO.md](CUMPLIM
 | `post_mentions` | Trigger `post_mentions_mutuals`: solo a alguien que se sigue mutuamente con el autor del post; nunca a uno mismo | |
 | `comment_mentions` (`comment_id`, `start_offset`, `length`, `mentioned_user_id`) | Igual que en los posts (`comment_mentions_mutuals`). Al insertar, aviso `mention` con `comment_id` si la persona puede ver el post | PK `(comment_id, start_offset)`, `comment_mentions_user` |
 | `notifications` | `comment_id` se admite en `comment` y `mention`. Únicos: me gusta y guardado, uno por post; mención en el post, una por autor; mención en comentario, una por comentario | `notifications_once_post_mention`, `notifications_once_comment_mention` |
+
+## 17. Equipo de moderación (migración 0029)
+
+| Tabla / función | Reglas |
+|-----------------|--------|
+| `staff_invitations` (`user_id`, `invited_by`, `status`, `created_at`, `responded_at`) | `status` ∈ pending, accepted, declined, revoked. Al invitar, `staff_invitations_check` exige que quien invita sea dev con MFA y que la persona sea una cuenta activa con rol user. `staff_invitations_notify` crea el aviso `staff_invite` y lo quita al responder o retirar |
+| `accept_staff_invitation(p_user)` | Solo con una invitación pendiente: la marca aceptada y pasa el rol de user a admin (nunca a dev) |
+
+Las insignias no dan permisos: revisar reportes y solicitudes ARCO es del rol `admin` (Moderación), que además exige verificación en dos pasos (`is_staff`).

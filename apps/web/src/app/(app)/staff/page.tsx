@@ -12,7 +12,7 @@ import { PostCard } from "@/components/post/post-card";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BadgeGrants, MetricsPanel } from "@/components/staff/owner-panel";
+import { BadgeGrants, MetricsPanel, TeamPanel } from "@/components/staff/owner-panel";
 
 const REASON: Record<string, string> = { spam: "Spam", offensive: "Contenido ofensivo", impersonation: "Suplantación" };
 
@@ -153,7 +153,7 @@ export default function StaffPage() {
   const me = useMe();
   // Métricas e insignias: solo la cuenta dueña (rol dev); la API lo vuelve a comprobar
   const owner = me.data?.role === "dev";
-  const [tab, setTab] = useState<"metrics" | "badges" | "reports" | "arco" | "log" | null>(null);
+  const [tab, setTab] = useState<"metrics" | "badges" | "team" | "reports" | "arco" | "log" | null>(null);
   const current = tab ?? (owner ? "metrics" : "reports");
   if (!isStaff(me.data)) return <p className="py-16 text-center text-muted-foreground">Solo para el equipo de moderación.</p>;
   if (me.data?.mustEnableMfa) {
@@ -170,6 +170,7 @@ export default function StaffPage() {
         <TabsList className="flex-wrap">
           {owner && <TabsTrigger value="metrics">Métricas</TabsTrigger>}
           {owner && <TabsTrigger value="badges">Insignias</TabsTrigger>}
+          {owner && <TabsTrigger value="team">Equipo</TabsTrigger>}
           <TabsTrigger value="reports">Reportes pendientes</TabsTrigger>
           <TabsTrigger value="arco">Solicitudes ARCO</TabsTrigger>
           <TabsTrigger value="log">Registro de auditoría</TabsTrigger>
@@ -179,6 +180,8 @@ export default function StaffPage() {
         <MetricsPanel />
       ) : current === "badges" ? (
         <BadgeGrants />
+      ) : current === "team" ? (
+        <TeamPanel />
       ) : current === "reports" ? (
         <Reports />
       ) : current === "arco" ? (

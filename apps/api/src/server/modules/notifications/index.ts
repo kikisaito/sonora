@@ -12,7 +12,7 @@ import { badgeLabel } from "../badges";
 import { getUserCards, type UserCard } from "../users";
 
 /** "reply": alguien respondió a tu comentario (en la BD es un "comment" cuyo comentario responde a uno tuyo). */
-export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "comment_mention" | "badge";
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "comment_mention" | "badge" | "staff_invite";
 
 export interface NotificationView {
   id: string;

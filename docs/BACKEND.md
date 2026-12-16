@@ -340,6 +340,9 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 - Chapas: cada insignia se muestra con una chapa del catálogo fijo `CHAPAS` (archivos en `apps/web/public/chapas/`, sin marcas ni personas reales). `setBadgeArt` solo acepta ids del catálogo y solo para insignias que la persona tiene.
 - En un perfil privado que no sigues solo salen las de rol y las otorgadas.
 
+### Equipo de moderación (migración 0029)
+`moderation`: `staffTeam`, `inviteModerator`, `removeFromTeam` (solo la cuenta dueña, límite `staff.team`) y `respondStaffInvitation`. Aceptar llama a `accept_staff_invitation` y queda en `moderation_log` como `change_role`; quitar del equipo también. Los permisos son del rol, no de las insignias; la insignia «Moderación» aparece sola con el rol.
+
 ### Menciones entre personas que se siguen (migración 0028)
 `social.mutualsAmong(userId, ids)` decide a quién se puede mencionar (seguimiento aceptado en los dos sentidos) y `social.listMentionable` alimenta el menú de la web. `posts` (descripción) y `comments` (cuerpo, tabla `comment_mentions`, dueño `comments`) solo enlazan a esas personas; el resto queda como texto. La BD lo vuelve a exigir con `mentions_require_mutuals`.
 

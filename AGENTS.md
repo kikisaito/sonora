@@ -98,7 +98,7 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 | `feed` | Explorar, Siguiendo, Para ti (sesiones) | feed_sessions, feed_session_items, post_impressions |
 | `reco` | Afinidades, similitud, ranking, sugerencias | user_*_affinity, user_similarity, pymk_*, reco_queue |
 | `search` | Búsqueda global | — |
-| `moderation` | Reportes, acciones del staff, auditoría | reports, moderation_log |
+| `moderation` | Reportes, acciones del staff, auditoría, invitaciones a moderar | reports, moderation_log, staff_invitations |
 | `space` | Space del perfil (mosaico de canciones, álbumes, artistas, fotos, GIFs, vídeos, notas y encabezados, con ancho, alto y color) y estado de 24 h | profile_tiles, profile_status, space_media |
 | `mail` | Correos (API de Resend o SMTP) | — |
 | `privacy` | Consentimientos, preferencias, exportación y ARCO | consent_records, privacy_preferences, arco_requests |

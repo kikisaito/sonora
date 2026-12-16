@@ -489,7 +489,7 @@ export interface CommentView {
   canDelete: boolean;
 }
 
-export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "comment_mention" | "badge";
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "comment_mention" | "badge" | "staff_invite";
 
 /** GET /api/me/notifications */
 export interface NotificationView {
@@ -519,3 +519,14 @@ export interface LyricsView {
   source: "LRCLIB";
   sourceUrl: string;
 }
+
+// ───────────────────────── Equipo de moderación ─────────────────────────
+
+export type StaffInvitationStatus = "pending" | "accepted" | "declined" | "revoked";
+
+/** GET /api/staff/team (solo la cuenta dueña) */
+export interface StaffTeam {
+  members: { user: UserCard; role: "admin" | "dev"; mfa: boolean }[];
+  invitations: { user: UserCard; status: StaffInvitationStatus; createdAt: IsoDate; respondedAt: IsoDate | null }[];
+}
+

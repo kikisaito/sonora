@@ -330,11 +330,14 @@ function AdjustTile({ draft, onClose, onChange }: { draft: Draft | null; onClose
   );
 }
 
+/** Curva suave (sale rápido y frena despacio) para todo el movimiento del editor. */
+const GLIDE = { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
+
 /** La ficha soltada aterriza en su hueco con suavidad. */
 function land(el: HTMLElement) {
   const from = el.style.translate || "0px 0px";
   el.style.translate = "";
-  el.animate([{ translate: from }, { translate: "0px 0px" }], { duration: 220, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+  el.animate([{ translate: from }, { translate: "0px 0px" }], GLIDE);
 }
 
 /** Space de un perfil: se ve como mosaico; su dueño puede agregar y editar. */
@@ -397,10 +400,12 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
     els.current.forEach((el, k) => {
       const p = prev.get(k);
       if (!p) return;
+      // Si iba a medio deslizarse, se parte de donde se veía (p) y no hay saltos
+      el.getAnimations().forEach((a) => a.cancel());
       const r = el.getBoundingClientRect();
       const dx = p.left - r.left;
       const dy = p.top - r.top;
-      if (dx || dy) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }], GLIDE);
     });
   }, [drafts]);
 
@@ -435,15 +440,27 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
     if (e.button !== 0 || (e.target as HTMLElement).closest("button, [data-resize]")) return;
     const el = e.currentTarget;
     const r = el.getBoundingClientRect();
+    el.getAnimations().forEach((a) => a.cancel());
     el.setPointerCapture(e.pointerId);
     drag.current = { key, dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, over: null };
     setDragKey(key);
   }
+  const frame = useRef(0);
   function onDragMove(e: React.PointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (!d) return;
     d.x = e.clientX;
     d.y = e.clientY;
+    // Un solo cálculo por fotograma, aunque el ratón mande más eventos
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      dragFrame();
+    });
+  }
+  function dragFrame() {
+    const d = drag.current;
+    if (!d) return;
     follow();
     // ¿Sobre qué ficha está? Solo cuenta su parte central (evita que tiemble entre dos)
     let target: string | null = null;
@@ -452,12 +469,14 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
       const r = el.getBoundingClientRect();
       const ix = r.width * 0.2;
       const iy = r.height * 0.2;
-      if (e.clientX > r.left + ix && e.clientX < r.right - ix && e.clientY > r.top + iy && e.clientY < r.bottom - iy) target = k;
+      if (d.x > r.left + ix && d.x < r.right - ix && d.y > r.top + iy && d.y < r.bottom - iy) target = k;
     });
     if (target && target !== d.over) reorder(d.key, target);
     d.over = target;
   }
   function onDragEnd() {
+    if (frame.current) cancelAnimationFrame(frame.current);
+    frame.current = 0;
     const d = drag.current;
     const el = d && els.current.get(d.key);
     if (el) land(el);
@@ -557,8 +576,8 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
                 onPointerUp={onDragEnd}
                 onPointerCancel={onDragEnd}
                 onKeyDown={(e) => onTileKey(e, i, d)}
-                className={`relative touch-none select-none rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${d.view.kind === "header" ? "" : spanClass(d.view)} ${
-                  dragging ? "z-30 cursor-grabbing scale-[1.03] shadow-[0_30px_70px_-20px_rgb(0_0_0/0.9)]" : "cursor-grab"
+                className={`relative touch-none select-none rounded-[22px] outline-none transition-[scale,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:ring-2 focus-visible:ring-white/70 ${d.view.kind === "header" ? "" : spanClass(d.view)} ${
+                  dragging ? "z-30 cursor-grabbing scale-[1.04] shadow-[0_34px_80px_-24px_rgb(0_0_0/0.95)]" : "cursor-grab"
                 }`}
               >
                 <div className={`pointer-events-none h-full ${dragging ? "opacity-95" : "opacity-90"}`}>

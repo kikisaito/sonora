@@ -1,8 +1,9 @@
 "use client";
 
 import { timeAgo } from "@/lib/time";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "@/lib/api";
 import type { NotificationView, Page } from "@/lib/types";
@@ -21,6 +22,7 @@ const TEXT: Record<NotificationView["kind"], string> = {
   mention: "te mencionó en una publicación",
   comment_mention: "te mencionó en un comentario",
   badge: "",
+  staff_invite: "te invitó a ser parte de Moderación de Sonora",
 };
 
 
@@ -30,6 +32,51 @@ function href(n: NotificationView, me: string | null | undefined): string {
   if (n.kind === "follow_request") return "/settings";
   if (n.post) return `/p/${n.post.id}${n.kind === "comment" || n.kind === "reply" || n.kind === "comment_mention" ? "#comentarios" : ""}`;
   return n.actor ? `/u/${n.actor.username}` : "/";
+}
+
+/**
+ * Invitación a moderar: se decide aquí mismo. Al aceptar, la persona pasa a
+ * Moderación (reportes y solicitudes ARCO), con verificación en dos pasos.
+ */
+function StaffInvite({ n }: { n: NotificationView }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  async function respond(accept: boolean) {
+    setBusy(true);
+    try {
+      await api("/api/me/staff-invitation", { method: "POST", body: { accept } });
+      toast.success(accept ? "Ya eres parte de Moderación. Activa la verificación en dos pasos en Ajustes para usar el panel." : "Invitación rechazada");
+      await Promise.all([qc.invalidateQueries({ queryKey: ["notifications"] }), qc.invalidateQueries({ queryKey: ["me"] }), qc.invalidateQueries({ queryKey: ["notifications-unread"] })]);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="rounded-2xl bg-white/[0.07] p-4 ring-1 ring-white/15">
+      <div className="flex items-center gap-3">
+        {n.actor && <UserAvatar name={n.actor.displayName} url={n.actor.avatarUrl} size={42} />}
+        <div className="min-w-0 flex-1 text-sm">
+          <p>
+            <span className="font-semibold">{n.actor?.displayName}</span> {TEXT.staff_invite}.
+          </p>
+          <p className="mt-1 text-white/65">
+            Podrás revisar reportes y solicitudes ARCO (acceso, rectificación, cancelación y oposición de datos). Necesitarás la verificación en dos pasos.
+          </p>
+          <p className="mt-0.5 text-xs text-white/55">{timeAgo(n.createdAt)}</p>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2 pl-[54px]">
+        <Button size="sm" disabled={busy} onClick={() => void respond(true)}>
+          Aceptar
+        </Button>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => void respond(false)}>
+          Rechazar
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export default function NotificationsPage() {
@@ -59,7 +106,12 @@ export default function NotificationsPage() {
         <p className="py-16 text-center text-white/65">Aquí verás quién te sigue y quién le da me gusta, guarda o comenta tus publicaciones.</p>
       )}
       <ul className="space-y-2">
-        {items.map((n) => (
+        {items.map((n) =>
+          n.kind === "staff_invite" ? (
+            <li key={n.id}>
+              <StaffInvite n={n} />
+            </li>
+          ) : (
           <li key={n.id}>
             <Link href={href(n, me?.username)} className={`flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-white/10 ${n.read ? "" : "bg-white/[0.07]"}`}>
               {n.badge ? (
@@ -88,7 +140,8 @@ export default function NotificationsPage() {
               {!n.read && <span aria-hidden className="size-2 shrink-0 rounded-full bg-white" />}
             </Link>
           </li>
-        ))}
+          ),
+        )}
       </ul>
       {q.hasNextPage && (
         <div className="mt-4 text-center">
