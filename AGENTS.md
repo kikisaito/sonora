@@ -139,7 +139,7 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **Tipos globales de Next (`LayoutProps`, `PageProps`)** solo existen después de `next build`/`next typegen`; en CI el typecheck va antes, así que tipa las props a mano.
 - **Docker construye la ÚLTIMA etapa** por defecto: la de la app debe ir al final del Dockerfile.
 - **`env()` se guarda en caché**: para probar otra configuración usa `vi.stubEnv` + `resetEnvCache()`.
-- **Windows puede bloquear `dbmate.exe`** (Control de aplicaciones). No lo desactives: aplica las migraciones locales con `psql` dentro del contenedor (sección `migrate:up` en una transacción y la versión en `schema_migrations`) y ejecuta las pruebas con `npx vitest run`.
+- **Windows puede bloquear `dbmate.exe`** (Control de aplicaciones). No lo desactives: aplica las migraciones locales con `bash scripts/migrar-docker.sh <contenedor> <bd> apps/api/db/migrations` (psql dentro del contenedor, sección `migrate:up` en una transacción y la versión en `schema_migrations`) y ejecuta las pruebas con `npx vitest run`.
 - **Tipografías del usuario**: el catálogo vive en `core/fonts.ts` (API), `is_font()` (BD) y `lib/fonts.ts` (web); si añades una, van las tres. next/font exige las opciones **literales** (sin `...spread`) y las clases `.font-u-*` van **fuera de las capas** de CSS para ganar a `font-display`.
 - **`ON DELETE SET NULL` dispara los triggers `BEFORE UPDATE`** de la tabla que referencia: si ese trigger exige el valor, bloquea el borrado del padre. Deja pasar ese caso (`OLD` con valor, `NEW` sin él).
 - **Valores nuevos de un enum en la misma migración**: no se pueden usar como literal en esa transacción (ni en un índice parcial). En un CHECK usa `kind::text IN (...)`.
