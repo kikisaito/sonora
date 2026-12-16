@@ -9,7 +9,7 @@ import { addComment, likeComment, listComments } from "@/server/modules/comments
 import { listNotifications } from "@/server/modules/notifications";
 import { editPost, getPost, resolvePostId } from "@/server/modules/posts";
 import { getSpace, saveSpace, setBackdrop, setStatus, statusPlayable } from "@/server/modules/space";
-import { avatarImage, getProfileByUsername as getProfile, setAvatar, updateProfile } from "@/server/modules/users";
+import { avatarImage, getProfileByUsername as getProfile, publicAvatarPng, publicCard, setAvatar, setPrivacy, updateProfile } from "@/server/modules/users";
 import { testImage } from "../helpers/images";
 import { resetDb } from "../helpers/db";
 import { expectAppError } from "../helpers/expect";
@@ -217,6 +217,26 @@ describe("foto de Google para compartir", () => {
     expect(img?.subarray(8, 12).toString("ascii")).toBe("WEBP");
     await db().updateTable("users").set({ avatar_path: "https://evil.example.com/x.png" }).where("id", "=", eva.id).execute().catch(() => undefined);
     expect(await avatarImage(beto, eva.username)).toBeNull();
+  });
+});
+
+describe("tarjeta pública para la vista previa de /@usuario", () => {
+  it("solo de perfiles públicos y activos, con nombre y foto en PNG", async () => {
+    const ana = await createUser();
+    await setAvatar(ana, await testImage(300, 300));
+    expect(await publicCard(ana.username, "1.2.3.4")).toEqual({ username: ana.username, displayName: ana.username, hasAvatar: true });
+    const png = await publicAvatarPng(ana.username, "1.2.3.4");
+    expect(png?.subarray(1, 4).toString("ascii")).toBe("PNG");
+  });
+
+  it("un perfil privado, suspendido o inexistente no enseña nada", async () => {
+    const [priv, sus] = await Promise.all([createUser(), createUser()]);
+    await setPrivacy(priv, true);
+    await db().updateTable("users").set({ status: "suspended", suspended_at: new Date() }).where("id", "=", sus.id).execute();
+    for (const u of [priv.username, sus.username, "nadie_existe", "../x"]) {
+      await expectAppError(publicCard(u, "1.2.3.4"), ["NOT_FOUND"]);
+      await expectAppError(publicAvatarPng(u, "1.2.3.4"), ["NOT_FOUND"]);
+    }
   });
 });
 

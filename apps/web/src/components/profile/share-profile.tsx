@@ -62,11 +62,12 @@ export function ShareProfileDialog({ profile, open, onOpenChange }: { profile: P
       // el enlace va también impreso en la imagen y copiado, listo para pegar
       await navigator.clipboard?.writeText(url).catch(() => undefined);
       if (canShare && navigator.canShare?.({ files: [file] })) {
-        toast.success("Enlace copiado: pégalo junto a la imagen (en Instagram, con el sticker de enlace)");
-        // Sin el campo `url`: en iPhone, si va junto a la imagen, varias apps
-        // (Instagram) se quedan solo con el enlace y descartan la imagen. El
-        // enlace va en el texto, impreso en la imagen y copiado.
-        await navigator.share({ files: [file], text: `${text}\n${url}` });
+        // Solo la imagen: en iPhone, si va con un enlace (en el texto o aparte),
+        // Instagram se queda con el enlace y descarta la imagen. El enlace va
+        // impreso en la imagen, copiado, y se ofrece mandarlo después: al
+        // pegarlo, su vista previa ya muestra la foto y el nombre.
+        await navigator.share({ files: [file] });
+        toast("¿Mandas también el enlace?", { action: { label: "Compartir enlace", onClick: () => void navigator.share({ url }).catch(() => undefined) }, duration: 10_000 });
         return;
       }
       const a = document.createElement("a");

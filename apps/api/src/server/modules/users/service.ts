@@ -9,7 +9,7 @@ import type { Viewer } from "../../core/viewer";
 import { revokeUserSessions } from "../auth";
 import { getSong, type SongInfo } from "../catalog";
 import { awardBadges, badgesFor, type Badge } from "../badges";
-import { discardUpload, publicUrl, publicUrls, readAvatar, uploadImage } from "../media";
+import { avatarPng, discardUpload, publicUrl, publicUrls, readAvatar, uploadImage } from "../media";
 import { recordConsents, type RequestMeta } from "../privacy";
 import { onboardingSchema, profileUpdateSchema, TERMS_VERSION, usernameSchema, type OnboardingInput, type ProfileUpdateInput } from "./schemas";
 
@@ -370,3 +370,32 @@ export async function avatarImage(viewer: Viewer, username: string): Promise<Buf
   if (!u) throw new AppError("NOT_FOUND", "Perfil no encontrado");
   return u.avatar_path ? readAvatar(u.avatar_path) : null;
 }
+
+/**
+ * Tarjeta pública mínima de un perfil (nombre, @usuario y si tiene foto) para la
+ * vista previa de los enlaces que se comparten (/@usuario). Sin sesión, así que
+ * solo de cuentas activas y PÚBLICAS; un perfil privado no enseña nada (404).
+ * Límite por IP (las redes piden la vista previa una vez por enlace).
+ */
+export async function publicCard(username: string, ip: string | null): Promise<{ username: string; displayName: string; hasAvatar: boolean }> {
+  if (!/^[a-z0-9_.]{3,30}$/i.test(String(username))) throw new AppError("NOT_FOUND", "Perfil no encontrado");
+  await rateLimit("feed", `ip:${ip ?? "desconocida"}`);
+  const u = await db()
+    .selectFrom("users")
+    .select(["username", "display_name", "avatar_path"])
+    .where("username", "=", username)
+    .where("status", "=", "active")
+    .where("is_private", "=", false)
+    .where("onboarding_completed_at", "is not", null)
+    .executeTakeFirst();
+  if (!u) throw new AppError("NOT_FOUND", "Perfil no encontrado");
+  return { username: u.username!, displayName: u.display_name, hasAvatar: Boolean(u.avatar_path) };
+}
+
+/** La foto de un perfil PÚBLICO en PNG para la vista previa. null si no tiene. */
+export async function publicAvatarPng(username: string, ip: string | null): Promise<Buffer | null> {
+  await publicCard(username, ip);
+  const u = await db().selectFrom("users").select("avatar_path").where("username", "=", username).executeTakeFirst();
+  return u?.avatar_path ? avatarPng(u.avatar_path) : null;
+}
+

@@ -389,6 +389,13 @@ export async function readAvatar(path: string): Promise<Buffer | null> {
   return bytes.length <= 3 * 1024 * 1024 && sniffImageType(bytes) === "webp" ? bytes : null;
 }
 
+/** La foto de perfil en PNG de 400 × 400 (para la vista previa de los enlaces, que no siempre admiten WebP). */
+export async function avatarPng(path: string): Promise<Buffer | null> {
+  const webp = await readAvatar(path);
+  if (!webp) return null;
+  return sharp(webp).resize(400, 400, { fit: "cover" }).png({ compressionLevel: 8 }).toBuffer();
+}
+
 /** Firma varias rutas a la vez (mantiene el orden). */
 export function publicUrls(paths: (string | null | undefined)[]): Promise<(string | null)[]> {
   return Promise.all(paths.map((p) => publicUrl(p)));

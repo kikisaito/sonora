@@ -5,6 +5,8 @@
  */
 export {
   avatarImage,
+  publicCard,
+  publicAvatarPng,
   getUserCards,
   getProfileByUsername,
   getProfileById,
