@@ -1,6 +1,6 @@
 # Sonora — Stack tecnológico
 
-> Versión 0.1 · 12/12/2026
+> Versión 0.1 · 12/12/2026 · **16/12/2026:** el alojamiento ya está elegido: la web en Vercel y la API, el worker, Postgres y el almacenamiento S3 en Railway; el correo sale por la API HTTP de Resend (Railway bloquea el SMTP). Ver [ARQUITECTURA.md](ARQUITECTURA.md).
 > Criterio: primero se desarrolla en local y el alojamiento se elige después. Por eso cada pieza externa se usa a través de un **protocolo estándar** (Postgres, S3, SMTP), para poder cambiar de proveedor sin reescribir código.
 
 ## 1. Decisiones

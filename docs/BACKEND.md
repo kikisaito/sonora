@@ -1,6 +1,6 @@
 # Sonora — Arquitectura del backend
 
-> Versión 0.2 · 12/12/2026 · Todos los módulos del backend implementados y probados (91 pruebas)
+> Versión 0.3 · 16/12/2026 · 21 módulos implementados y probados (359 pruebas de la API, más 25 de estrés). La versión 0.2 (12/12) tenía 91
 > Complementa [REQUISITOS.md](REQUISITOS.md), [DISENO_BD.md](DISENO_BD.md) y [STACK.md](STACK.md).
 >
 > **13/12/2026:** el backend es ahora la app `apps/api` del monorepo; todas las rutas de este documento (`src/...`, `db/...`, `tests/...`) son relativas a `apps/api`. La web es una app aparte que solo usa HTTP. Visión completa y reglas de capas: [ARQUITECTURA.md](ARQUITECTURA.md).
@@ -211,14 +211,16 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 **API:** `sendVerificationEmail`, `sendWelcomeEmail`, `sendPasswordResetEmail`. Las plantillas son HTML simple en `templates.ts` (se descartó React Email: para 3 correos no compensaba la dependencia). Las pruebas leen la bandeja de Mailpit.
 
 - Plantillas: verificación, bienvenida (con enlaces a los términos y la privacidad) y recuperación de contraseña.
-- Envío por SMTP (Mailpit en local, Resend en producción).
+- Envío: en producción por la API HTTP de Resend (`RESEND_API_KEY`; Railway bloquea el SMTP en su plan); en local, SMTP a Mailpit (`localhost:8025`).
 
 ### `worker` ✅: tareas en segundo plano
-Proceso aparte (`npm run worker`) con pg-boss (esquema `pgboss` en la misma Postgres). Las tareas están en `src/worker/jobs.ts` como funciones normales; `npm run worker -- --once <tarea>` ejecuta una sola vez. Nombres: `reco-recompute`, `daily-purge`, `storage-cleanup`, `plays-partitions`, `catalog-availability`. Programa:
+Proceso aparte (`npm run worker`) con pg-boss (esquema `pgboss` en la misma Postgres). Las tareas están en `src/worker/jobs.ts` como funciones normales; `npm run worker -- --once <tarea>` ejecuta una sola vez. Nombres: `reco-recompute`, `badges-award`, `daily-purge`, `storage-cleanup`, `plays-partitions`, `catalog-availability`. Antes de arrancar (pre-deploy en Railway) aplica las migraciones, ajusta el rol de mínimo privilegio y asigna el staff. Programa:
 
 | Tarea | Frecuencia | Módulo |
 |-------|-----------|--------|
 | Recalcular recomendaciones | Cada 5 min | `reco` |
+| Insignias que dependen de otras personas (me gusta, seguidores, descubrimientos) | Cada 10 min | `badges` |
+| Purga de notificaciones de más de 90 días y de estados y archivos del Space caducados | Diaria | `notifications`, `space` |
 | Purga de cuentas y posts borrados hace más de 30 días, reservas, sesiones e impresiones vencidas | Diaria | `users`, `posts`, `feed`, `auth` |
 | Borrar archivos huérfanos | Cada hora | `media` |
 | Particiones de `plays` | Mensual | `playback` |

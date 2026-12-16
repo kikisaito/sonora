@@ -11,10 +11,10 @@
    - Nombre: Sonora. Correo de asistencia: el tuyo.
    - Público: **Externo**. Mientras esté en modo de prueba, añade tu Gmail en **Usuarios de prueba**.
    - Dominios autorizados: `kikisait0.me`.
-   - Enlaces: `https://musica.kikisait0.me/privacidad` y `https://musica.kikisait0.me/terminos`.
+   - Enlaces: `https://sonora.kikisait0.me/privacidad` y `https://sonora.kikisait0.me/terminos`.
 3. **Clients → Create client → Web application**:
-   - Orígenes autorizados (la web): `http://localhost:3000` y `https://musica.kikisait0.me`.
-   - URI de redirección (la **API**, que es quien recibe a Google): `http://localhost:4000/api/auth/callback/google` y `https://api.musica.kikisait0.me/api/auth/callback/google`.
+   - Orígenes autorizados (la web): `http://localhost:3000` y `https://sonora.kikisait0.me`.
+   - URI de redirección (la **API**, que es quien recibe a Google): `http://localhost:4000/api/auth/callback/google` y `https://sonora.kikisait0.me/api/auth/callback/google` (en producción la web reenvía `/api/*` a la API).
 4. Copia el ID y el secreto en `apps/api/.env`:
    ```
    GOOGLE_CLIENT_ID=...
@@ -23,9 +23,9 @@
 5. Reinicia `npm run dev:api`. El botón "Continuar con Google" empezará a funcionar.
 
 **En el entorno desplegado** (la web reenvía `/api/*` a la API, así que Google vuelve al dominio de la web):
-- Orígenes autorizados: `https://sonora.kikisait0.me` (y, mientras dure la transición, `https://sonora-musica-amber.vercel.app`).
+- Orígenes autorizados: `https://sonora.kikisait0.me`. (La antigua `https://sonora-musica-amber.vercel.app` ya solo redirige al dominio: se puede quitar de Google cuando quieras.)
 - URI de redirección: `https://sonora.kikisait0.me/api/auth/callback/google`.
-- Dominio autorizado en Branding: `vercel.app` no se puede verificar; mientras la app esté en **modo de prueba** basta con añadir cada Gmail que vaya a probar en **Usuarios de prueba**.
+- Dominio autorizado en Branding: `kikisait0.me` (tuyo y verificable). Mientras la app esté en **modo de prueba**, solo pueden entrar con Google los Gmail añadidos en **Usuarios de prueba**.
 - En Railway → proyecto → **Shared Variables**, añade `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, y en los servicios `sonora-api` y `sonora-worker` las referencias `${{shared.GOOGLE_CLIENT_ID}}` y `${{shared.GOOGLE_CLIENT_SECRET}}`.
 
 Los botones de Google solo aparecen cuando la API tiene las dos variables (`/api/config` devuelve `googleSignIn: true`).
@@ -84,10 +84,10 @@ Para mover todo a otra cuenta de Railway: [MIGRACION.md](MIGRACION.md).
 
 ## 8. Al elegir alojamiento
 
-Se despliegan **dos aplicaciones** (ver [ARQUITECTURA.md](ARQUITECTURA.md)):
-- **API** en `api.musica.kikisait0.me` (imagen `apps/api/Dockerfile`), con `API_URL` y `WEB_URL`, más el **worker** (`--target worker`).
-- **Web** en `musica.kikisait0.me` (imagen `apps/web/Dockerfile`), compilada con `--build-arg NEXT_PUBLIC_API_URL=https://api.musica.kikisait0.me` y con `MEDIA_ORIGIN` apuntando al almacenamiento.
-- Las dos en el **mismo dominio registrable** (subdominios de `kikisait0.me`): así la cookie de sesión funciona sin `SameSite=None`.
+Se despliegan **dos aplicaciones** (ver [ARQUITECTURA.md](ARQUITECTURA.md)). Hoy: la web en Vercel (`sonora.kikisait0.me`) reenvía `/api/*` a la API y al worker en Railway (sección 7). Si algún día se alojan con Docker en otro sitio:
+- **API** (imagen `apps/api/Dockerfile`), con `API_URL` y `WEB_URL`, más el **worker** (`--target worker`).
+- **Web** (imagen `apps/web/Dockerfile`), compilada con `--build-arg NEXT_PUBLIC_API_URL=<dirección de la API>` y con `MEDIA_ORIGIN` apuntando al almacenamiento. Con `API_PROXY_URL` la web reenvía `/api/*` y las dos quedan en el mismo origen (como ahora).
+- Si van en dos direcciones, que sean del **mismo dominio registrable** (por ejemplo `sonora.kikisait0.me` y `api.sonora.kikisait0.me`): así la cookie de sesión funciona sin `SameSite=None`.
 
 
 Ver [SEGURIDAD.md](SEGURIDAD.md) §7 y §8 y la carpeta `deploy/`:

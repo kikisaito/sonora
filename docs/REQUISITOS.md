@@ -1,7 +1,7 @@
 # Sonora — Requerimientos del MVP
 
-> Versión 0.2 · Preguntas abiertas resueltas · 12/12/2026
-> Nombre del producto provisional.
+> Versión 0.3 · 16/12/2026 · Requerimientos del MVP (12/12) y lo que se construyó después (§2.1).
+> Nombre del producto: Sonora. Dirección: https://sonora.kikisait0.me
 
 ## 1. Visión
 
@@ -26,9 +26,22 @@ Sonora es una red social web, solo de música, con un feed tipo Pinterest. Cada 
 | M10 | Para ti | Feed personalizado según géneros favoritos, likes, gustos de usuarios parecidos y a quién sigo |
 | M11 | Personas que quizá conozcas | Sugerencias de usuarios para seguir (seguidos de mis seguidos, seguidores en común, gustos musicales parecidos) |
 
-### Queda para después (post-MVP)
-- Comentarios y mensajes directos
-- Notificaciones en tiempo real
+### 2.1 Añadido después del MVP (ya construido)
+| # | Módulo | Detalle |
+|---|--------|---------|
+| P1 | Comentarios | Comentar con texto o GIF, responder a un comentario (un nivel) y @mencionar a quien te sigue y sigues |
+| P2 | Avisos | Bandeja de notificaciones: seguir, solicitudes, me gusta, guardados, comentarios, respuestas, menciones, insignias e invitaciones a moderar |
+| P3 | Medios | Foto, vídeo de hasta 60 s o GIF de GIPHY en publicaciones, comentarios y Space |
+| P4 | Space del perfil | Mosaico de fichas (canciones, discos, artistas, fotos, GIF, vídeos, notas, encabezados) que se arrastran y se estiran; estado de 24 h |
+| P5 | Letra | Letra sincronizada del fragmento (LRCLIB), opcional, que quien publica alinea eligiendo la línea de inicio |
+| P6 | Insignias | 10 que se ganan aportando, otorgadas por la cuenta dueña y de rol; cada una con una chapa del catálogo |
+| P7 | Panel de la cuenta dueña | Métricas sin datos personales, insignias y equipo de moderación (con invitación que la persona acepta o rechaza) |
+| P8 | Búsqueda | Menú de coincidencias mientras escribes y búsquedas recientes en el dispositivo |
+| P9 | Privacidad | Consentimientos, preferencias, exportación de datos y solicitudes ARCO (LFPDPPP) |
+
+### Queda para después
+- Mensajes directos
+- Notificaciones en tiempo real (hoy se actualizan al entrar o volver a la pestaña)
 - Bloquear usuarios
 - Playlists o colecciones ("tableros" al estilo Pinterest)
 - App nativa móvil
@@ -154,7 +167,7 @@ Reglas:
 
 > **Stack elegido:** ver **[STACK.md](STACK.md)** (Next.js + TypeScript, PostgreSQL con migraciones SQL + Kysely, Tailwind + shadcn/ui).
 >
-> **Decisión:** primero se desarrolla en local. El alojamiento y sus precios se eligen después, así que el costo no es criterio para elegir la tecnología. La tabla de abajo es solo una opción de referencia.
+> **Decisión:** primero se desarrolló en local. **Alojamiento elegido:** la web en Vercel y la API, el worker, Postgres y el almacenamiento en Railway; correo con Resend. Ver [ARQUITECTURA.md](ARQUITECTURA.md) y [CONFIGURACION.md](CONFIGURACION.md). La tabla de abajo era la opción de referencia inicial (con Supabase) y se descartó.
 
 
 | Pieza | Servicio | Límite gratuito relevante |
@@ -171,16 +184,16 @@ Se usa el dominio que ya existe, **`kikisait0.me`** (Namecheap, DNS de Namecheap
 
 | Uso | Registro | Estado |
 |-----|----------|--------|
-| App web | `musica.kikisait0.me` → Vercel (CNAME) | ✅ Ya existe y es para este proyecto |
-| Envío de correos | `notificaciones@kikisait0.me`, enviado vía Resend desde el subdominio `send.kikisait0.me` | Por configurar: MX y TXT (SPF) en `send`, TXT (DKIM) en `resend._domainkey` y TXT `_dmarc` |
+| App web | `sonora.kikisait0.me` → Vercel (CNAME) | ✅ En uso. (`musica.kikisait0.me` es de otro proyecto y no se toca) |
+| Envío de correos | `notificaciones@kikisait0.me`, enviado vía Resend desde el subdominio `send.kikisait0.me` | ✅ Configurado (SPF, DKIM y DMARC) |
 
-- Hoy el dominio no tiene registros MX, SPF ni DMARC, así que añadir los de Resend no choca con nada. Los otros subdominios (`see`, `apisee`, `auth`, `reports`, `benchmarking`) son de otros proyectos y no se tocan.
+- Los registros de Resend (MX y SPF en `send`, DKIM y DMARC) ya están puestos. Los otros subdominios (`see`, `apisee`, `auth`, `reports`, `benchmarking`) son de otros proyectos y no se tocan.
 - ⚠️ **El dominio vence el 04/03/2027 y tiene la renovación automática desactivada.** Hay que renovarlo antes de esa fecha o la app y los correos dejarán de funcionar. Renovar un `.me` cuesta dinero, así que es el único gasto previsto del proyecto.
 
-Riesgos de la capa gratuita:
-- La pausa de Supabase por inactividad se evita con una tarea programada (cron) que haga una consulta cada pocos días.
-- Si el almacenamiento se llena, las imágenes se pueden mover a Cloudinary Free.
-- Si algún día hay monetización, Vercel Hobby deja de ser válido.
+Riesgos de los planes gratuitos:
+- Railway da un crédito mensual: si se agota, la API se detiene hasta el mes siguiente o hasta pasar a un plan de pago.
+- Si algún día hay monetización, Vercel Hobby deja de ser válido (uso no comercial).
+- La clave de GIPHY empieza en modo Beta (unas 100 búsquedas por hora); con más uso hay que pedir la de producción.
 
 ## 9. Modelo de datos preliminar
 
@@ -224,17 +237,19 @@ La visibilidad se resuelve con una función SQL `can_view_post(viewer, post)` qu
 | 1 | Rol Dev | ✅ Puede moderar, igual que un Admin, y además tiene acceso técnico |
 | 2 | Visibilidad personalizada | ✅ Grupos guardados ("Amigos cercanos" por defecto, más los que cree el usuario) y también listas sueltas para incluir o excluir |
 | 3 | Perfil privado | ✅ Sus publicaciones nunca aparecen en el feed general |
-| 4 | Acceso sin cuenta | ✅ No. Hay que registrarse para ver el feed |
+| 4 | Acceso sin cuenta | ✅ No. Hay que registrarse para ver el feed. Sin sesión se ve la presentación de Sonora |
 | 5 | Registro | ✅ Google y email + contraseña con correo de verificación |
 | 6 | Bloquear usuarios | ✅ Fuera del MVP |
 | 7 | Correo con Google | ✅ Sin verificación. Llega un correo de bienvenida con los Términos de uso y la Política de privacidad |
-| 8 | Dominio | ✅ `kikisait0.me` (ver §8). La app en `musica.kikisait0.me` |
-| 9 | Subdominio `musica` | ✅ Es para esta app. Ya apunta a Vercel |
+| 8 | Dominio | ✅ `kikisait0.me` (ver §8). La app en `sonora.kikisait0.me` |
+| 9 | Subdominio `musica` | ✅ Es de otro proyecto («soa-frontend-music»); Sonora usa `sonora` |
+| 10 | Menciones | ✅ Solo entre personas que se siguen mutuamente, en publicaciones y comentarios |
+| 11 | Insignias y permisos | ✅ Las insignias son decorativas; moderar es un rol que se da con una invitación que la persona acepta |
 
 ## 11. Siguientes pasos
 
-1. Redactar los Términos de uso y la Política de privacidad (páginas públicas `/terminos` y `/privacidad`). Renovar el dominio antes del 04/03/2027.
-2. Spike del proveedor de música (§6).
-3. Diseñar la BD a detalle: tablas, índices, políticas RLS y `can_view_post`.
-4. Crear el proyecto Next.js + Supabase y desplegar una versión vacía.
-5. Construir por módulos: M1 → M2 → M4 → M5/M6 → M3 → M7 → M9 → M8.
+Lo planeado al inicio (términos y privacidad, proveedor de música, BD con `can_view_post`, módulos M1–M11) está hecho. Pendiente:
+1. **Renovar el dominio antes del 04/03/2027** (la renovación automática está desactivada).
+2. Crear los buzones `privacidad@` y `soporte@` y poner el domicilio completo en el aviso de privacidad.
+3. Pedir la clave de producción de GIPHY si el uso crece.
+4. Valorar una licencia de letras (Musixmatch) si Sonora crece (ver [PROVEEDORES.md](PROVEEDORES.md)).

@@ -1,6 +1,6 @@
 # Sonora — Términos de los proveedores de música
 
-> 12/12/2026 · Lectura de las páginas oficiales. **No es asesoría legal**: antes de lanzar, confírmalo por escrito con cada proveedor y con alguien de leyes.
+> 12/12/2026, con GIPHY (14/12) y LRCLIB (16/12) · Lectura de las páginas oficiales. **No es asesoría legal**: antes de lanzar, confírmalo por escrito con cada proveedor y con alguien de leyes.
 
 ## Resumen
 

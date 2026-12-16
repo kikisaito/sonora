@@ -1,6 +1,6 @@
 # Sonora: documentación técnica
 
-> 13/12/2026. Base de datos, arquitectura del backend, qué hace cada módulo y cómo está organizado el frontend, en un solo documento. Los diagramas usan Mermaid: GitHub y la mayoría de editores los dibujan.
+> 16/12/2026. Base de datos, arquitectura del backend, qué hace cada módulo y cómo está organizado el frontend, en un solo documento. Los diagramas usan Mermaid: GitHub y la mayoría de editores los dibujan.
 
 ## Índice
 
@@ -15,7 +15,7 @@
 
 ## 1. Visión general
 
-Sonora es una red social para descubrir música. Cada publicación es una canción (con su preview de 30 s), una foto y un dato. Se explora en un lienzo infinito, se sigue a gente y cada persona arma su propio espacio en el perfil.
+Sonora es una red social para descubrir música. Cada publicación es una canción (con su preview de 30 s y, si quien publica quiere, su letra al ritmo), una foto, un vídeo corto o un GIF y un dato. Se explora en un lienzo infinito, se comenta y se responde, se menciona a quien te sigue y sigues, se ganan insignias y cada persona arma su propio Space en el perfil.
 
 El código es un **monorepo con tres paquetes**:
 
@@ -361,7 +361,30 @@ erDiagram
   }
 ```
 
-### 2.7 Reglas que viven en la base de datos
+### 2.7 Conversación, avisos, insignias, letras y equipo
+
+```mermaid
+erDiagram
+  posts ||--o{ comments : "comentarios"
+  comments ||--o{ comments : "respuestas (un nivel)"
+  comments ||--o{ comment_mentions : "@menciones"
+  users ||--o{ notifications : "recibe avisos"
+  users ||--o{ user_badges : "insignias (otorgadas y ganadas)"
+  users ||--o{ user_badge_art : "chapa elegida"
+  songs ||--o| song_lyrics : "letra en caché (LRCLIB)"
+  users ||--o| staff_invitations : "invitación a moderar"
+```
+
+| Tabla | Qué guarda |
+|-------|------------|
+| `comments` | Comentarios con texto, GIF o los dos; `parent_id` para responder a un comentario (un solo nivel, del mismo post) |
+| `comment_mentions` | @menciones de un comentario, enlazadas por id; solo a quien se sigue mutuamente con el autor |
+| `notifications` | Avisos: seguir, solicitudes, me gusta, guardados, comentarios, respuestas, menciones (en posts y comentarios), insignias e invitaciones a moderar. Los crea la BD con triggers; se borran a los 90 días |
+| `user_badges` / `user_badge_art` | Insignias otorgadas por la cuenta dueña o ganadas usando Sonora (se guardan para siempre) y la chapa del catálogo que cada persona eligió |
+| `song_lyrics` | Letra sincronizada de cada canción, en caché; un post solo muestra la de su fragmento (`posts.lyrics_offset_ms`) |
+| `staff_invitations` | Invitaciones a moderar: pendiente, aceptada, rechazada o retirada. Solo al aceptar cambia el rol |
+
+### 2.8 Reglas que viven en la base de datos
 
 | Regla | Qué hace |
 |-------|----------|
@@ -373,6 +396,10 @@ erDiagram
 | Triggers de contadores | `post_stats`, `user_stats`, `public_post_count` siempre al día |
 | `is_discoverable` | Si un post puede salir en Explorar |
 | `moderation_log` | Sin UPDATE ni DELETE para la app: registro inmutable |
+| `are_mutuals` + `mentions_require_mutuals` | Solo se menciona (en posts y comentarios) a quien se sigue mutuamente con el autor |
+| `comments_reply_check` | Respuestas de un solo nivel y del mismo post |
+| `user_badges_check` | Las insignias otorgadas solo las da la cuenta dueña con MFA; las ganadas no las da nadie |
+| `staff_invitations_check` + `accept_staff_invitation` | Solo la cuenta dueña invita a moderar; el rol pasa a admin únicamente al aceptar una invitación pendiente |
 | Rol `sonora_app` | La API solo tiene DML (sin DROP, ALTER ni CREATE). Las migraciones usan el dueño |
 
 ---
@@ -439,7 +466,7 @@ sequenceDiagram
 
 | Capa | Defensa |
 |------|---------|
-| Proxy | CORS solo para la web; límite de cuerpo por ruta exacta (1 MB; 10 MB imágenes; 20 MB vídeos del Space) con 413, y 411 si no hay longitud; 429/503 por IP y global (anti-DoS) |
+| Proxy | CORS solo para la web; límite de cuerpo por ruta exacta (1 MB; 10 MB imágenes; 20 MB vídeos del Space y 21 MB al publicar con vídeo) con 413, y 411 si no hay longitud; 429/503 por IP y global (anti-DoS) |
 | `route()` | Sesión obligatoria según el acceso; CSRF por `Origin`; errores sin detalles internos |
 | Módulos | Zod en toda entrada; texto limpio de controles e invisibles; límites por acción; ids validados |
 | Base de datos | Privacidad en SQL; triggers de cuenta activa; rol de mínimo privilegio; SQL siempre parametrizado (auditado en pruebas) |
@@ -458,6 +485,7 @@ Detalle completo en [SEGURIDAD.md](SEGURIDAD.md).
 | `storage-cleanup` | Cada hora | Borra del almacenamiento las imágenes huérfanas |
 | `plays-partitions` | Mensual | Crea las particiones de `plays` y borra las de más de 90 días |
 | `catalog-availability` | Periódica | Comprueba qué previews siguen disponibles en el proveedor |
+| `badges-award` | Cada 10 min | Da las insignias que dependen de otras personas (me gusta, seguidores, descubrimientos) |
 
 ---
 
@@ -484,25 +512,41 @@ flowchart LR
   moderation --> users
   space --> catalog
   space --> media
+  space --> badges
   auth --> mail
+  comments --> posts
+  comments --> social
+  comments --> gifs
+  posts --> gifs
+  posts --> badges
+  notifications --> badges
+  lyrics --> catalog
+  metrics --> users
+  moderation --> social
 ```
 
 | Módulo | Para qué sirve | Cómo funciona | Dueño de | Rutas HTTP |
 |--------|----------------|---------------|----------|------------|
 | **auth** | Cuentas y sesiones | Better Auth sobre tablas propias. Registro con email verificado, Google, sesiones de 30 días, MFA (TOTP con códigos de respaldo), passkeys, bloqueo por cuenta, contraseñas filtradas. `getViewer()` convierte la cookie en un `Viewer` | users (alta), user_identities, sessions, verifications, two_factors, passkeys | `/api/auth/*`, `/api/account/reactivate` |
 | **users** | Perfil y cuenta | Onboarding (@usuario, géneros, términos), editar perfil, privacidad, foto y portada, cambiar @usuario (reserva 30 días), desactivar y recuperar la cuenta | users (perfil), user_favorite_genres, username_reservations | `/api/me`, `/api/me/*`, `/api/users/:u` |
-| **social** | Relaciones | Seguir (con solicitud si el perfil es privado), aceptar o rechazar, quitar seguidores, grupos de audiencia («Amigos cercanos») | follows, audience_groups, audience_group_members | `/api/users/:u/follow`, `/followers`, `/following`, `/api/me/groups`, `/api/me/requests` |
+| **social** | Relaciones | Seguir (con solicitud si el perfil es privado), aceptar o rechazar, quitar seguidores, grupos de audiencia («Amigos cercanos»), quién se sigue mutuamente (para las menciones) | follows, audience_groups, audience_group_members | `/api/users/:u/follow`, `/followers`, `/following`, `/api/me/groups`, `/api/me/requests`, `/api/me/mentionable` |
 | **catalog** | Música | Busca en Deezer (o iTunes si falla), resuelve una pista a una canción canónica sin duplicados, guarda artistas y géneros, renueva previews caducadas, une duplicados. Construye la URL del reproductor oficial (modo embed) | genres, artists, songs, provider_tracks, song_artists, song_genres, aliases | `/api/catalog/search`, `/api/songs/:id`, `/api/artists/:id`, `/api/genres` |
 | **media** | Imágenes y vídeos | Comprueba el tipo real del archivo; las imágenes se recortan y comprimen con sharp (los GIF quedan como WebP animado); los vídeos se validan (contenedor, peso, duración) y se les borran los metadatos; sube a S3 privado y sirve con URLs firmadas de 2 h | storage_deletions | (usado por users, posts y space) |
-| **posts** | Publicaciones | Publicar (canción + foto o GIF + dato + visibilidad + estilo de tarjeta: tema, color, composición, texto y emoji), editar texto, estilo y visibilidad, papelera de 30 días, hashtags y @menciones, `hydratePosts` (convierte ids en tarjetas con un número fijo de consultas), listados por autor, canción, artista y hashtag | posts, post_stats, post_audience, hashtags, post_hashtags, post_mentions | `/api/posts`, `/api/posts/:id`, `/api/hashtags/:tag`, `/api/me/trash` |
+| **posts** | Publicaciones | Publicar (canción + foto, vídeo de hasta 60 s o GIF + dato + visibilidad + segundo de inicio + línea de la letra opcional + estilo de tarjeta: tema, color, composición, texto y emoji), editar texto, estilo, visibilidad y letra, papelera de 30 días, hashtags y @menciones (solo a quien se sigue mutuamente), `hydratePosts` (convierte ids en tarjetas con un número fijo de consultas), listados por autor, canción, artista y hashtag | posts, post_stats, post_audience, hashtags, post_hashtags, post_mentions | `/api/posts`, `/api/posts/:id`, `/api/hashtags/:tag`, `/api/me/trash` |
 | **interactions** | Me gusta, guardados y descubrimientos | Alternar me gusta y guardado; listas de lo que te gustó y guardaste; «Nuevos descubrimientos»: cada canción que te gustó en un post ajeno, guardada una vez por la BD (trigger) y conservada aunque el post desaparezca | likes, saves, discoveries | `/api/posts/:id/like`, `/save`, `/likers`, `/api/me/likes`, `/api/me/saves`, `/api/me/discoveries` |
 | **playback** | Escuchar | Entrega la URL de la preview (renovada si caducó) y cuenta la reproducción tras 5 s, una por persona, post y día | plays | `/api/posts/:id/play` |
 | **feed** | Los muros | Explorar (todo lo descubrible, por género), Siguiendo (cronológico) y Para ti (ranking por afinidad, similitud, frescura y popularidad, con sesiones de scroll estables) | feed_sessions, feed_session_items, post_impressions | `/api/feed/explore`, `/following`, `/for-you` |
 | **reco** | Recomendaciones | Afinidad por género y artista, similitud entre personas, «Personas que quizá conozcas» (en común y gustos). Se recalcula en el worker | user_*_affinity, user_similarity, pymk_*, reco_queue | `/api/suggestions` |
 | **search** | Búsqueda global | Canciones, artistas, personas, hashtags y publicaciones (texto completo en español y trigramas) | — | `/api/search` |
-| **moderation** | Reportes y staff | Reportar posts o personas; el staff (con MFA) ocultar, borrar, suspender, reactivar, cambiar roles y unir duplicados; registro inmutable | reports, moderation_log | `/api/reports`, `/api/staff/*` |
+| **moderation** | Reportes y staff | Reportar posts o personas; el staff (con MFA) ocultar, borrar, suspender, reactivar, cambiar roles y unir duplicados; registro inmutable. Equipo: la cuenta dueña invita a moderar y la persona acepta o rechaza desde un aviso | reports, moderation_log, staff_invitations | `/api/reports`, `/api/staff/*`, `/api/staff/team`, `/api/me/staff-invitation` |
 | **space** | Space del perfil | Mosaico de fichas (canción, álbum, artista, foto o GIF, vídeo, nota, encabezado) con ancho y alto de 1 a 4 celdas, tema y color propios; máximo 24 fichas y 48 archivos; guardar reemplaza todo; los archivos que ninguna ficha usa se borran a las 24 h. Estado de 24 h con canción opcional | profile_tiles, profile_status, space_media | `/api/users/:u/space`, `/api/me/space`, `/api/me/space/media`, `/api/me/status` |
-| **mail** | Correos | Verificación, bienvenida con términos y privacidad, recuperar contraseña. SMTP (Mailpit en local y en pruebas, Resend en producción) | — | — |
+| **mail** | Correos | Verificación, bienvenida con términos y privacidad, recuperar contraseña. En producción por la API HTTP de Resend (Railway bloquea el SMTP); en local, SMTP a Mailpit | — | — |
+| **comments** | Conversación | Comentar con texto, GIF o los dos; responder a un comentario (un nivel); @menciones a quien se sigue mutuamente; borrar (quien lo escribió, el autor del post o el staff) | comments, comment_mentions | `/api/posts/:id/comments`, `/api/comments/:id` |
+| **notifications** | Avisos | Bandeja con scroll, no leídas y marcar como leídas. Los avisos los crea la BD; aquí se leen (respuestas, menciones en comentarios e insignias se presentan con su propio tipo) | notifications | `/api/me/notifications`, `/api/me/notifications/read` |
+| **gifs** | GIF de GIPHY | Busca con caché de 10 min y una sola llamada por búsqueda repetida; resuelve el GIF elegido por su id (nunca acepta una URL del cliente); topes por persona | — | `/api/gifs` |
+| **metrics** | Panel de la cuenta dueña | Conteos, altas y publicaciones por día, canciones más publicadas y quién se une (solo datos públicos), solo rol dev con MFA | — | `/api/staff/metrics`, `/api/staff/members` |
+| **badges** | Insignias | De rol, otorgadas por la cuenta dueña y 10 que se ganan aportando (se guardan, avisan y se muestran con una chapa del catálogo que elige la persona) | user_badges, user_badge_art | `/api/me/badges`, `/api/me/badges/seen`, `/api/me/badges/art`, `/api/staff/badges` |
+| **lyrics** | Letras | Busca la letra sincronizada en LRCLIB, la guarda por canción y da solo las líneas del fragmento de cada post | song_lyrics | `/api/lyrics`, `/api/posts/:id/lyrics` |
 
 Más: `core` (configuración, conexión a la BD con descarte de carga, errores, límites, logs, paginación por cursor, validación, salud), `http` (`route()` y verificación del contrato) y `worker` (sección 3.4). Detalle de cada función en [BACKEND.md](BACKEND.md).
 
@@ -538,17 +582,18 @@ apps/web/src/
 
 | Ruta | Pantalla | Qué hace |
 |------|----------|----------|
-| `/` | Inicio | Pestañas «Para ti» (con personas sugeridas) y «Siguiendo»; muro de tarjetas con scroll infinito |
+| `/` | Inicio | Con sesión: pestañas «Para ti» (con personas sugeridas) y «Siguiendo», muro de tarjetas con scroll infinito y «hace cuánto» en cada post. Sin sesión: la presentación de Sonora con vídeo de fondo |
 | `/explorar` | Explorar | **Lienzo infinito** de portadas: arrastrar, zoom, filtro por género, buscador flotante y **modo sonido** (suena lo que queda en el centro). Al tocar, detalle en vidrio |
 | `/u/:usuario` | Perfil | Collage de stickers, aura, estado, cifras, seguir; pestañas **Space** (editable por su dueño) y Publicaciones |
-| `/p/:id` | Publicación | Tarjeta completa, reproductor oficial (modo embed) y quién le dio me gusta |
-| `/publish` | Publicar | Buscar canción, preview, foto opcional, dato y visibilidad |
-| `/search` | Búsqueda | Personas, canciones, artistas, hashtags y publicaciones |
+| `/p/:id` | Publicación | Tarjeta completa, ficha de la canción con su propio reproductor, letra al ritmo (plegable), comentarios con respuestas, GIF y @menciones, y quién le dio me gusta |
+| `/publish` | Publicar | Buscar canción, elegir el segundo de inicio (suena al mover la línea), letra opcional, foto, vídeo o GIF, dato con @menciones, estilo y visibilidad |
+| `/search` | Búsqueda | Personas, canciones, artistas, hashtags y publicaciones, con resultados mientras escribes y búsquedas recientes |
+| `/notificaciones` | Avisos | Toda la actividad; las invitaciones a moderar se aceptan o rechazan ahí mismo |
 | `/song/:id`, `/artist/:id`, `/tag/:tag` | Fichas | Publicaciones de esa canción, artista o hashtag |
 | `/library` | Biblioteca | Nuevos descubrimientos, me gusta, guardados y papelera |
 | `/settings` | Ajustes | Perfil, cuenta, solicitudes, grupos, seguridad (MFA, passkeys, contraseña), borrar cuenta |
 | `/onboarding` | Bienvenida | @usuario, 3 géneros y términos |
-| `/staff` | Moderación | Reportes y acciones (solo staff con MFA) |
+| `/staff` | Panel de Sonora | Reportes, solicitudes ARCO y auditoría (staff con MFA); la cuenta dueña ve además Métricas, Insignias y Equipo |
 | `/login`, `/register`, `/mfa`… | Acceso | Entrar, crear cuenta, segundo factor, recuperar contraseña |
 | `/terminos`, `/privacidad` | Legales | Públicas |
 
@@ -575,19 +620,25 @@ flowchart LR
 
 | Componente | Responsabilidad |
 |------------|-----------------|
-| `AppShell` | Cabecera de vidrio (Inicio, Explorar, buscar, publicar, menú), protección de pantallas y reproductor |
+| `AppShell` | Cabecera de vidrio (Inicio, Explorar, buscar, publicar, menú), protección de pantallas, reproductor y aviso «¡Nueva insignia!» |
+| `SearchSuggest` / `UserPicker` | Buscadores con menú de coincidencias mientras escribes y búsquedas recientes (guardadas solo en el dispositivo) |
+| `MentionTextarea` | Caja de texto que al escribir «@» sugiere a quien te sigue y sigues |
+| `SongPanel` / `PostLyrics` / `LyricsPicker` | Ficha de la canción en el detalle con su reproductor, la letra al ritmo y el selector de la línea de inicio al publicar o editar |
+| `Comments` / `GifPicker` | Conversación con respuestas, GIF y menciones; buscador de GIPHY |
+| `BadgeRow` / `MyBadges` / `NewBadgeNotice` | Insignias del perfil con su chapa, progreso y elección de chapa, y el aviso al ganar una |
+| `PasswordInput` | Campo de contraseña con botón para verla u ocultarla |
 | `PlayerBar` | Reproductor flotante: portada girando, onda de 30 s, siguiente/anterior, volumen; cuenta la reproducción |
 | `ExploreCanvas` | Lienzo infinito virtualizado: columnas de alturas distintas que se repiten sin fin, inercia, zoom, teclado, detección de la ficha central |
 | `PostSheet` | Detalle de un post en vidrio con la portada desenfocada de fondo |
 | `PostCard` / `PostFeed` | Tarjeta del muro con el estilo de quien publica (foto arriba, texto encima o cita; vidrio, claro, tinta o color; emoji) y muro con scroll infinito. Con `preview` sirve de vista previa en vivo al publicar |
 | `PostStylePicker` | Selector del estilo de una publicación (al publicar y al editar) |
-| `SpaceEditor` / `SpaceTileView` / `SpaceGrid` | Space del perfil como mosaico de 4 columnas (2 en el móvil) con celdas cuadradas: ver, agregar (tipo → contenido o archivo → ancho, alto, tema y color) y editar (mover, ajustar, quitar). Los vídeos van en bucle y sin sonido, y no arrancan solos con «reducir movimiento» |
+| `SpaceEditor` / `SpaceTileView` / `SpaceGrid` | Space del perfil como mosaico de 4 columnas (2 en el móvil) con celdas cuadradas: ver, agregar (tipo → contenido o archivo → ancho, alto, tema y color) y editar (arrastrar para mover, estirar la esquina para cambiar el tamaño, ajustar color, quitar; con teclado: flechas y Mayús + flechas). Al pasar el cursor, cada ficha se eleva y se ilumina con su color. Los vídeos van en bucle y sin sonido, y no arrancan solos con «reducir movimiento» |
 | `StatusDialog` / `TrackPicker` | Estado de 24 h y buscador de canciones del proveedor |
 | `EmbedPlayer` | Reproductor oficial de Deezer o Apple Music (modo embed) |
 
 ### 5.5 Diseño
 
-Identidad v2 «Vidrio»: blanco y negro, superficies de vidrio (`.glass`, `.glass-strong`), luces blancas de fondo y portadas desenfocadas detrás de los paneles; tipografía Bricolage Grotesque. Detalle en [identidad/README.md](identidad/README.md).
+Identidad v2 «Vidrio»: blanco y negro, superficies de vidrio (`.glass`, `.glass-strong`), luces blancas de fondo y portadas desenfocadas detrás de los paneles; tipografía Bricolage Grotesque. Movimiento: los botones crecen y brillan al pasar el cursor y se desvanecen al salir; las tarjetas de canción y las fichas del Space se elevan. Solo se anima escala, color, sombra y desplazamiento, y nada con «reducir movimiento». Detalle en [identidad/README.md](identidad/README.md).
 
 ### 5.6 Seguridad en el frontend
 

@@ -1,6 +1,6 @@
 # Sonora — Especificación de la API HTTP
 
-> Generada a partir de `apps/api/src/app/api/**/route.ts` (14/12/2026). Los tipos de cada respuesta están en `packages/contracts/src/index.ts` y la API comprueba en compilación que los cumple (`apps/api/src/server/http/contract.ts`).
+> Generada a partir de `apps/api/src/app/api/**/route.ts` (14/12/2026; al día el 16/12/2026 con 76 rutas). Los tipos de cada respuesta están en `packages/contracts/src/index.ts` y la API comprueba en compilación que los cumple (`apps/api/src/server/http/contract.ts`).
 
 ## Convenciones
 
