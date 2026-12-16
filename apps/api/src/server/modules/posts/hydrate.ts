@@ -7,7 +7,7 @@ import { publicUrls } from "../media";
 import { storedGifView } from "../gifs";
 import { getUserCards, type UserCard } from "../users";
 
-export type Visibility = "public" | "followers" | "group" | "custom";
+export type Visibility = "public" | "followers" | "group" | "custom" | "private";
 
 /** Un elemento del carrusel de una publicación. */
 export interface PostMediaItem {

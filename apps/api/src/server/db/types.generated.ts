@@ -49,7 +49,7 @@ export type PostCardTheme = "color" | "dark" | "glass" | "light";
 
 export type PostTextStyle = "headline" | "normal" | "quiet";
 
-export type PostVisibility = "custom" | "followers" | "group" | "public";
+export type PostVisibility = "custom" | "followers" | "group" | "private" | "public";
 
 export type ReportReason = "copyright" | "impersonation" | "offensive" | "spam" | "underage";
 

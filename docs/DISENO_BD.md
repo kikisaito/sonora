@@ -542,3 +542,7 @@ Hasta 10 fotos, vídeos o GIF por publicación, en orden (`position` 0–9): com
 - `post_media_storage_cleanup` (AFTER DELETE): manda el archivo a `storage_deletions`. Borrar el post (purga de la papelera) o la cuenta borra sus filas en cascada.
 - `assert_active_actor` en INSERT.
 
+## Visibilidad «Solo yo» (`post_visibility = 'private'`, v3.4)
+
+Solo el autor ve la publicación. `can_view_post` no necesita cambios: el autor entra por su rama y cualquier otra persona cae en `ELSE false`; `is_discoverable` exige `'public'`, y `post_mentions_notify` no avisa porque comprueba `can_view_post`. Postgres no puede quitar un valor de un enum: la bajada de la migración pasa esas publicaciones a `followers`.
+

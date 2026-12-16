@@ -34,7 +34,7 @@ export type StyleInput = z.output<typeof styleSchema>;
 const lyricsOffsetMs = z.number().int("Inicio de la letra no válido").min(-600_000).max(3_600_000).nullish();
 
 const audience = {
-  visibility: z.enum(["public", "followers", "group", "custom"]).default("public"),
+  visibility: z.enum(["public", "followers", "group", "custom", "private"]).default("public"),
   /** Obligatorio con visibility = "group". */
   audienceGroupId: z.uuid().nullish(),
   /** Obligatorio con visibility = "custom": "include" = solo estas personas; "exclude" = todos excepto. */
@@ -88,7 +88,7 @@ export const editPostSchema = z
     lyricsOffsetMs,
     ...audience,
     // Sin valor por defecto: si no se envía, la visibilidad no cambia
-    visibility: z.enum(["public", "followers", "group", "custom"]).optional(),
+    visibility: z.enum(["public", "followers", "group", "custom", "private"]).optional(),
   })
   .superRefine(checkAudience);
 

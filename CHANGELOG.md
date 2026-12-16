@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.4.0] — 2026-12-16
+
+### Añadido
+- Visibilidad «Solo yo»: una publicación privada que solo ve quien la hizo (no sale en Explorar, en el perfil para otras personas ni avisa a quien se menciona). Se puede elegir al publicar y al editar.
+
+### Corregido
+- El menú desplegable de la letra no se abría: ahora la lista cae bajo el botón.
+
 ## [3.3.0] — 2026-12-16
 
 ### Añadido

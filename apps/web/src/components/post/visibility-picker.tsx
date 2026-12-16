@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export interface Audience {
-  visibility: "public" | "followers" | "group" | "custom";
+  visibility: "public" | "followers" | "group" | "custom" | "private";
   audienceGroupId?: string | null;
   audienceMode?: "include" | "exclude" | null;
   audienceUsers?: UserCard[];
@@ -20,6 +20,7 @@ const OPTIONS = [
   { value: "followers", label: "Seguidores", hint: "Solo quien te sigue" },
   { value: "group", label: "Un grupo", hint: "Por ejemplo, Amigos cercanos" },
   { value: "custom", label: "Personalizado", hint: "Elige personas concretas" },
+  { value: "private", label: "Solo yo", hint: "Privada: nadie más la ve, ni aparece en Explorar" },
 ] as const;
 
 /** Elegir quién ve una publicación (DISENO_BD.md §5.2). */
@@ -63,7 +64,7 @@ export function VisibilityPicker({ value, onChange }: { value: Audience; onChang
                 audienceUsers: o.value === "custom" ? selected : [],
               })
             }
-            className={`rounded-xl border p-3 text-left text-sm ${value.visibility === o.value ? "border-primary bg-primary/10" : "hover:bg-accent"}`}
+            className={`rounded-xl border p-3 text-left text-sm ${o.value === "private" ? "col-span-2 " : ""}${value.visibility === o.value ? "border-primary bg-primary/10" : "hover:bg-accent"}`}
           >
             <div className="font-medium">{o.label}</div>
             <div className="text-xs text-muted-foreground">{o.hint}</div>

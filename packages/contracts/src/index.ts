@@ -32,7 +32,8 @@ export interface ApiErrorBody {
 }
 
 export type Role = "user" | "admin" | "dev";
-export type Visibility = "public" | "followers" | "group" | "custom";
+/** "private": solo quien la publicó («Solo yo»). */
+export type Visibility = "public" | "followers" | "group" | "custom" | "private";
 export type ProviderName = "deezer" | "itunes";
 export type PlayerMode = "preview" | "embed";
 
