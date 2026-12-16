@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.5.0] — 2026-12-16
+
+### Añadido
+- Etiqueta «Solo tú» con candado en las publicaciones privadas (solo la ve quien publicó), también en la vista previa al publicar.
+
 ## [3.4.0] — 2026-12-16
 
 ### Añadido

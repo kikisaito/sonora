@@ -145,7 +145,7 @@ function PublishForm() {
         lyricsOffsetMs: null,
         stats: { likes: 0, plays: 0, saves: null, comments: 0 },
         viewer: { liked: false, saved: false, isAuthor: false },
-        audience: null,
+        audience: audience.visibility === "private" ? { visibility: "private", groupId: null, mode: null } : null,
         createdAt: new Date().toISOString(),
         editedAt: null,
       }

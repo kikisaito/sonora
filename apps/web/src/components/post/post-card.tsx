@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookmarkIcon, HeartIcon, MessageCircleIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, Trash2Icon, FlagIcon, PencilIcon, Loader2Icon } from "lucide-react";
+import { BookmarkIcon, HeartIcon, MessageCircleIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, Trash2Icon, FlagIcon, PencilIcon, Loader2Icon, LockIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import type { PostView } from "@/lib/types";
@@ -112,6 +112,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
     )
   );
 
+  const onlyMe = post.audience?.visibility === "private";
   const titleBlock = (onImage: boolean) => (
     <div className="space-y-0.5">
       <Link href={`/song/${post.song.id}`} className="block text-[15px] font-bold leading-snug hover:underline">
@@ -127,10 +128,20 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
           </span>
         ))}
       </div>
-      {!preview && (
-        <time dateTime={post.createdAt} title={fullDate(post.createdAt)} suppressHydrationWarning className={`block pt-0.5 text-xs ${onImage ? "text-white/55" : "text-[var(--card-muted)] opacity-80"}`}>
-          {timeAgo(post.createdAt)}
-        </time>
+      {(!preview || onlyMe) && (
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          {!preview && (
+            <time dateTime={post.createdAt} title={fullDate(post.createdAt)} suppressHydrationWarning className={`block text-xs ${onImage ? "text-white/55" : "text-[var(--card-muted)] opacity-80"}`}>
+              {timeAgo(post.createdAt)}
+            </time>
+          )}
+          {onlyMe && (
+            // Solo la ve su autor (el servidor solo manda la audiencia a quien publicó)
+            <span title="Publicación privada: solo tú la ves" className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white ring-1 ring-white/15 backdrop-blur">
+              <LockIcon className="size-3" aria-hidden /> Solo tú
+            </span>
+          )}
+        </div>
       )}
     </div>
   );
