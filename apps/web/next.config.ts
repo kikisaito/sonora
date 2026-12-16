@@ -21,6 +21,13 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false, // no anunciar el framework
+  /**
+   * Metadatos siempre en el <head> (sin streaming) para cualquier visitante:
+   * el lector de enlaces de Instagram no está en la lista de bots de Next y
+   * recibía og:image dentro del <body>, así que no mostraba la vista previa.
+   * Solo los perfiles calculan metadatos y su tarjeta está en caché.
+   */
+  htmlLimitedBots: /.*/,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
