@@ -24,6 +24,7 @@ import sharp from "sharp";
 import { db } from "../../core/db";
 import { env } from "../../core/env";
 import { AppError } from "../../core/errors";
+import { fetchImage } from "../../core/http-client";
 import { securityLog } from "../../core/log";
 
 export type ImageKind = "avatar" | "banner" | "post" | "space";
@@ -372,6 +373,15 @@ export async function publicUrl(path: string | null | undefined): Promise<string
  * URL firmada del almacenamiento (otro origen) el lienzo no se puede exportar.
  */
 export async function readAvatar(path: string): Promise<Buffer | null> {
+  // Foto de Google (cuentas que entraron con Google y no subieron otra): se
+  // descarga con las protecciones de fetchImage y se vuelve a codificar a WebP
+  // (así nunca se sirve tal cual algo de fuera)
+  if (/^https:\/\//i.test(path)) {
+    if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//i.test(path)) return null;
+    const raw = await fetchImage(path, "google").catch(() => null);
+    if (!raw || !sniffImageType(raw)) return null;
+    return (await processImage(raw, "avatar").catch(() => null))?.data ?? null;
+  }
   if (!/^avatars\/[0-9a-f-]+\/[0-9a-f-]+\.webp$/i.test(path)) return null;
   const res = await s3().send(new GetObjectCommand({ Bucket: env().S3_BUCKET, Key: path }));
   if (!res.Body || (res.ContentLength ?? 0) > 3 * 1024 * 1024) return null;

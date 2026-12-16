@@ -204,3 +204,19 @@ describe("foto de perfil para compartir", () => {
     await expectAppError(avatarImage(beto, ana.username), ["NOT_FOUND"]);
   });
 });
+
+describe("foto de Google para compartir", () => {
+  it("se descarga con protecciones y se sirve como WebP; otros dominios, no", async () => {
+    const [ana, beto, eva] = await Promise.all([createUser(), createUser(), createUser()]);
+    const png = await testImage(120, 120);
+    vi.stubGlobal("fetch", vi.fn(async (u: string | URL) =>
+      String(u).startsWith("https://lh3.googleusercontent.com/") ? new Response(new Uint8Array(png), { headers: { "content-type": "image/png" } }) : new Response("no", { status: 404 }),
+    ));
+    await db().updateTable("users").set({ avatar_path: "https://lh3.googleusercontent.com/a/foto" }).where("id", "=", ana.id).execute();
+    const img = await avatarImage(beto, ana.username);
+    expect(img?.subarray(8, 12).toString("ascii")).toBe("WEBP");
+    await db().updateTable("users").set({ avatar_path: "https://evil.example.com/x.png" }).where("id", "=", eva.id).execute().catch(() => undefined);
+    expect(await avatarImage(beto, eva.username)).toBeNull();
+  });
+});
+

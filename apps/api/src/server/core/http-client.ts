@@ -67,3 +67,33 @@ export async function fetchJson<T>(url: string, provider: string): Promise<T> {
     );
   }
 }
+
+/**
+ * GET de una imagen (bytes) con las mismas protecciones: tiempo límite, tamaño
+ * máximo (3 MB), sin seguir redirecciones (no se puede desviar a otra dirección)
+ * y cortacircuitos. Solo para URLs que el llamador ya validó (lista blanca).
+ */
+export async function fetchImage(url: string, provider: string): Promise<Buffer> {
+  const MAX = 3 * 1024 * 1024;
+  const b = breaker(provider);
+  if (Date.now() < b.openUntil) throw new AppError("UPSTREAM", `${provider} no está disponible en este momento`);
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error", headers: { accept: "image/*" } });
+    if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new AppError("UPSTREAM", `${provider} respondió ${res.status}`);
+    if (!/^image\//i.test(res.headers.get("content-type") ?? "")) throw new AppError("UPSTREAM", `${provider} no devolvió una imagen`);
+    if (Number(res.headers.get("content-length") ?? 0) > MAX) throw new Error("imagen demasiado grande");
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > MAX) throw new Error("imagen demasiado grande");
+    b.failures = 0;
+    return buf;
+  } catch (e) {
+    if (e instanceof AppError) throw e;
+    if (++b.failures >= FAILURE_THRESHOLD) {
+      b.openUntil = Date.now() + OPEN_MS;
+      b.failures = 0;
+    }
+    throw new AppError("UPSTREAM", `No se pudo contactar con ${provider}`, undefined, { cause: e });
+  }
+}
+
