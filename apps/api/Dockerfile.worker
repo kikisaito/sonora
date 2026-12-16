@@ -2,7 +2,7 @@
 #   docker build -f apps/api/Dockerfile.worker -t sonora-worker .
 # Mismo código que la API; otro proceso. (Equivale a --target worker de apps/api/Dockerfile,
 # para plataformas que no permiten elegir la etapa.)
-FROM node:24-alpine
+FROM node:26-alpine
 WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/

@@ -2,7 +2,7 @@
 #   docker build -f apps/api/Dockerfile -t sonora-api .
 #   docker build -f apps/api/Dockerfile --target worker -t sonora-worker .
 
-FROM node:24-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
@@ -10,7 +10,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 RUN npm ci --workspace @sonora/api --include-workspace-root
 
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /repo
 COPY --from=deps /repo/node_modules ./node_modules
 COPY package.json ./
@@ -29,7 +29,7 @@ WORKDIR /repo/apps/api
 CMD ["npx", "tsx", "src/worker/index.ts"]
 
 # Imagen por defecto (última etapa): la API HTTP
-FROM node:24-alpine AS api
+FROM node:26-alpine AS api
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=4000 HOSTNAME=0.0.0.0
 # Parches de seguridad del sistema; sin npm/npx en la imagen final (no hacen falta para ejecutar).
