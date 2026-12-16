@@ -23,7 +23,7 @@ RUN npm run build -w @sonora/api
 FROM build AS worker
 ENV NODE_ENV=production
 # El código es de root (solo lectura para el proceso); tsx guarda su caché en /tmp
-RUN apk upgrade --no-cache && addgroup -S sonora && adduser -S sonora -G sonora
+RUN apk upgrade --no-cache && apk add --no-cache postgresql18-client && addgroup -S sonora && adduser -S sonora -G sonora
 USER sonora
 WORKDIR /repo/apps/api
 CMD ["npx", "tsx", "src/worker/index.ts"]

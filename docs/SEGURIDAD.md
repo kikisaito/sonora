@@ -447,3 +447,16 @@ Revisión módulo por módulo de lo añadido el 14 y 15/12, con escenarios no pr
 | 7 | web | Un cambio de nombre o de foto de otra persona no se veía hasta recargar (la web no volvía a pedir datos al volver a la pestaña) | `refetchOnWindowFocus` activado (los muros no, para no reordenarse); la configuración pública se renueva cada 5 min |
 
 Verificado sin cambios: responder mientras se borra el comentario nunca deja respuestas huérfanas y el contador cuadra; 50 comentarios a la vez; respuestas en un post privado que no ves, con un `parentId` de otro post, inventado o mal formado; borrar el post con su hilo; dar la misma insignia 15 veces a la vez (queda una); un `Viewer` falsificado no da insignias ni escribiendo directo en la tabla (trigger); el panel de métricas frena a partir de 20 por minuto. La API ya devolvía el nombre nuevo en posts, comentarios, avisos, perfil y búsqueda (`name-change.test.ts`).
+
+### Revisión de 23 amenazas comunes y huecos cerrados (16/12/2026)
+
+Se repasó una lista de 23 amenazas frecuentes (clave expuesta, phishing, troyano, inyección SQL, DDoS, fuerza bruta, backdoor, bucket público, fuga de datos, robo de cookies, contraseñas débiles, secuestro de sesión, ransomware, MITM, clickjacking, bots, paquete infectado, admin sin contraseña, RLS, suplantación, zero-day…). Comprobado en código y en producción: ninguna clave en git, `npm audit` sin vulnerabilidades, HSTS con `preload`, `X-Frame-Options: DENY`, CSP con nonce, cookies `httpOnly` + `Secure` + `SameSite`. Huecos encontrados y cerrados:
+
+| # | Hueco | Corrección |
+|---|-------|------------|
+| 1 | **Sin copias de seguridad de la BD** en producción (Railway solo las hace en el plan Pro) | Tarea `db-backup` del worker: `pg_dump` (cliente de Postgres 18 en la imagen) cada día a las 03:30 UTC y al arrancar si la última tiene más de 23 h; se comprueba con `pg_restore --list` y se guarda en el almacenamiento privado (`backups/`, nunca se sirve). Se conservan 14 días y siempre las 3 más nuevas. Probado con la imagen real del worker |
+| 2 | La dirección directa de Railway permitía saltarse Vercel (DDoS) e inventar `x-vercel-forwarded-for` | `core/edge-guard.ts`: con `EDGE_SECRET`, la API rechaza (403) lo que no trae la cabecera `x-sonora-edge`, que solo añade la web al reenviar `/api/*` (`lib/edge.ts`). Excepciones: `/api/health`, preflight y subidas multipart (siguen protegidas por sesión, origen, tamaño y frecuencia). Comparación en tiempo constante |
+| 3 | Nadie avisaba de dependencias vulnerables nuevas | `.github/dependabot.yml`: npm semanal (agrupado), GitHub Actions y Docker mensual |
+| 4 | El buzón de pruebas (`sonora-mail`, Mailpit) seguía encendido en producción | `SMTP_HOST` pasa a ser opcional (en producción el correo sale por Resend; el worker no envía correos) y el servicio se retira |
+
+Pendiente por decisión: CAPTCHA en el registro (Cloudflare Turnstile; requiere cuenta) e insignia de cuenta verificada.

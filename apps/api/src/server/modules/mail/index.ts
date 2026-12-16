@@ -27,6 +27,7 @@ function transport(): Transporter {
 async function send(to: string, content: MailContent): Promise<void> {
   const e = env();
   if (e.RESEND_API_KEY) return sendWithResend(e.RESEND_API_KEY, { from: e.MAIL_FROM, to, ...content });
+  if (!e.SMTP_HOST) throw new Error("No hay forma de enviar correos: configura RESEND_API_KEY o SMTP_HOST");
   await transport().sendMail({ from: e.MAIL_FROM, to, ...content });
 }
 

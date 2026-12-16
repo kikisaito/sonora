@@ -69,3 +69,12 @@ describe("correo por la API de Resend", () => {
     expect(checkProductionEnv({ ...base, RESEND_API_KEY: KEY })).not.toContain("SMTP_HOST apunta a un servidor local");
   });
 });
+
+describe("sin forma de enviar correos", () => {
+  it("sin Resend ni SMTP falla con un mensaje claro (el worker arranca igual: no envía correos)", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("SMTP_HOST", "");
+    resetEnvCache();
+    await expect(sendVerificationEmail("a@test.local", "Ana", "https://x")).rejects.toThrow(/RESEND_API_KEY o SMTP_HOST/);
+  });
+});

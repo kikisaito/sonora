@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { edgeAllowed } from "./server/core/edge-guard";
 import { clientIp, ipGuard } from "./server/core/ip-guard";
 
 /**
@@ -59,6 +60,11 @@ export function proxy(request: NextRequest): NextResponse {
   // Preflight: responder sin tocar la ruta. Un origen ajeno no recibe cabeceras CORS
   // y el navegador bloquea la petición real.
   if (request.method === "OPTIONS") return new NextResponse(null, { status: 204, headers: cors });
+
+  // Solo a través de la web: la dirección directa de Railway no sirve (core/edge-guard.ts)
+  if (!edgeAllowed({ method: request.method, path, headers: request.headers })) {
+    return NextResponse.json({ error: "FORBIDDEN", message: "Usa Sonora desde https://sonora.kikisait0.me" }, { status: 403 });
+  }
 
   // Sin Content-Length (cuerpo troceado) no se puede comprobar el tamaño antes de leerlo
   if (request.headers.has("transfer-encoding") && !request.headers.has("content-length")) {

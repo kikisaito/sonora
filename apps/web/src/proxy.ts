@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { canonicalRedirect } from "./lib/canonical";
 import { contentSecurityPolicy } from "./lib/csp";
+import { EDGE_HEADER, edgeTarget } from "./lib/edge";
 
 /**
  * Proxy de la web: CSP con un nonce nuevo por petición. Next lo lee de la
@@ -10,6 +11,14 @@ import { contentSecurityPolicy } from "./lib/csp";
  * Antes, quien entra por la dirección vieja de Vercel va a la propia (CANONICAL_URL).
  */
 export function proxy(request: NextRequest): NextResponse {
+  // /api/*: se reenvía a la API con la cabecera secreta (salvo subidas; ver lib/edge.ts)
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    const target = edgeTarget(request.nextUrl, request.method, request.headers.get("content-type"));
+    if (!target) return NextResponse.next();
+    const headers = new Headers(request.headers);
+    headers.set(EDGE_HEADER, process.env.EDGE_SECRET!);
+    return NextResponse.rewrite(target, { request: { headers } });
+  }
   const moved = canonicalRedirect(request.nextUrl);
   if (moved) return NextResponse.redirect(moved, 308);
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
@@ -33,6 +42,6 @@ function hasSessionCookie(request: NextRequest): boolean {
 }
 
 export const config = {
-  // /api/* no es de la web: en modo mismo origen se reenvía a la API
-  matcher: ["/((?!api/|_next/static|_next/image|icon.svg).*)"],
+  // /api/* también pasa por aquí: se reenvía a la API con la cabecera secreta
+  matcher: ["/((?!_next/static|_next/image|icon.svg).*)"],
 };

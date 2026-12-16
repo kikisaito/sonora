@@ -14,7 +14,8 @@ COPY apps/api apps/api
 ENV NODE_ENV=production
 # El código es de root (solo lectura para el proceso). npm se queda: Railway lo usa
 # antes de cada despliegue (migraciones con dbmate).
-RUN apk upgrade --no-cache && addgroup -S sonora && adduser -S sonora -G sonora
+# pg_dump/pg_restore de la misma versión que la BD (Postgres 18) para las copias de seguridad
+RUN apk upgrade --no-cache && apk add --no-cache postgresql18-client && addgroup -S sonora && adduser -S sonora -G sonora
 USER sonora
 WORKDIR /repo/apps/api
 CMD ["/repo/node_modules/.bin/tsx", "src/worker/index.ts"]

@@ -220,6 +220,7 @@ Proceso aparte (`npm run worker`) con pg-boss (esquema `pgboss` en la misma Post
 |-------|-----------|--------|
 | Recalcular recomendaciones | Cada 5 min | `reco` |
 | Insignias que dependen de otras personas (me gusta, seguidores, descubrimientos) | Cada 10 min | `badges` |
+| Copia de seguridad de la BD (`db-backup`, `src/worker/backup.ts`): `pg_dump` al almacenamiento privado, 14 días | Diaria 03:30 UTC y al arrancar si hace falta | `media` (`storeBackup`, `listBackups`, `deleteBackup`) |
 | Purga de notificaciones de más de 90 días y de estados y archivos del Space caducados | Diaria | `notifications`, `space` |
 | Purga de cuentas y posts borrados hace más de 30 días, reservas, sesiones e impresiones vencidas | Diaria | `users`, `posts`, `feed`, `auth` |
 | Borrar archivos huérfanos | Cada hora | `media` |

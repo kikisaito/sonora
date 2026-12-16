@@ -1,0 +1,27 @@
+# Avisos y PR automáticos cuando una dependencia tiene una versión nueva o una
+# vulnerabilidad conocida (docs/SEGURIDAD.md). Semanal y agrupado, para no
+# llenar el repositorio de PR. Los de seguridad llegan en cuanto se publican.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Mexico_City
+    open-pull-requests-limit: 5
+    groups:
+      menores:
+        update-types: [minor, patch]
+    labels: [dependencias]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    labels: [dependencias]
+  - package-ecosystem: docker
+    directory: "/apps/api"
+    schedule:
+      interval: monthly
+    labels: [dependencias]

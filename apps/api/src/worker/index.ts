@@ -7,6 +7,7 @@
 import { PgBoss } from "pg-boss";
 import { closeDb } from "../server/core/db";
 import { env } from "../server/core/env";
+import { backupIfStale } from "./backup";
 import { findJob, JOBS } from "./jobs";
 
 const log = (msg: string, data?: unknown) => console.log(`[worker] ${new Date().toISOString()} ${msg}`, data ?? "");
@@ -38,6 +39,11 @@ async function main(): Promise<void> {
 
   // Al arrancar: asegurar particiones del mes (por si el worker estuvo parado)
   await findJob("plays-partitions").run();
+  // Y una copia de la BD si la última tiene más de un día (sin frenar el arranque)
+  backupIfStale().then(
+    (r) => log(`copia de seguridad: ${r}`),
+    (e) => log("copia de seguridad fallida", e instanceof Error ? e.message : e),
+  );
 
   const stop = async () => {
     log("deteniendo…");

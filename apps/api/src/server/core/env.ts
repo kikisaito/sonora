@@ -32,8 +32,9 @@ const schema = z.object({
   /** "path" (/bucket/clave: RustFS, MinIO, R2) o "virtual" (bucket.servidor: Railway, AWS). */
   S3_URL_STYLE: z.enum(["path", "virtual"]).default("path"),
 
-  SMTP_HOST: z.string().min(1),
-  SMTP_PORT: z.coerce.number().int().positive(),
+  /** SMTP (Mailpit en local). Opcional si hay RESEND_API_KEY; el worker no envía correos. */
+  SMTP_HOST: z.string().default(""),
+  SMTP_PORT: z.coerce.number().int().positive().default(1025),
   SMTP_USER: z.string().default(""),
   SMTP_PASSWORD: z.string().default(""),
   MAIL_FROM: z.string().min(1),

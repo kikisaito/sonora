@@ -82,6 +82,18 @@ Los secretos (claves, contraseñas, `DEMO_PASSWORD`) viven solo en las variables
 
 Para mover todo a otra cuenta de Railway: [MIGRACION.md](MIGRACION.md).
 
+## 7.1 Solo a través de la web (`EDGE_SECRET`)
+
+Para que nadie use la dirección directa de Railway (saltándose los límites de Vercel):
+1. Genera un valor aleatorio largo en tu equipo: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+2. Ponlo como `EDGE_SECRET` en **Vercel** (proyecto de la web, Production) y vuelve a desplegar la web.
+3. Después ponlo, con el mismo valor, en **Railway → sonora-api → Variables** y despliega.
+El orden importa: primero la web (que empieza a enviar la cabecera) y luego la API (que empieza a exigirla). Sin la variable no se comprueba nada.
+
+## 7.2 Copias de seguridad
+
+El worker hace una copia diaria de la BD (`db-backup`, 03:30 UTC) en el almacenamiento privado, carpeta `backups/`, y conserva 14 días. Para restaurar: descarga la copia desde Railway (bucket) y ejecuta `pg_restore --no-owner --dbname=<url de una BD vacía> sonora-<fecha>.dump`. Copia a mano: `npm run worker -w @sonora/api -- --once db-backup`. Recomendado: de vez en cuando, descargar una copia y guardarla fuera de Railway.
+
 ## 8. Al elegir alojamiento
 
 Se despliegan **dos aplicaciones** (ver [ARQUITECTURA.md](ARQUITECTURA.md)). Hoy: la web en Vercel (`sonora.kikisait0.me`) reenvía `/api/*` a la API y al worker en Railway (sección 7). Si algún día se alojan con Docker en otro sitio:

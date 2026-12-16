@@ -15,6 +15,7 @@ import { purgeDeactivatedAccounts, purgeExpiredUsernameReservations } from "../s
 import { purgeExpiredStatuses, purgeOrphanMedia } from "../server/modules/space";
 import { purgeOldNotifications } from "../server/modules/notifications";
 import { awardRecentActivity } from "../server/modules/badges";
+import { backupDatabase } from "./backup";
 
 export interface JobDefinition {
   name: string;
@@ -37,6 +38,15 @@ export const JOBS: JobDefinition[] = [
         if (n < 100) break;
       }
       return { processed };
+    },
+  },
+  {
+    name: "db-backup",
+    cron: "30 3 * * *",
+    description: "Copia de seguridad de la BD (pg_dump) en el almacenamiento privado; se conservan 14 días",
+    run: async () => {
+      const r = await backupDatabase();
+      return { bytes: r.bytes, pruned: r.pruned };
     },
   },
   {

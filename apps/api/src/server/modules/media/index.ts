@@ -15,6 +15,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -389,4 +390,33 @@ export async function processStorageDeletions(batch = 100): Promise<number> {
 /** Borra un archivo que se subió pero no llegó a usarse (por ejemplo, si falló la transacción). */
 export async function discardUpload(path: string): Promise<void> {
   await db().insertInto("storage_deletions").values({ path }).onConflict((oc) => oc.doNothing()).execute();
+}
+
+// ───────────────────────── Copias de seguridad de la BD ─────────────────────────
+
+/** backups/sonora-AAAAMMDDTHHMMSSZ.dump. Nunca se sirven: publicUrl no acepta esta ruta. */
+export const BACKUP_KEY_RE = /^backups\/sonora-\d{8}T\d{6}Z\.dump$/;
+
+/** Guarda una copia de la BD en el almacenamiento privado. */
+export async function storeBackup(key: string, body: Buffer): Promise<void> {
+  if (!BACKUP_KEY_RE.test(key)) throw new Error(`Nombre de copia no válido: ${key}`);
+  await ensureBucket();
+  await s3().send(new PutObjectCommand({ Bucket: env().S3_BUCKET, Key: key, Body: body, ContentType: "application/octet-stream" }));
+}
+
+/** Copias guardadas, de la más nueva a la más vieja. */
+export async function listBackups(): Promise<{ key: string; at: Date; bytes: number }[]> {
+  const out: { key: string; at: Date; bytes: number }[] = [];
+  let token: string | undefined;
+  do {
+    const r = await s3().send(new ListObjectsV2Command({ Bucket: env().S3_BUCKET, Prefix: "backups/", ContinuationToken: token }));
+    for (const o of r.Contents ?? []) if (o.Key && BACKUP_KEY_RE.test(o.Key)) out.push({ key: o.Key, at: o.LastModified ?? new Date(0), bytes: o.Size ?? 0 });
+    token = r.IsTruncated ? r.NextContinuationToken : undefined;
+  } while (token);
+  return out.sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+export async function deleteBackup(key: string): Promise<void> {
+  if (!BACKUP_KEY_RE.test(key)) throw new Error(`Nombre de copia no válido: ${key}`);
+  await s3().send(new DeleteObjectCommand({ Bucket: env().S3_BUCKET, Key: key }));
 }

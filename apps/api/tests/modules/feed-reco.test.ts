@@ -167,6 +167,7 @@ describe("worker", () => {
   it("todas las tareas se ejecutan sin error", async () => {
     for (const job of JOBS) {
       if (job.name === "catalog-availability") continue; // necesita la red del proveedor
+      if (job.name === "db-backup") continue; // necesita pg_dump (va en la imagen del worker; ver tests/core/backup.test.ts)
       await expect(findJob(job.name).run()).resolves.toBeTruthy();
     }
   });

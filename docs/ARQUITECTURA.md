@@ -40,7 +40,7 @@ sonora/
 
 - **Web (Vercel):** sirve las pantallas y las imágenes fijas (chapas de insignias, iconos). Reenvía `/api/*` a Railway: para el navegador web y API son **el mismo origen**, así que la cookie de sesión es de primera parte. Las direcciones `*.vercel.app` redirigen (308) a `sonora.kikisait0.me` (`lib/canonical.ts`).
 - **API (Railway, `sonora-api`):** las 76 rutas HTTP. Es lo único que toca la base de datos, el almacenamiento y los servicios externos.
-- **Worker (Railway, `sonora-worker`):** antes de arrancar aplica las migraciones (dbmate), ajusta el rol de mínimo privilegio y asigna el staff. Después ejecuta las tareas programadas (`src/worker/jobs.ts`): recomendaciones cada 5 min, insignias cada 10 min, limpieza del almacenamiento cada hora, purgas diarias, particiones de reproducciones y disponibilidad del catálogo.
+- **Worker (Railway, `sonora-worker`):** antes de arrancar aplica las migraciones (dbmate), ajusta el rol de mínimo privilegio y asigna el staff. Después ejecuta las tareas programadas (`src/worker/jobs.ts`): recomendaciones cada 5 min, insignias cada 10 min, limpieza del almacenamiento cada hora, **copia de seguridad diaria de la BD**, purgas diarias, particiones de reproducciones y disponibilidad del catálogo.
 - **Orden de despliegue:** primero el worker (migraciones) y después la API. La web se despliega sola desde `main`.
 - **En local:** la web en `localhost:3000` llama a la API en `localhost:4000` directamente (CORS); Postgres, S3 (RustFS) y correo (Mailpit) en Docker.
 
@@ -125,6 +125,7 @@ Identidad visual y reglas de estilo: [identidad/README.md](identidad/README.md) 
 | `DATABASE_URL`, `S3_*`, `RESEND_API_KEY`/`SMTP_*`, `BETTER_AUTH_SECRET`, `GOOGLE_*`, `PLAYER_MODE`… | api | Ver `apps/api/.env.example` y [CONFIGURACION.md](CONFIGURACION.md) |
 | `GIPHY_API_KEY` | api | Activa los GIF (sin ella, los botones de GIF no aparecen) |
 | `CLIENT_IP_HEADER` | api | Cabeceras de las que sale la IP real (`x-vercel-forwarded-for,x-real-ip`) |
+| `EDGE_SECRET` | api y web | Mismo valor en las dos: la web lo manda en `x-sonora-edge` y la API rechaza lo que no lo trae (solo a través de la web) |
 | `NEXT_PUBLIC_API_URL` | web | Dirección de la API. **Se fija al compilar** |
 | `API_PROXY_URL` | web | Si está, `/api/*` se reenvía a la API (modo mismo origen de producción) |
 | `CANONICAL_URL` | web | Dirección única: `*.vercel.app` redirige aquí |
