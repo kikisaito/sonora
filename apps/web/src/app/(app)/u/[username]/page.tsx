@@ -143,9 +143,13 @@ function ProfilePageContent() {
           )}
           <div className={`relative ${p.bannerUrl ? "-mt-14" : ""}`}>
             {stickers.map((s, i) => (
-              <img key={s} src={s} alt="" className={`absolute size-16 rounded-xl object-cover shadow-xl ring-[3px] ring-white ${STICKER_POS[i]}`} />
+              <span key={s} className={`glass-frame absolute rounded-[14px] p-[3px] ${STICKER_POS[i]}`}>
+                <img src={s} alt="" className="block size-16 rounded-[11px] object-cover" />
+              </span>
             ))}
-            <UserAvatar name={p.displayName} url={p.avatarUrl} size={112} className="relative ring-4 ring-white/90" />
+            <span className="glass-frame relative block rounded-full p-1">
+              <UserAvatar name={p.displayName} url={p.avatarUrl} size={112} />
+            </span>
           </div>
           <h1 className={`font-display mt-6 flex items-center gap-2 text-5xl leading-none sm:text-6xl ${fontClass(p.nameFont)}`}>
             {p.displayName} {p.isPrivate && <LockIcon className="size-5 text-white/65" aria-label="Perfil privado" />}
