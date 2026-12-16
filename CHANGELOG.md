@@ -5,7 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 ## [3.0.0] — 2026-12-16
 
 ### Añadido
-- Tipografías a elegir (8) en publicaciones, notas y encabezados del Space y nombre del perfil; presentación en Instrument Serif.
+- Tipografías a elegir (8) en publicaciones, notas y encabezados del Space y nombre del perfil; presentación en Bebas Neue.
 - Enlaces cortos `/p/<código>` y perfiles en `/@usuario`.
 - «Nota» musical (me gusta con sonido) en los comentarios, con aviso al autor.
 - Escuchar la canción del estado en un modal con portada y onda.

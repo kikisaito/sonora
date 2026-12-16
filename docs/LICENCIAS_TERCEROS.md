@@ -22,13 +22,14 @@ Ninguna licencia obliga a publicar el código de Sonora bajo otra licencia.
 | Familia | Uso | Licencia |
 |---|---|---|
 | Bricolage Grotesque | Letra de Sonora | SIL OFL 1.1 |
-| Instrument Serif | Presentación y «Revista» | SIL OFL 1.1 |
+| Instrument Serif | «Revista» | SIL OFL 1.1 |
 | Anton | «Póster» | SIL OFL 1.1 |
 | Playfair Display | «Clásica» | SIL OFL 1.1 |
 | Caveat | «Manuscrita» | SIL OFL 1.1 |
 | Special Elite | «Máquina» | Apache 2.0 |
 | Fredoka | «Redonda» | SIL OFL 1.1 |
 | Syne | «Artística» | SIL OFL 1.1 |
+| Bebas Neue | Títulos de la presentación | SIL OFL 1.1 |
 
 ## Contenidos de terceros
 

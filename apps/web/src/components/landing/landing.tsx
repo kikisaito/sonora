@@ -136,10 +136,10 @@ function Hero() {
         <p data-reveal className="reveal mb-6 inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-sm text-white/85 ring-1 ring-white/15">
           <span aria-hidden className="size-2 rounded-full bg-white" /> Una red social para descubrir música
         </p>
-        <h1 data-reveal className="reveal font-serif-display text-[clamp(3.6rem,10vw,9rem)] leading-[0.88] tracking-tight [transition-delay:80ms]">
+        <h1 data-reveal className="reveal font-landing text-[clamp(4.5rem,13vw,11.5rem)] leading-[0.86] tracking-tight [transition-delay:80ms]">
           Escuchar es
           <br />
-          mirar con <em className="italic">cuidado</em>.
+          mirar con <span className="text-transparent [-webkit-text-stroke:1.5px_white]">cuidado</span>.
         </h1>
         <p data-reveal className="reveal mt-7 max-w-xl text-lg leading-relaxed text-white/80 [text-shadow:0_2px_18px_rgb(0_0_0/0.9)] sm:text-xl [transition-delay:160ms]">
           Comparte una canción con una foto y lo que sabes de ella. Descubre lo que escucha la gente que sigues, y lo que todavía no sabías que te iba a gustar.
@@ -159,7 +159,7 @@ function Hero() {
 function Statement() {
   return (
     <section id="como-es" className="mx-auto max-w-5xl scroll-mt-10 px-5 py-28 text-center sm:px-8">
-      <p data-reveal className="reveal font-serif-display text-[clamp(2rem,5vw,3.75rem)] leading-[1.02] tracking-tight">
+      <p data-reveal className="reveal font-landing text-[clamp(2.6rem,6.5vw,5rem)] leading-[0.95] tracking-tight">
         Cada publicación es una canción, una imagen y una historia. <span className="text-white/45">Nada de algoritmos que gritan: gente que comparte lo que de verdad escucha.</span>
       </p>
     </section>
@@ -195,8 +195,8 @@ function Features() {
       {FEATURES.map((f, i) => (
         <article key={f.title} className={`grid items-center gap-10 md:grid-cols-2 md:gap-16 ${i % 2 ? "md:[&>*:first-child]:order-2" : ""}`}>
           <div data-reveal className="reveal">
-            <span className="font-serif-display text-6xl text-white/15">{String(i + 1).padStart(2, "0")}</span>
-            <h2 className="mt-2 font-serif-display text-[clamp(2rem,4vw,3rem)] leading-[1.02] tracking-tight">{f.title}</h2>
+            <span className="font-landing text-7xl text-white/15">{String(i + 1).padStart(2, "0")}</span>
+            <h2 className="mt-2 font-landing text-[clamp(2.6rem,5vw,4rem)] leading-[0.95] tracking-tight">{f.title}</h2>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-white/70">{f.text}</p>
           </div>
           <div data-reveal className="reveal [transition-delay:120ms]">
@@ -258,7 +258,7 @@ function Visual({ kind }: { kind: (typeof FEATURES)[number]["visual"] }) {
             <div className="h-3 w-20 rounded-full bg-white/35" />
           </div>
         </div>
-        <ol className="landing-lyrics space-y-2 font-serif-display text-2xl leading-snug" aria-label="Ejemplo de letra al ritmo">
+        <ol className="landing-lyrics space-y-2 font-display text-2xl leading-snug" aria-label="Ejemplo de letra al ritmo">
           <li>Escucho lo que compartes</li>
           <li>y el mundo suena distinto</li>
           <li>cada canción una puerta</li>
@@ -299,7 +299,7 @@ function GenreRibbon() {
     <div className="flex overflow-hidden" aria-hidden>
       <div className={`landing-marquee flex shrink-0 gap-10 pr-10 ${reverse ? "[animation-direction:reverse] [animation-duration:52s]" : ""}`}>
         {[...list, ...list].map((g, i) => (
-          <span key={i} className={`whitespace-nowrap font-serif-display text-[clamp(2.5rem,7vw,5.5rem)] leading-none ${i % 2 ? "text-white/20" : "text-white"}`}>
+          <span key={i} className={`whitespace-nowrap font-landing text-[clamp(3rem,8.5vw,6.5rem)] leading-none ${i % 2 ? "text-white/20" : "text-white"}`}>
             {g}
           </span>
         ))}
@@ -325,7 +325,7 @@ const TRUST = [
 function Trust() {
   return (
     <section aria-label="Confianza" className="mx-auto max-w-6xl px-5 py-28 sm:px-8">
-      <h2 data-reveal className="reveal max-w-2xl font-serif-display text-[clamp(2rem,4.5vw,3.5rem)] leading-[1.02] tracking-tight">Hecha para compartir <em className="italic">sin exponerte</em>.</h2>
+      <h2 data-reveal className="reveal max-w-2xl font-landing text-[clamp(2.6rem,6vw,4.75rem)] leading-[0.95] tracking-tight">Hecha para compartir <span className="text-transparent [-webkit-text-stroke:1.5px_white]">sin exponerte</span>.</h2>
       <div className="mt-12 grid gap-4 md:grid-cols-3">
         {TRUST.map(({ Icon, title, text }, i) => (
           <div key={title} data-reveal className="reveal glass rounded-[28px] p-7" style={{ transitionDelay: `${i * 100}ms` }}>
@@ -346,7 +346,7 @@ function FinalCta() {
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-[#050505] via-black/50 to-[#050505]" />
       <div aria-hidden className="absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_50%,rgb(0_0_0/0.8),transparent_75%)]" />
       <div className="relative z-10 mx-auto max-w-4xl px-5 text-center sm:px-8">
-        <h2 data-reveal className="reveal font-serif-display text-[clamp(2.6rem,7vw,6rem)] leading-[0.95] tracking-tight">¿Qué estás <em className="italic">escuchando</em>?</h2>
+        <h2 data-reveal className="reveal font-landing text-[clamp(3.4rem,9vw,8rem)] leading-[0.9] tracking-tight">¿Qué estás <span className="text-transparent [-webkit-text-stroke:1.5px_white]">escuchando</span>?</h2>
         <p data-reveal className="reveal mx-auto mt-6 max-w-lg text-lg text-white/75 [transition-delay:100ms]">Compártelo. Alguien está buscando justo esa canción.</p>
         <div data-reveal className="reveal mt-10 flex justify-center [transition-delay:200ms]">
           <Cta big />

@@ -460,5 +460,5 @@
 .font-u-maquina { font-family: var(--font-maquina), "Courier New", monospace; font-weight: 400; letter-spacing: -0.01em; }
 .font-u-redonda { font-family: var(--font-redonda), ui-rounded, sans-serif; font-weight: 500; letter-spacing: -0.005em; }
 .font-u-artistica { font-family: var(--font-artistica), sans-serif; font-weight: 700; letter-spacing: -0.03em; }
-/* Títulos de la presentación: serif editorial (Instrument Serif) */
-.font-serif-display { font-family: var(--font-revista), Georgia, serif; font-weight: 400; letter-spacing: -0.02em; font-variation-settings: normal; }
+/* Títulos de la presentación: Bebas Neue (condensada, de póster; la carga bienvenida/page.tsx) */
+.font-landing { font-family: var(--font-bebas), Impact, sans-serif; font-weight: 400; letter-spacing: 0.01em; font-variation-settings: normal; }

@@ -674,7 +674,7 @@ flowchart LR
 | Función | Cómo funciona |
 |---|---|
 | Tipografías | 8 letras (Sonora, Revista, Póster, Clásica, Manuscrita, Máquina, Redonda, Artística) para el texto de cada publicación, las notas y encabezados del Space y el nombre del perfil. Se sirven desde la propia web (next/font, sin llamar a Google) y solo se descargan si se usan |
-| Presentación | Títulos en Instrument Serif con palabras en cursiva |
+| Presentación | Títulos en Bebas Neue (condensada, de póster) con la palabra de acento en contorno; la fuente solo se carga en la presentación |
 | Enlaces | Publicaciones en `/p/<código de 10 caracteres>` (aleatorio, no enumerable) y perfiles en `/@usuario`. Los enlaces antiguos `/p/<uuid>` y `/u/usuario` siguen funcionando. Todo bajo HTTPS con HSTS precargable |
 | Nota en comentarios | «Me gusta» con una nota musical pequeña y un sonido corto sintetizado (Web Audio, sin archivos). Cuenta y avisa al autor; al quitarla, el aviso desaparece |
 | Canción del estado | Tocar el estado abre un modal con la portada y la línea de reproducción (la onda); en modo embed, el reproductor del proveedor |
