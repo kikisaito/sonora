@@ -52,7 +52,7 @@ export function Landing() {
 }
 
 /** Vídeo de fondo: se pausa fuera de pantalla y con «reducir movimiento». */
-function BackgroundVideo({ className = "" }: { className?: string }) {
+function BackgroundVideo({ className = "", lazy = false }: { className?: string; lazy?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const v = ref.current;
@@ -63,10 +63,13 @@ function BackgroundVideo({ className = "" }: { className?: string }) {
       if (mq.matches || !visible) v.pause();
       else void v.play().catch(() => undefined);
     };
-    const io = new IntersectionObserver(([e]) => {
-      visible = Boolean(e?.isIntersecting);
-      sync();
-    });
+    const io = new IntersectionObserver(
+      ([e]) => {
+        visible = Boolean(e?.isIntersecting);
+        sync();
+      },
+      { rootMargin: "200px 0px" },
+    );
     io.observe(v);
     mq.addEventListener("change", sync);
     sync();
@@ -82,7 +85,7 @@ function BackgroundVideo({ className = "" }: { className?: string }) {
       loop
       playsInline
       autoPlay
-      preload="metadata"
+      preload={lazy ? "none" : "auto"}
       poster="/landing/poster.webp"
       aria-hidden
       tabIndex={-1}
@@ -100,7 +103,7 @@ function Cta({ big = false }: { big?: boolean }) {
       <Link href="/register" className={`inline-flex items-center rounded-full bg-white font-semibold text-black ${big ? "h-14 px-8 text-lg" : "h-12 px-6"}`}>
         Crear cuenta gratis
       </Link>
-      <Link href="/login" className={`glass inline-flex items-center rounded-full font-semibold text-white hover:bg-white/15 ${big ? "h-14 px-8 text-lg" : "h-12 px-6"}`}>
+      <Link href="/login" className={`inline-flex items-center rounded-full bg-white/10 font-semibold text-white ring-1 ring-white/20 hover:bg-white/15 ${big ? "h-14 px-8 text-lg" : "h-12 px-6"}`}>
         Ya tengo cuenta
       </Link>
     </div>
@@ -130,8 +133,8 @@ function Hero() {
       </header>
 
       <div className="hero-copy relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 pb-24 sm:px-8">
-        <p data-reveal className="reveal glass mb-6 inline-flex w-fit items-center gap-2 rounded-full px-4 py-1.5 text-sm text-white/85">
-          <span aria-hidden className="size-2 animate-pulse rounded-full bg-white" /> Una red social para descubrir música
+        <p data-reveal className="reveal mb-6 inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-sm text-white/85 ring-1 ring-white/15">
+          <span aria-hidden className="size-2 rounded-full bg-white" /> Una red social para descubrir música
         </p>
         <h1 data-reveal className="reveal font-display text-[clamp(3.2rem,9vw,8rem)] leading-[0.9] tracking-tight [transition-delay:80ms]">
           Escuchar es
@@ -339,7 +342,7 @@ function Trust() {
 function FinalCta() {
   return (
     <section className="relative isolate overflow-hidden py-36">
-      <BackgroundVideo className="opacity-60" />
+      <BackgroundVideo className="opacity-60" lazy />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-[#050505] via-black/50 to-[#050505]" />
       <div aria-hidden className="absolute inset-0 bg-[radial-gradient(60%_55%_at_50%_50%,rgb(0_0_0/0.8),transparent_75%)]" />
       <div className="relative z-10 mx-auto max-w-4xl px-5 text-center sm:px-8">

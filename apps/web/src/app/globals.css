@@ -309,8 +309,13 @@
   to {
     opacity: 0.15;
     translate: 0 -60px;
-    scale: 0.97;
   }
+}
+/* Lo que se mueve sin parar va en su propia capa (el navegador no repinta lo demás) */
+.landing .hero-copy,
+.landing-drift,
+.landing-marquee {
+  will-change: translate, opacity;
 }
 .landing-aurora {
   background:
@@ -368,21 +373,35 @@
     scale: 1 1;
   }
 }
+/* El brillo es una capa con la sombra ya pintada: solo cambia su opacidad (barato) */
 .landing-space-tile {
+  position: relative;
   background: linear-gradient(160deg, var(--c), color-mix(in oklab, var(--c) 70%, black));
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+  animation: landing-float 4.8s ease-in-out infinite;
+  will-change: translate;
+}
+.landing-space-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent),
+    0 18px 40px -14px color-mix(in srgb, var(--c) 70%, transparent);
+  opacity: 0;
   animation: landing-glow 4.8s ease-in-out infinite;
+  animation-delay: inherit;
+  will-change: opacity;
+}
+@keyframes landing-float {
+  50% {
+    translate: 0 -4px;
+  }
 }
 @keyframes landing-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
-    translate: 0 0;
-  }
   50% {
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent),
-      0 18px 40px -14px color-mix(in srgb, var(--c) 70%, transparent);
-    translate: 0 -4px;
+    opacity: 1;
   }
 }
 .landing-marquee {
@@ -403,6 +422,7 @@
   .landing-lyrics li,
   .landing-progress,
   .landing-space-tile,
+  .landing-space-tile::after,
   .landing-marquee {
     animation: none;
   }
