@@ -23,6 +23,8 @@ export const LIMITS = {
   /** Tope por hora: una sola persona no puede agotar la cuota de GIPHY de todo Sonora. */
   "gif.search.hour": { max: 150, windowSec: 3600 },
   "upload": { max: 30, windowSec: 3600 },
+  /** Fotos y vídeos del carrusel de una publicación (hasta 10 por post). */
+  "post.media": { max: 80, windowSec: 3600 },
   "profile": { max: 60, windowSec: 3600 },
   /** Aceptar términos, reactivar o borrar la cuenta: pocas veces por hora. */
   "account": { max: 10, windowSec: 3600 },

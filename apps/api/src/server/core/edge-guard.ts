@@ -18,7 +18,7 @@
 export const EDGE_HEADER = "x-sonora-edge";
 
 /** Rutas de subida (las mismas que tienen límite de cuerpo propio en src/proxy.ts). */
-export const UPLOAD_PATHS: ReadonlySet<string> = new Set(["/api/posts", "/api/me/avatar", "/api/me/banner", "/api/me/space/media"]);
+export const UPLOAD_PATHS: ReadonlySet<string> = new Set(["/api/posts", "/api/posts/media", "/api/me/avatar", "/api/me/banner", "/api/me/space/media"]);
 
 /** Comparación en tiempo constante (no revela cuántos caracteres coinciden). */
 export function sameSecret(a: string, b: string): boolean {

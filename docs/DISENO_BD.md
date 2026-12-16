@@ -531,3 +531,14 @@ Las insignias no dan permisos: revisar reportes y solicitudes ARCO es del rol `a
 - `posts_short_id_guard` (BEFORE INSERT OR UPDATE OF short_id): regenera el código si ya existe y prohíbe cambiarlo.
 - `comment_likes_check`: además exige `posts.deleted_at IS NULL`.
 - `profile_backdrop_check`: vacía los campos que no son del tipo elegido y deja que `ON DELETE SET NULL` del archivo no bloquee su borrado.
+
+## Carrusel de publicaciones (`post_media`, v3.3)
+
+Hasta 10 fotos, vídeos o GIF por publicación, en orden (`position` 0–9): como máximo 8 fotos o GIF y 2 vídeos, para no cargar de más el servidor. Dueño: `posts`.
+
+- Una fila sin `post_id` es una subida aún no publicada de `user_id`; al publicar recibe `post_id` y `position` (`CHECK`: ambas o ninguna). Índice único `(post_id, position)`.
+- `kind = 'gif'` guarda `gif_id`/`gif_url` sin archivo; foto y vídeo guardan `path` (`posts/<dueño>/<id>.webp` o `space/<dueño>/<id>.mp4|webm|mov`).
+- `post_media_check` (BEFORE INSERT/UPDATE): el archivo es de quien publica y respeta los límites; los mensajes llegan en español.
+- `post_media_storage_cleanup` (AFTER DELETE): manda el archivo a `storage_deletions`. Borrar el post (purga de la papelera) o la cuenta borra sus filas en cascada.
+- `assert_active_actor` en INSERT.
+

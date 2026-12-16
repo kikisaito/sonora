@@ -6,7 +6,7 @@ import { rateLimit } from "../../core/rate-limit";
 import { validate } from "../../core/validate";
 import type { Viewer } from "../../core/viewer";
 import { resolveTrack, songIdsFor } from "../catalog";
-import { discardUpload, uploadImage, uploadVideo } from "../media";
+import { discardUpload, publicUrls, sniffImageType, sniffVideoType, uploadImage, uploadVideo } from "../media";
 import { awardBadges, badgesFor } from "../badges";
 import { resolveGif } from "../gifs";
 import { mutualsAmong } from "../social";
@@ -88,10 +88,14 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
   const d = validate(createPostSchema, input);
   // Lo que acompaña a la canción: foto, vídeo o GIF, como mucho uno
   if ([image, video, d.gifId].filter(Boolean).length > 1) throw new AppError("VALIDATION", "Elige solo una cosa: foto, vídeo o GIF");
+  if (d.media?.length && (image || video)) throw new AppError("VALIDATION", "Sube las fotos y vídeos con la lista de archivos");
   await rateLimit("post.create", viewer.id);
   const { songId, trackId } = await resolveTrack(d.provider, d.providerTrackId);
   const gif = d.gifId ? await resolveGif(d.gifId) : null;
   const styleCols = d.style ? await styleColumns(d.style, viewer.id) : {};
+  // GIF del carrusel: se resuelven antes de abrir la transacción (llaman a GIPHY)
+  const carouselGifs = new Map<string, Awaited<ReturnType<typeof resolveGif>>>();
+  for (const m of d.media ?? []) if (m.type === "gif" && !carouselGifs.has(m.gifId)) carouselGifs.set(m.gifId, await resolveGif(m.gifId));
   const upload = image ? await uploadImage("post", viewer.id, image) : null;
   const clip = video ? await uploadVideo(viewer.id, video) : null;
 
@@ -118,6 +122,25 @@ export async function createPost(viewer: Viewer, input: CreatePostInput, image?:
         .executeTakeFirstOrThrow();
       if (d.visibility === "custom") await writeAudience(tx, post.id, d.audienceUserIds);
       await writeTextLinks(tx, post.id, viewer.id, d.description);
+      // Carrusel, en el orden recibido (los límites los exige post_media_check)
+      for (const [position, m] of (d.media ?? []).entries()) {
+        if (m.type === "upload") {
+          const r = await tx
+            .updateTable("post_media")
+            .set({ post_id: post.id, position })
+            .where("id", "=", m.id)
+            .where("user_id", "=", viewer.id)
+            .where("post_id", "is", null)
+            .executeTakeFirst();
+          if (Number(r.numUpdatedRows) !== 1) throw new AppError("VALIDATION", "Uno de los archivos ya no está disponible: vuelve a subirlo");
+        } else {
+          const g = carouselGifs.get(m.gifId)!;
+          await tx
+            .insertInto("post_media")
+            .values({ user_id: viewer.id, post_id: post.id, position, kind: "gif", gif_id: g.gif_id, gif_url: g.gif_url, width: g.gif_width, height: g.gif_height })
+            .execute();
+        }
+      }
       return post.id;
     });
     // Primera canción, Melómano, Ecléctico, Constante…
@@ -317,3 +340,57 @@ export const listByHashtag = (viewer: Viewer, tag: string, cursor?: string | nul
     cursor,
     limit,
   );
+
+/** Fotos o vídeos subidos que aún no están en ninguna publicación (como máximo). */
+const MAX_PENDING_MEDIA = 30;
+
+/**
+ * Sube una foto o un vídeo para el carrusel de una publicación que aún no se
+ * ha publicado. Devuelve su id para la lista `media` de createPost. Lo que
+ * no se publica en 24 h se borra (purgeOrphanPostMedia).
+ */
+export async function uploadPostMedia(viewer: Viewer, file: Buffer): Promise<{ id: string; kind: "image" | "video"; url: string | null; width: number | null; height: number | null }> {
+  await rateLimit("post.media", viewer.id);
+  const pending = await db()
+    .selectFrom("post_media")
+    .select((eb) => eb.fn.countAll<string>().as("n"))
+    .where("user_id", "=", viewer.id)
+    .where("post_id", "is", null)
+    .executeTakeFirstOrThrow();
+  if (Number(pending.n) >= MAX_PENDING_MEDIA) throw new AppError("RATE_LIMITED", "Tienes muchos archivos sin publicar: publica o espera un poco");
+  const isImage = sniffImageType(file) !== null;
+  const isVideo = !isImage && sniffVideoType(file) !== null;
+  if (!isImage && !isVideo) throw new AppError("VALIDATION", "Formato no admitido: usa JPG, PNG, WebP, GIF, MP4, MOV o WebM");
+  if (isImage && file.byteLength > 10 * 1024 * 1024) throw new AppError("VALIDATION", "La imagen debe pesar menos de 10 MB");
+  const saved = isImage ? await uploadImage("post", viewer.id, file) : await uploadVideo(viewer.id, file);
+  try {
+    const row = await db()
+      .insertInto("post_media")
+      .values({
+        user_id: viewer.id,
+        kind: isImage ? "image" : "video",
+        path: saved.path,
+        width: "width" in saved ? saved.width : null,
+        height: "height" in saved ? saved.height : null,
+        bytes: saved.bytes,
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+    const [url] = await publicUrls([saved.path]);
+    return { id: row.id, kind: isImage ? "image" : "video", url: url ?? null, width: "width" in saved ? saved.width : null, height: "height" in saved ? saved.height : null };
+  } catch (e) {
+    await discardUpload(saved.path);
+    throw fromDbError(e);
+  }
+}
+
+/** Borra las subidas del carrusel que nadie publicó en 24 h (worker, diario). Sus archivos van a la cola de borrado. */
+export async function purgeOrphanPostMedia(): Promise<number> {
+  const r = await db()
+    .deleteFrom("post_media")
+    .where("post_id", "is", null)
+    .where("created_at", "<", sql<Date>`now() - interval '24 hours'`)
+    .executeTakeFirst();
+  return Number(r.numDeletedRows);
+}
+

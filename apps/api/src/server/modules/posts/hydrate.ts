@@ -9,6 +9,14 @@ import { getUserCards, type UserCard } from "../users";
 
 export type Visibility = "public" | "followers" | "group" | "custom";
 
+/** Un elemento del carrusel de una publicación. */
+export interface PostMediaItem {
+  kind: "image" | "video" | "gif";
+  url: string;
+  width: number | null;
+  height: number | null;
+}
+
 export interface PostView {
   id: string;
   /** Enlace corto: /p/<shortId>. */
@@ -26,6 +34,8 @@ export interface PostView {
   source: { provider: "deezer" | "itunes"; url: string | null; embedUrl: string | null } | null;
   /** Foto del post o, si no hay, la portada de la canción. */
   imageUrl: string | null;
+  /** Carrusel (hasta 10, en orden). Vacío en las publicaciones de antes, que usan imageUrl/videoUrl/gif. */
+  media: PostMediaItem[];
   /** Vídeo corto que acompaña a la canción (URL firmada), si lo hay. */
   videoUrl: string | null;
   /** GIF de GIPHY que acompaña a la canción, si lo hay. */
@@ -115,7 +125,27 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
   ]);
 
   const images = new Map(posts.map((p, i) => [p.id, i]));
-  const [imageUrls, videoUrls] = await Promise.all([publicUrls(posts.map((p) => p.image_path)), publicUrls(posts.map((p) => p.video_path))]);
+  // Carrusel (posts nuevos): en orden; las URLs se firman todas a la vez
+  const mediaRows = await db()
+    .selectFrom("post_media")
+    .select(["post_id", "position", "kind", "path", "width", "height", "gif_url"])
+    .where("post_id", "in", ids)
+    .orderBy("post_id")
+    .orderBy("position")
+    .execute();
+  const [imageUrls, videoUrls, mediaUrls] = await Promise.all([
+    publicUrls(posts.map((p) => p.image_path)),
+    publicUrls(posts.map((p) => p.video_path)),
+    publicUrls(mediaRows.map((m) => m.path)),
+  ]);
+  const carousel = new Map<string, PostMediaItem[]>();
+  mediaRows.forEach((m, i) => {
+    const url = m.kind === "gif" ? m.gif_url : (mediaUrls[i] ?? null);
+    if (!url || !m.post_id) return;
+    const list = carousel.get(m.post_id) ?? [];
+    list.push({ kind: m.kind as PostMediaItem["kind"], url, width: m.width, height: m.height });
+    carousel.set(m.post_id, list);
+  });
   const likedSet = new Set(liked.map((l) => l.post_id));
   const savedSet = new Set(saved.map((s) => s.post_id));
   const byId = new Map(posts.map((p) => [p.id, p]));
@@ -141,7 +171,9 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
         source: p.provider
           ? { provider: p.provider, url: p.provider_url, embedUrl: embedUrl(p.provider, p.provider_track_id!, p.provider_url) }
           : null,
-        imageUrl: imageUrls[images.get(p.id)!] ?? p.cover_url,
+        media: carousel.get(p.id) ?? [],
+        // Portada: la foto del post, o la primera foto/GIF del carrusel, o la del álbum
+        imageUrl: imageUrls[images.get(p.id)!] ?? carousel.get(p.id)?.find((m) => m.kind !== "video")?.url ?? p.cover_url,
         videoUrl: videoUrls[images.get(p.id)!] ?? null,
         gif: storedGifView(p),
         description: p.description,

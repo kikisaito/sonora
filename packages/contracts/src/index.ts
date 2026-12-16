@@ -253,6 +253,23 @@ export interface PostStyle {
   badge: { id: string; label: string; art: string } | null;
 }
 
+/** Un elemento del carrusel de una publicación. */
+export interface PostMediaItem {
+  kind: "image" | "video" | "gif";
+  url: string;
+  width: number | null;
+  height: number | null;
+}
+
+/** POST /api/posts/media: una foto o vídeo subido para el carrusel (se publica con su id). */
+export interface UploadedPostMedia {
+  id: string;
+  kind: "image" | "video";
+  url: string | null;
+  width: number | null;
+  height: number | null;
+}
+
 export interface PostView {
   id: string;
   /** Enlace corto: /p/<shortId>. */
@@ -270,6 +287,8 @@ export interface PostView {
   source: { provider: ProviderName; url: string | null; embedUrl: string | null } | null;
   /** Foto del post o, si no hay, la portada de la canción. */
   imageUrl: string | null;
+  /** Carrusel (hasta 10, en orden). Vacío en las publicaciones de antes, que usan imageUrl/videoUrl/gif. */
+  media: PostMediaItem[];
   /** Vídeo corto que acompaña a la canción (URL firmada), si lo hay. */
   videoUrl: string | null;
   /** GIF de GIPHY que acompaña a la canción, si lo hay. */

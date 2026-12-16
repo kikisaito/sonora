@@ -134,7 +134,7 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Procesa la cola `storage_deletions` para borrar los archivos huérfanos.
 
 ### 6. `posts` ✅: publicaciones
-**API:** `createPost`, `editPost`, `deletePost`, `restorePost`, `listTrash`, `purgeDeletedPosts`, `setPostHidden`, `moderationDeletePost`, `getVisiblePostRef`, `getPost`, `pageOfVisiblePosts`, `listByAuthor`, `listBySong`, `listByArtist`, `listByHashtag`, `hydratePosts`, `extractHashtags`, `extractMentions`.
+**API:** `createPost`, `uploadPostMedia`, `purgeOrphanPostMedia`, `editPost`, `deletePost`, `restorePost`, `listTrash`, `purgeDeletedPosts`, `setPostHidden`, `moderationDeletePost`, `getVisiblePostRef`, `getPost`, `pageOfVisiblePosts`, `listByAuthor`, `listBySong`, `listByArtist`, `listByHashtag`, `hydratePosts`, `extractHashtags`, `extractMentions`.
 
 **Detalles:** `hydratePosts` convierte ids (ya filtrados por `can_view_post`) en `PostView` con un número fijo de consultas. Un post que no puedes ver responde **404 igual que uno que no existe**, para no revelar posts privados. El contador de guardados y la audiencia del post solo los ve el autor. Las menciones a usuarios inexistentes quedan como texto. Máximo 10 hashtags y 10 menciones por post.
 
@@ -331,6 +331,8 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 
 ### Vídeos en publicaciones
 `createPost(viewer, input, image, video)`: un vídeo de hasta 60 s y 20 MB (`uploadVideo`, como en el Space; se borran los metadatos de ubicación). Foto, vídeo o GIF: como mucho uno. `PostView.videoUrl` es una URL firmada; la web lo reproduce sin sonido y solo mientras se ve (lo que suena es la canción).
+
+**Carrusel (v3.3):** cada foto o vídeo se sube antes con `POST /api/posts/media` (`uploadPostMedia`, límite `post.media` y como mucho 30 subidas sin publicar) y queda en `post_media` sin `post_id`. `createPost` recibe `media: [{type:"upload", id} | {type:"gif", gifId}]` (hasta 10, en orden) y, dentro de la transacción, asigna las subidas propias y libres e inserta los GIF. Los límites (10 en total, 8 fotos o GIF, 2 vídeos) los exige el trigger `post_media_check`. `PostView.media` trae el carrusel con URLs firmadas e `imageUrl` es su primera foto o GIF (portada, OG). Las subidas sin publicar se borran a las 24 h (`purgeOrphanPostMedia`, tarea diaria) y sus archivos pasan a la cola de borrado. Las publicaciones de antes siguen con `image_path`/`video_path`/`gif_*` y `media` vacío.
 
 ### 19. `metrics` ✅: panel de la cuenta dueña
 **Sin tablas.** **API:** `getMetrics`, `listNewMembers`. Solo rol `dev` con MFA (API y BD: `is_staff` + rol). Conteos, altas y publicaciones por día (30 días, hora de CDMX), canciones más compartidas en publicaciones **públicas** y la lista de quién se unió (nombre, @usuario, avatar, fecha, publicaciones). Nunca correos, IP ni contenido privado. Cada consulta: `securityLog("staff_metrics_viewed")`; límite `staff.metrics`.

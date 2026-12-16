@@ -130,7 +130,7 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
   await rateLimit("privacy.export", viewer.id);
   const uid = viewer.id;
   const q = db();
-  const [account, genres, posts, likes, saves, following, followers, groups, discoveries, plays, status, tiles, sessions, consents, arco, prefs, identities, comments, commentLikes, backdrop, spaceMedia] = await Promise.all([
+  const [account, genres, posts, likes, saves, following, followers, groups, discoveries, plays, status, tiles, sessions, consents, arco, prefs, identities, comments, commentLikes, backdrop, spaceMedia, postMedia] = await Promise.all([
     q
       .selectFrom("users")
       .select(["email", "email_verified", "username", "display_name", "bio", "location", "accent_color", "name_font", "is_private", "role", "status", "created_at", "updated_at", "terms_version", "terms_accepted_at", "onboarding_completed_at", "two_factor_enabled", "avatar_path", "banner_path"])
@@ -176,6 +176,7 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
     q.selectFrom("comment_likes").select(["comment_id", "created_at"]).where("user_id", "=", uid).orderBy("created_at", "desc").execute(),
     q.selectFrom("profile_backdrop").select(["kind", "colors", "angle", "media_id", "gif_id", "blur", "dim", "updated_at"]).where("user_id", "=", uid).executeTakeFirst(),
     q.selectFrom("space_media").select(["id", "kind", "path", "created_at"]).where("user_id", "=", uid).orderBy("created_at").execute(),
+    q.selectFrom("post_media").select(["post_id", "position", "kind", "path", "gif_id", "created_at"]).where("user_id", "=", uid).orderBy("created_at").execute(),
   ]);
   securityLog("info", "personal_data_exported", { userId: uid, ip: meta.ip ? "registrada" : "desconocida" });
   return {
@@ -200,6 +201,7 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
     status: status ?? null,
     spaceTiles: tiles,
     spaceFiles: spaceMedia,
+    postFiles: postMedia,
     profileBackdrop: backdrop ?? null,
     commentNotesGiven: commentLikes,
     sessions,

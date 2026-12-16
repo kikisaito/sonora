@@ -171,7 +171,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
       ) : (
         <div className="relative">
           <Link href={`/p/${post.shortId}`} aria-label={`Ver ${post.song.title}`} className="block">
-            {post.imageUrl || post.videoUrl || post.gif ? (
+            {post.imageUrl || post.videoUrl || post.gif || post.media?.length ? (
               <PostMedia post={post} imageAlt={`Portada de ${post.song.title}`} className={`block h-auto w-full bg-muted object-cover ${overlay ? "min-h-72" : "min-h-48"}`} />
             ) : (
               <div className={`aurora bg-white/10 ${overlay ? "aspect-[4/5]" : "aspect-square"}`} />

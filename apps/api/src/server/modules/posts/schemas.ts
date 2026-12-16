@@ -60,10 +60,25 @@ export const createPostSchema = z
     previewStartSec: z.number().int("El inicio debe ser un segundo entero").min(0).max(25, "El inicio puede ser como máximo el segundo 25").default(0),
     /** GIF de GIPHY en lugar de foto o vídeo: solo el id (la URL la resuelve el servidor). */
     gifId: z.string().regex(/^[A-Za-z0-9]{1,40}$/, "GIF no válido").nullish(),
+    /**
+     * Carrusel (en orden): fotos y vídeos subidos antes con POST /api/posts/media
+     * y GIF por su id. Hasta 10: como máximo 8 fotos o GIF y 2 vídeos (la BD lo exige).
+     */
+    media: z
+      .array(
+        z.discriminatedUnion("type", [
+          z.object({ type: z.literal("upload"), id: z.uuid("Archivo no válido") }),
+          z.object({ type: z.literal("gif"), gifId: z.string().regex(/^[A-Za-z0-9]{1,40}$/, "GIF no válido") }),
+        ]),
+      )
+      .max(10, "Como máximo 10 fotos, vídeos o GIF por publicación")
+      .refine((m) => new Set(m.map((x) => (x.type === "upload" ? x.id : `g:${x.gifId}`))).size === m.length, "Hay un archivo repetido")
+      .optional(),
     lyricsOffsetMs,
     ...audience,
   })
-  .superRefine(checkAudience);
+  .superRefine(checkAudience)
+  .refine((d) => !(d.media?.length && d.gifId), "Usa la lista de archivos para el GIF");
 
 /** Al editar se puede cambiar el texto, la visibilidad y el estilo; la canción y la foto no (decisión 3). */
 export const editPostSchema = z

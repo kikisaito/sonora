@@ -9,7 +9,7 @@ import { checkAvailability } from "../server/modules/catalog";
 import { purgeFeedData } from "../server/modules/feed";
 import { processStorageDeletions } from "../server/modules/media";
 import { maintainPlayPartitions } from "../server/modules/playback";
-import { purgeDeletedPosts } from "../server/modules/posts";
+import { purgeDeletedPosts, purgeOrphanPostMedia } from "../server/modules/posts";
 import { processRecoQueue } from "../server/modules/reco";
 import { purgeDeactivatedAccounts, purgeExpiredUsernameReservations } from "../server/modules/users";
 import { purgeExpiredStatuses, purgeOrphanMedia } from "../server/modules/space";
@@ -69,8 +69,9 @@ export const JOBS: JobDefinition[] = [
       const rateLimits = await purgeRateLimits();
       const statuses = await purgeExpiredStatuses();
       const orphanMedia = await purgeOrphanMedia();
+      const orphanPostMedia = await purgeOrphanPostMedia();
       const notifications = await purgeOldNotifications();
-      return { accounts, posts, unverified, reservations, rateLimits, statuses, orphanMedia, notifications };
+      return { accounts, posts, unverified, reservations, rateLimits, statuses, orphanMedia, orphanPostMedia, notifications };
     },
   },
   {

@@ -462,6 +462,21 @@ export interface PostImpressions {
   user_id: string;
 }
 
+export interface PostMedia {
+  bytes: number | null;
+  created_at: Generated<Timestamp>;
+  gif_id: string | null;
+  gif_url: string | null;
+  height: number | null;
+  id: Generated<string>;
+  kind: string;
+  path: string | null;
+  position: number | null;
+  post_id: string | null;
+  user_id: string;
+  width: number | null;
+}
+
 export interface PostMentions {
   length: number;
   mentioned_user_id: string;
@@ -844,6 +859,7 @@ export interface DB {
   post_audience: PostAudience;
   post_hashtags: PostHashtags;
   post_impressions: PostImpressions;
+  post_media: PostMedia;
   post_mentions: PostMentions;
   post_stats: PostStats;
   posts: Posts;

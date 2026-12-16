@@ -15,6 +15,8 @@ export {
   getVisiblePostRef,
   getPost,
   resolvePostId,
+  uploadPostMedia,
+  purgeOrphanPostMedia,
   pageOfVisiblePosts,
   listByAuthor,
   listBySong,

@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.3.0] — 2026-12-16
+
+### Añadido
+- Carrusel en las publicaciones: de 1 a 10 fotos, vídeos o GIF (como máximo 8 fotos o GIF y 2 vídeos), que se suben al elegirlos, se ordenan y se quitan antes de publicar. En el muro se pasan deslizando, con flechas, puntos y contador.
+
+### Cambiado
+- El diálogo para editar una publicación es más grande y reparte el contenido en dos columnas.
+- La letra (tipografía) de la publicación se elige en un menú desplegable que muestra cada una.
+
 ## [3.2.0] — 2026-12-16
 
 ### Añadido
