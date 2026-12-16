@@ -9,7 +9,7 @@ import type { Viewer } from "../../core/viewer";
 import { revokeUserSessions } from "../auth";
 import { getSong, type SongInfo } from "../catalog";
 import { awardBadges, badgesFor, type Badge } from "../badges";
-import { discardUpload, publicUrl, publicUrls, uploadImage } from "../media";
+import { discardUpload, publicUrl, publicUrls, readAvatar, uploadImage } from "../media";
 import { recordConsents, type RequestMeta } from "../privacy";
 import { onboardingSchema, profileUpdateSchema, TERMS_VERSION, usernameSchema, type OnboardingInput, type ProfileUpdateInput } from "./schemas";
 
@@ -356,4 +356,17 @@ export async function purgeDeactivatedAccounts(): Promise<number> {
 export async function purgeExpiredUsernameReservations(): Promise<number> {
   const res = await db().deleteFrom("username_reservations").where("reserved_until", "<", new Date()).executeTakeFirst();
   return Number(res.numDeletedRows);
+}
+
+/**
+ * Bytes de la foto de perfil de una cuenta activa (la misma que ya ve todo el
+ * mundo en su tarjeta). La web la usa para dibujar la imagen de «Compartir
+ * perfil» desde su propio dominio. null si no tiene foto guardada en Sonora.
+ */
+export async function avatarImage(viewer: Viewer, username: string): Promise<Buffer | null> {
+  if (!/^[a-z0-9_.]{3,30}$/i.test(String(username))) throw new AppError("NOT_FOUND", "Perfil no encontrado");
+  await rateLimit("feed", viewer.id);
+  const u = await db().selectFrom("users").select("avatar_path").where("username", "=", username).where("status", "=", "active").executeTakeFirst();
+  if (!u) throw new AppError("NOT_FOUND", "Perfil no encontrado");
+  return u.avatar_path ? readAvatar(u.avatar_path) : null;
 }

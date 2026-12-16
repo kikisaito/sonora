@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CheckIcon, DownloadIcon, LinkIcon, MoreHorizontalIcon, SendIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Profile } from "@/lib/types";
+import { API_URL } from "@/lib/api";
 import { arc, LOGO_R, LOGO_W } from "@/components/brand/logo";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -55,10 +56,14 @@ export function ShareProfileDialog({ profile, open, onOpenChange }: { profile: P
 
   async function shareImage() {
     try {
-      const blob = await cardImage(profile, theme, accent);
+      const blob = await cardImage(profile, theme, accent, url);
       const file = new File([blob], `sonora-${profile.username}.png`, { type: "image/png" });
+      // Al compartir una imagen, WhatsApp e Instagram suelen descartar el texto:
+      // el enlace va también impreso en la imagen y copiado, listo para pegar
+      await navigator.clipboard?.writeText(url).catch(() => undefined);
       if (canShare && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: `${text} ${url}` });
+        toast.success("Enlace copiado: pégalo junto a la imagen (en Instagram, con el sticker de enlace)");
+        await navigator.share({ files: [file], title: `${profile.displayName} en Sonora`, text: `${text}\n${url}`, url });
         return;
       }
       const a = document.createElement("a");
@@ -66,7 +71,7 @@ export function ShareProfileDialog({ profile, open, onOpenChange }: { profile: P
       a.download = file.name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      toast.success("Imagen descargada: súbela a tus historias");
+      toast.success("Imagen descargada y enlace copiado: súbela a tus historias y pega el enlace");
     } catch (e) {
       if ((e as Error).name !== "AbortError") toast.error("No se pudo preparar la imagen");
     }
@@ -174,6 +179,24 @@ function InstagramIcon() {
 
 // ───────────── La imagen (1080 × 1920, formato de historias) ─────────────
 
+/**
+ * La foto de perfil se pide a Sonora (que la lee del almacenamiento): con la
+ * URL firmada de otro dominio el lienzo quedaría «manchado» y no se podría
+ * exportar. Si no hay foto, o falla, se intenta la URL directa y si no, la inicial.
+ */
+async function loadAvatar(username: string, fallback: string | null): Promise<CanvasImageSource | null> {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 4000);
+    const res = await fetch(`${API_URL}/api/users/${encodeURIComponent(username)}/avatar`, { credentials: "include", signal: ctrl.signal });
+    clearTimeout(t);
+    if (res.status === 200) return await createImageBitmap(await res.blob());
+  } catch {
+    // seguimos con el plan B
+  }
+  return fallback ? loadImage(fallback) : null;
+}
+
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -206,7 +229,7 @@ function gradientFor(ctx: CanvasRenderingContext2D, theme: Theme, accent: string
   return g;
 }
 
-async function cardImage(profile: Profile, theme: Theme, accent: string): Promise<Blob> {
+async function cardImage(profile: Profile, theme: Theme, accent: string, url: string): Promise<Blob> {
   const W = 1080;
   const H = 1920;
   const canvas = document.createElement("canvas");
@@ -223,7 +246,7 @@ async function cardImage(profile: Profile, theme: Theme, accent: string): Promis
   const cx = W / 2;
   const cy = 760;
   const r = 230;
-  const img = profile.avatarUrl ? await loadImage(profile.avatarUrl) : null;
+  const img = profile.username ? await loadAvatar(profile.username, profile.avatarUrl) : null;
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, r + 14, 0, Math.PI * 2);
@@ -233,8 +256,10 @@ async function cardImage(profile: Profile, theme: Theme, accent: string): Promis
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.clip();
   if (img) {
-    const s = Math.max((2 * r) / img.width, (2 * r) / img.height);
-    ctx.drawImage(img, cx - (img.width * s) / 2, cy - (img.height * s) / 2, img.width * s, img.height * s);
+    const iw = (img as { width: number }).width;
+    const ih = (img as { height: number }).height;
+    const s = Math.max((2 * r) / iw, (2 * r) / ih);
+    ctx.drawImage(img, cx - (iw * s) / 2, cy - (ih * s) / 2, iw * s, ih * s);
   } else {
     ctx.fillStyle = "#2a2a2a";
     ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
@@ -259,6 +284,20 @@ async function cardImage(profile: Profile, theme: Theme, accent: string): Promis
   ctx.fillStyle = theme.muted;
   ctx.font = `500 52px ${family}`;
   ctx.fillText(`@${profile.username}`, cx, cy + r + 250);
+
+  // El enlace, en una píldora, para que llegue aunque la app quite el texto
+  const link = url.replace(/^https?:\/\//, "");
+  ctx.font = `600 40px ${family}`;
+  const lw = Math.min(W - 120, ctx.measureText(link).width + 90);
+  const ly = cy + r + 330;
+  ctx.fillStyle = theme.id === "hueso" ? "rgba(10,10,10,0.08)" : "rgba(255,255,255,0.16)";
+  ctx.beginPath();
+  ctx.roundRect(cx - lw / 2, ly, lw, 84, 42);
+  ctx.fill();
+  ctx.fillStyle = theme.fg;
+  ctx.textBaseline = "middle";
+  ctx.fillText(link, cx, ly + 44, W - 180);
+  ctx.textBaseline = "alphabetic";
 
   // Marca abajo: logo y «Perfil en Sonora»
   ctx.save();

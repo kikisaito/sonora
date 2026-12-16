@@ -182,6 +182,7 @@ Al publicar (`POST /api/posts`), `previewStartSec` (0–25) indica desde qué se
 |---|---|
 | `GET /api/posts/:id` | Acepta el uuid **o el enlace corto** (`shortId`, 10 caracteres). La web enlaza siempre `/p/<shortId>` |
 | `POST` / `DELETE /api/comments/:id/like` | Dar o quitar la «nota» (me gusta) a un comentario. Devuelve `{ likes, likedByMe }`. Idempotente. Límite `interaction` |
+| `GET /api/users/:username/avatar` | La foto de perfil en WebP servida por Sonora (204 si no hay), para dibujar la tarjeta de «Compartir perfil» |
 | `GET /api/users/:username/status-song` | La canción del estado de alguien: `{ playable: StatusPlayable \| null }`. En modo embed solo `embedUrl` |
 | `PUT /api/me/backdrop` | Fondo del perfil (`BackdropInput`): `gradient` (2–3 colores y ángulo), `media` (archivo de `/api/me/space/media`), `gif` o `none` para quitarlo. Límite `profile` |
 

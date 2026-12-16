@@ -9,7 +9,8 @@ import { addComment, likeComment, listComments } from "@/server/modules/comments
 import { listNotifications } from "@/server/modules/notifications";
 import { editPost, getPost, resolvePostId } from "@/server/modules/posts";
 import { getSpace, saveSpace, setBackdrop, setStatus, statusPlayable } from "@/server/modules/space";
-import { getProfileByUsername as getProfile, updateProfile } from "@/server/modules/users";
+import { avatarImage, getProfileByUsername as getProfile, setAvatar, updateProfile } from "@/server/modules/users";
+import { testImage } from "../helpers/images";
 import { resetDb } from "../helpers/db";
 import { expectAppError } from "../helpers/expect";
 import { createUser, follow } from "../helpers/factories";
@@ -182,5 +183,24 @@ describe("fondo del perfil", () => {
     const [priv, beto] = await Promise.all([createUser({ isPrivate: true }), createUser()]);
     await setBackdrop(priv, { kind: "gradient", colors: ["#000000", "#ffffff"] });
     expect((await getSpace(beto, priv.username)).backdrop).toBeNull();
+  });
+});
+
+describe("foto de perfil para compartir", () => {
+  it("se sirve desde Sonora como WebP; sin foto, null; cuenta inexistente, no encontrada", async () => {
+    const [ana, beto] = await Promise.all([createUser(), createUser()]);
+    expect(await avatarImage(beto, ana.username)).toBeNull();
+    await setAvatar(ana, await testImage(400, 400));
+    const img = await avatarImage(beto, ana.username);
+    expect(img?.subarray(8, 12).toString("ascii")).toBe("WEBP");
+    await expectAppError(avatarImage(beto, "no_existe_nadie"), ["NOT_FOUND"]);
+    await expectAppError(avatarImage(beto, "../../etc"), ["NOT_FOUND"]);
+  });
+
+  it("una cuenta suspendida no expone su foto", async () => {
+    const [ana, beto] = await Promise.all([createUser(), createUser()]);
+    await setAvatar(ana, await testImage(200, 200));
+    await db().updateTable("users").set({ status: "suspended", suspended_at: new Date() }).where("id", "=", ana.id).execute();
+    await expectAppError(avatarImage(beto, ana.username), ["NOT_FOUND"]);
   });
 });

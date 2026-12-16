@@ -4,6 +4,7 @@
  * Dueño de: users (perfil), user_favorite_genres, username_reservations.
  */
 export {
+  avatarImage,
   getUserCards,
   getProfileByUsername,
   getProfileById,

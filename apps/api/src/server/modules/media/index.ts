@@ -366,6 +366,19 @@ export async function publicUrl(path: string | null | undefined): Promise<string
   });
 }
 
+/**
+ * Lee una foto de perfil guardada (solo avatares, máximo 3 MB). Sirve para que
+ * la web la dibuje en la tarjeta para compartir desde su propio dominio: con la
+ * URL firmada del almacenamiento (otro origen) el lienzo no se puede exportar.
+ */
+export async function readAvatar(path: string): Promise<Buffer | null> {
+  if (!/^avatars\/[0-9a-f-]+\/[0-9a-f-]+\.webp$/i.test(path)) return null;
+  const res = await s3().send(new GetObjectCommand({ Bucket: env().S3_BUCKET, Key: path }));
+  if (!res.Body || (res.ContentLength ?? 0) > 3 * 1024 * 1024) return null;
+  const bytes = Buffer.from(await res.Body.transformToByteArray());
+  return bytes.length <= 3 * 1024 * 1024 && sniffImageType(bytes) === "webp" ? bytes : null;
+}
+
 /** Firma varias rutas a la vez (mantiene el orden). */
 export function publicUrls(paths: (string | null | undefined)[]): Promise<(string | null)[]> {
   return Promise.all(paths.map((p) => publicUrl(p)));
