@@ -94,6 +94,8 @@ El orden importa: primero la web (que empieza a enviar la cabecera) y luego la A
 
 El worker hace una copia diaria de la BD (`db-backup`, 03:30 UTC) en el almacenamiento privado, carpeta `backups/`, y conserva 14 días. Para restaurar: descarga la copia desde Railway (bucket) y ejecuta `pg_restore --no-owner --dbname=<url de una BD vacía> sonora-<fecha>.dump`. Copia a mano: `npm run worker -w @sonora/api -- --once db-backup`. Recomendado: de vez en cuando, descargar una copia y guardarla fuera de Railway.
 
+**Copias cifradas (desde el 16/12/2026).** Se guardan como `backups/sonora-<fecha>.dump.enc`, cifradas con AES-256-GCM. La clave es `BACKUP_ENCRYPTION_KEY` (32 bytes en base64; genérala con `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`, ponla en Railway en `sonora-worker` y **guarda una copia fuera de Railway**, por ejemplo en tu gestor de contraseñas). Si no está, se deriva de `DATA_ENCRYPTION_KEY` o de `BETTER_AUTH_SECRET`. Para restaurar: descarga la copia, ejecuta `npm run backup:decrypt -w @sonora/api -- <archivo>.dump.enc` (con las mismas variables que producción en `apps/api/.env`) y luego `pg_restore` sobre una BD vacía. Borra el `.dump` descifrado al terminar.
+
 ### 7.3 Ensayo de restauración (16/12/2026)
 
 Se ensayó el ciclo completo con el mismo formato que usa el worker (`pg_dump --format=custom`):

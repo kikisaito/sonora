@@ -103,16 +103,16 @@ describe("borrar y recuperar la cuenta", () => {
   it("desactiva, cierra sesiones y oculta el perfil", async () => {
     const ana = await createUser({ username: "ana" });
     const beto = await createUser({ username: "beto" });
-    await deactivateAccount(ana);
+    await deactivateAccount({ ...ana, sessionCreatedAt: new Date() });
     await expect(getProfileByUsername(beto, "ana")).rejects.toThrow(/no encontrado/);
   });
 
   it("se recupera dentro de 30 días y se purga después", async () => {
     const ana = await createUser({ username: "ana" });
-    await deactivateAccount(ana);
+    await deactivateAccount({ ...ana, sessionCreatedAt: new Date() });
     expect(await reactivateAccount(ana.id)).toBe(true);
 
-    await deactivateAccount(ana);
+    await deactivateAccount({ ...ana, sessionCreatedAt: new Date() });
     await db().updateTable("users").set({ deactivated_at: new Date(Date.now() - 31 * 86_400_000) }).where("id", "=", ana.id).execute();
     expect(await reactivateAccount(ana.id)).toBe(false);
     expect(await purgeDeactivatedAccounts()).toBe(1);

@@ -1,3 +1,4 @@
+import { edgeVerified } from "./edge-guard";
 /**
  * Primera barrera anti-DoS en la capa de aplicación (L7). Se ejecuta en el
  * proxy de Next.js ANTES de cualquier ruta, solo en memoria: rechazar una
@@ -129,9 +130,16 @@ const IP_RE = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:.]{2,45})$/i;
  * IP del cliente: la primera cabecera de confianza que traiga una IP válida.
  * En x-forwarded-for se usa la ÚLTIMA entrada (la añade el proxy; las
  * anteriores las puede inventar el cliente); en las demás, la primera.
+ *
+ * Con EDGE_SECRET, las cabeceras que pone Vercel (x-vercel-forwarded-for,
+ * x-forwarded-for) solo cuentan si la petición trae el secreto del borde: quien
+ * llame directo a Railway podría inventarlas para saltarse los límites por IP.
+ * Sin el secreto válido se usa x-real-ip, que pone Railway con quien conecta.
  */
 export function clientIp(headers: Headers, headerNames: string | string[] = clientIpHeaders()): string {
+  const trustForwarded = edgeVerified(headers);
   for (const name of Array.isArray(headerNames) ? headerNames : clientIpHeaders(headerNames)) {
+    if (!trustForwarded && (name.toLowerCase() === "x-vercel-forwarded-for" || name.toLowerCase() === "x-forwarded-for")) continue;
     const raw = headers.get(name);
     if (!raw) continue;
     const parts = raw.split(",").map((s) => s.trim()).filter(Boolean);

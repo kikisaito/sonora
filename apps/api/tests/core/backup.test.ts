@@ -9,7 +9,7 @@ const at = (daysAgo: number) => ({ key: `backups/sonora-${daysAgo}.dump`, at: ne
 describe("copias de seguridad", () => {
   it("el nombre sigue el formato que se puede guardar (y que nunca se sirve)", () => {
     const key = backupKey(now);
-    expect(key).toBe("backups/sonora-20261216T033000Z.dump");
+    expect(key).toBe("backups/sonora-20261216T033000Z.dump.enc");
     expect(BACKUP_KEY_RE.test(key)).toBe(true);
     expect(BACKUP_KEY_RE.test("backups/../posts/x.dump")).toBe(false);
   });

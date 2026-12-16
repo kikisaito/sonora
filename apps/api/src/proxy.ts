@@ -66,13 +66,16 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.json({ error: "FORBIDDEN", message: "Usa Sonora desde https://sonora.kikisait0.me" }, { status: 403 });
   }
 
-  // Sin Content-Length (cuerpo troceado) no se puede comprobar el tamaño antes de leerlo
-  if (request.headers.has("transfer-encoding") && !request.headers.has("content-length")) {
+  // Sin Content-Length (cuerpo troceado) no se puede comprobar el tamaño antes de leerlo.
+  // Con las dos cabeceras a la vez la petición es ambigua (contrabando de
+  // peticiones): se rechaza aunque Node ya lo hace, como defensa en profundidad.
+  if (request.headers.has("transfer-encoding")) {
     return reject(411, "Falta la longitud de la petición", cors);
   }
-  const length = Number(request.headers.get("content-length") ?? 0);
+  const rawLength = request.headers.get("content-length");
+  const length = rawLength === null ? 0 : /^\d{1,12}$/.test(rawLength.trim()) ? Number(rawLength) : NaN;
   const max = BODY_LIMITS[path.replace(/\/$/, "")] ?? MAX_BODY;
-  if (!Number.isFinite(length) || length > max) return reject(413, "La petición es demasiado grande", cors);
+  if (!Number.isFinite(length) || length < 0 || length > max) return reject(413, "La petición es demasiado grande", cors);
 
   const decision = ipGuard.check(clientIp(request.headers), path);
   if (!decision.ok) {

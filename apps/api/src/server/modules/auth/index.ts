@@ -17,7 +17,11 @@ export {
 
 export interface SessionUser extends Viewer {
   email: string;
+  /** Cuándo se inició esta sesión (para pedir una reciente antes de algo sensible). */
+  sessionCreatedAt: Date | null;
 }
+
+export { isStale, FRESH_MINUTES } from "./two-factor-fresh";
 
 /**
  * Convierte la sesión de la petición en un Viewer. `null` si no hay sesión
@@ -33,5 +37,6 @@ export async function getViewer(headers: Headers): Promise<SessionUser | null> {
     .where("id", "=", session.user.id)
     .executeTakeFirst();
   if (!u || u.status !== "active" || !u.email_verified) return null;
-  return { id: u.id, email: u.email, role: u.role, onboarded: u.onboarding_completed_at !== null, mfa: u.two_factor_enabled };
+  const created = session.session.createdAt ? new Date(session.session.createdAt) : null;
+  return { id: u.id, email: u.email, role: u.role, onboarded: u.onboarding_completed_at !== null, mfa: u.two_factor_enabled, sessionCreatedAt: created };
 }

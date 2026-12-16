@@ -18,7 +18,8 @@
     "test": "vitest run",
     "test:stress": "npm run db:test:migrate && vitest run --mode stress",
     "worker": "tsx --env-file=.env src/worker/index.ts",
-    "seed:demo": "tsx --env-file=.env scripts/seed-demo.mts"
+    "seed:demo": "tsx --env-file=.env scripts/seed-demo.mts",
+    "backup:decrypt": "tsx --env-file=.env scripts/descifrar-copia.mts"
   },
   "dependencies": {
     "@sonora/contracts": "*",

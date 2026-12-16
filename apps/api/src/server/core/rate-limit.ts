@@ -24,6 +24,8 @@ export const LIMITS = {
   "gif.search.hour": { max: 150, windowSec: 3600 },
   "upload": { max: 30, windowSec: 3600 },
   "profile": { max: 60, windowSec: 3600 },
+  /** Aceptar términos, reactivar o borrar la cuenta: pocas veces por hora. */
+  "account": { max: 10, windowSec: 3600 },
   "feed": { max: 240, windowSec: 60 },
   /** Calcular el ranking de "Para ti" es lo más caro: muy pocas veces por minuto. */
   "feed.rank": { max: 6, windowSec: 60 },

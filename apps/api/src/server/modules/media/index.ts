@@ -425,7 +425,8 @@ export async function discardUpload(path: string): Promise<void> {
 // ───────────────────────── Copias de seguridad de la BD ─────────────────────────
 
 /** backups/sonora-AAAAMMDDTHHMMSSZ.dump. Nunca se sirven: publicUrl no acepta esta ruta. */
-export const BACKUP_KEY_RE = /^backups\/sonora-\d{8}T\d{6}Z\.dump$/;
+/** Copias: .dump.enc (cifradas, desde el 16/12/2026) o .dump (las anteriores, hasta que caduquen). */
+export const BACKUP_KEY_RE = /^backups\/sonora-\d{8}T\d{6}Z\.dump(\.enc)?$/;
 
 /** Guarda una copia de la BD en el almacenamiento privado. */
 export async function storeBackup(key: string, body: Buffer): Promise<void> {

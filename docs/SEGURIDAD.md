@@ -511,3 +511,17 @@ Escenarios inesperados: Deezer caído o devolviendo basura al escuchar un estado
 
 Observación: una sentencia que inserta miles de notas de golpe supera el `statement_timeout` (cada fila comprueba la privacidad y crea un aviso). En la app las notas llegan de una en una, así que no afecta; las siembras masivas van por tandas.
 
+## Revisión externa de Antigravity (16/12/2026)
+
+Hallazgos de una revisión independiente hecha con el agente de Antigravity, corregidos y probados en `tests/security/antigravity-hallazgos.test.ts`:
+
+| # | Hallazgo | Corrección |
+|---|---|---|
+| 1 | La excepción multipart de `edge-guard` valía para cualquier ruta, y `x-vercel-forwarded-for` se creía aunque la petición no pasara por la web (IP inventada para saltarse los límites) | La excepción solo vale para las 4 rutas de subida (`UPLOAD_PATHS`). Con `EDGE_SECRET`, las cabeceras de IP de Vercel solo cuentan si la petición trae el secreto; si no, se usa `x-real-ip` |
+| 2 | Copias de la BD sin cifrar y contraseña de la BD en los argumentos de `pg_dump` (visible en la lista de procesos) | La conexión va en variables `PG*` del proceso. Las copias se cifran con AES-256-GCM (`.dump.enc`, `BACKUP_ENCRYPTION_KEY`); se descifran con `npm run backup:decrypt -w @sonora/api -- <archivo>`. Ciclo completo ensayado |
+| 3 | `EDGE_SECRET` y `DATA_ENCRYPTION_KEY` opcionales sin aviso; sin rotación de la clave de cifrado | `EDGE_SECRET` se valida (≥ 32 caracteres) y su ausencia, la de `DATA_ENCRYPTION_KEY` y la de `BACKUP_ENCRYPTION_KEY` se avisan al arrancar (exigirlas tumbaría la API hasta configurarlas). Rotación: se lee con la clave actual, `DATA_ENCRYPTION_KEY_PREVIOUS` y la derivada de `BETTER_AUTH_SECRET` |
+| 4 | `Transfer-Encoding` junto a `Content-Length` y longitudes negativas | Cualquier `Transfer-Encoding` se rechaza (411) y `Content-Length` debe ser un entero no negativo |
+| 5 | Borrar la cuenta sin sesión reciente; aceptar términos y reactivar sin límite por usuario | Borrar la cuenta exige haber entrado hace menos de 10 min; límite `account` (10/h) en las tres acciones |
+| 6 | `deleteComment` comprobaba el rol de staff sin el MFA en TypeScript | Ahora exige también `viewer.mfa` (además de la regla SQL) |
+
+Pendiente, con decisión de la persona: hacer del CI un check obligatorio en `main` y ejecutar ZAP de forma periódica.

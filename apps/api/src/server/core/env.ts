@@ -21,6 +21,22 @@ const schema = z.object({
     .string()
     .refine((v) => Buffer.from(v, "base64").length === 32, "DATA_ENCRYPTION_KEY debe ser 32 bytes en base64")
     .optional(),
+  /** Clave anterior (rotación): solo se usa para LEER lo cifrado antes de cambiar DATA_ENCRYPTION_KEY. */
+  DATA_ENCRYPTION_KEY_PREVIOUS: z
+    .string()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "DATA_ENCRYPTION_KEY_PREVIOUS debe ser 32 bytes en base64")
+    .optional(),
+  /**
+   * Clave AES-256 (32 bytes en base64) para cifrar las copias de la BD. Guárdala
+   * también FUERA de Railway: sin ella no se puede restaurar una copia. Si falta,
+   * se deriva de DATA_ENCRYPTION_KEY (o de BETTER_AUTH_SECRET).
+   */
+  BACKUP_ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "BACKUP_ENCRYPTION_KEY debe ser 32 bytes en base64")
+    .optional(),
+  /** Secreto compartido con la web (cabecera x-sonora-edge). Con él, la API solo responde a lo que pasa por la web. */
+  EDGE_SECRET: z.string().min(32, "EDGE_SECRET debe tener al menos 32 caracteres aleatorios").optional(),
   GOOGLE_CLIENT_ID: z.string().default(""),
   GOOGLE_CLIENT_SECRET: z.string().default(""),
 
@@ -88,6 +104,19 @@ export function checkProductionEnv(e: Partial<Record<keyof Env, string | number>
   return problems;
 }
 
+/**
+ * Lo que conviene configurar en producción pero todavía no se exige (exigirlo
+ * tumbaría la API hasta que se pongan las variables). Se avisa al arrancar.
+ */
+export function productionWarnings(e: Partial<Record<keyof Env, string | number | undefined>>): string[] {
+  if (e.NODE_ENV !== "production") return [];
+  const w: string[] = [];
+  if (!e.EDGE_SECRET) w.push("EDGE_SECRET no está configurado: la API responde también a quien la llame directamente (sin pasar por la web)");
+  if (!e.DATA_ENCRYPTION_KEY) w.push("DATA_ENCRYPTION_KEY no está configurada: el cifrado de datos personales depende de BETTER_AUTH_SECRET");
+  if (!e.BACKUP_ENCRYPTION_KEY) w.push("BACKUP_ENCRYPTION_KEY no está configurada: las copias se cifran con una clave derivada de los secretos de la app");
+  return w;
+}
+
 let cached: Env | undefined;
 
 /** Solo para pruebas: vuelve a leer process.env en la siguiente llamada. */
@@ -104,6 +133,8 @@ export function env(): Env {
     }
     const problems = checkProductionEnv(parsed.data);
     if (problems.length) throw new Error(`Configuración insegura para producción:\n  - ${problems.join("\n  - ")}`);
+    // Una línea JSON por aviso (sin valores de secretos), como securityLog
+    for (const message of productionWarnings(parsed.data)) console.warn(JSON.stringify({ level: "warn", event: "insecure_config", message }));
     cached = parsed.data;
   }
   return cached;

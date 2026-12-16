@@ -163,7 +163,7 @@ export async function deleteComment(viewer: Viewer, commentId: string): Promise<
     .select((eb) => eb.fn<boolean>("can_moderate_user", [eb.val(viewer.id), eb.ref("c.author_id")]).as("staff_ok"))
     .where("c.id", "=", commentId)
     .executeTakeFirst();
-  const allowed = row && (row.author_id === viewer.id || row.post_author === viewer.id || (isStaff(viewer) && row.staff_ok));
+  const allowed = row && (row.author_id === viewer.id || row.post_author === viewer.id || (isStaff(viewer) && Boolean(viewer.mfa) && row.staff_ok));
   // No se distingue "no existe" de "no puedes": no se revela nada
   if (!row || !allowed) throw new AppError("NOT_FOUND", "Comentario no encontrado");
   await db().deleteFrom("comments").where("id", "=", commentId).execute();

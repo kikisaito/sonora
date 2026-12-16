@@ -2,11 +2,12 @@ import type { FontId } from "../../core/fonts";
 import { sql } from "kysely";
 import { db, withTx } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
+import { securityLog } from "../../core/log";
 import { rateLimit } from "../../core/rate-limit";
 import { validate } from "../../core/validate";
 import { UUID_RE } from "../../core/pagination";
 import type { Viewer } from "../../core/viewer";
-import { revokeUserSessions } from "../auth";
+import { FRESH_MINUTES, isStale, revokeUserSessions } from "../auth";
 import { getSong, type SongInfo } from "../catalog";
 import { awardBadges, badgesFor, type Badge } from "../badges";
 import { avatarPng, discardUpload, publicUrl, publicUrls, readAvatar, uploadImage } from "../media";
@@ -257,6 +258,7 @@ export async function completeOnboarding(viewer: Pick<Viewer, "id">, input: Onbo
 
 /** Acepta una versión nueva de las políticas. */
 export async function acceptTerms(viewer: Pick<Viewer, "id">, meta: RequestMeta = { ip: null, userAgent: null }): Promise<void> {
+  await rateLimit("account", viewer.id);
   await withTx(async (tx) => {
     await tx.updateTable("users").set({ terms_version: TERMS_VERSION, terms_accepted_at: new Date() }).where("id", "=", viewer.id).execute();
     await recordConsents(tx, viewer.id, meta, [{ purpose: "terms_privacy", granted: true }]);
@@ -324,14 +326,23 @@ export async function removeBanner(viewer: Viewer): Promise<void> {
 // ───────────────────────── Borrar y recuperar la cuenta ─────────────────────────
 
 /** "Borrar cuenta": desaparece de inmediato; se puede recuperar durante 30 días. */
-export async function deactivateAccount(viewer: Viewer): Promise<void> {
-  await rateLimit("profile", viewer.id);
+/**
+ * «Borrar cuenta» (recuperable 30 días). Exige una sesión iniciada hace poco
+ * (FRESH_MINUTES): con una sesión robada no se puede borrar la cuenta de nadie.
+ */
+export async function deactivateAccount(viewer: Viewer & { sessionCreatedAt?: Date | null }): Promise<void> {
+  await rateLimit("account", viewer.id);
+  if (isStale(viewer.sessionCreatedAt ?? null)) {
+    securityLog("warn", "deactivate_stale_session", { actorId: viewer.id });
+    throw new AppError("FORBIDDEN", `Por seguridad, cierra sesión y vuelve a entrar (hace menos de ${FRESH_MINUTES} minutos) para borrar tu cuenta.`);
+  }
   await db().updateTable("users").set({ status: "deactivated", deactivated_at: new Date() }).where("id", "=", viewer.id).where("status", "=", "active").execute();
   await revokeUserSessions(viewer.id);
 }
 
 /** Recupera una cuenta desactivada dentro del plazo. Devuelve false si ya no es posible. */
 export async function reactivateAccount(userId: string): Promise<boolean> {
+  await rateLimit("account", userId);
   const res = await db()
     .updateTable("users")
     .set({ status: "active", deactivated_at: null })
