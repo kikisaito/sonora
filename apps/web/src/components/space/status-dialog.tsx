@@ -8,6 +8,7 @@ import { api, errorMessage } from "@/lib/api";
 import type { TrackSearchResult } from "@/lib/types";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { TrackPicker } from "./track-picker";
+import { cover } from "@/lib/cover";
 
 /** Publicar un estado de 24 h, con una canción opcional. */
 export function StatusDialog({ open, onClose, username }: { open: boolean; onClose: () => void; username: string }) {
@@ -60,7 +61,7 @@ export function StatusDialog({ open, onClose, username }: { open: boolean; onClo
             />
             {song ? (
               <div className="flex items-center gap-3 rounded-2xl bg-white/[0.07] p-2">
-                {song.coverUrl && <img src={song.coverUrl} alt="" className="size-11 rounded-xl object-cover" />}
+                {song.coverUrl && <img src={cover(song.coverUrl, 250)} alt="" className="size-11 rounded-xl object-cover" />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{song.title}</span>
                   <span className="block truncate text-sm text-white/65">{song.artistNames.join(", ")}</span>

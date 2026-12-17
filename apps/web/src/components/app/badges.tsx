@@ -144,7 +144,7 @@ export function MyBadges({ open, onOpenChange, startWith = null }: { open: boole
               </DialogDescription>
             </DialogHeader>
             {q.isError && <p role="alert">{errorMessage(q.error)}</p>}
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {all.map((b) => (
                 <li key={b.id}>
                   <button

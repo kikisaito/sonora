@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { PostFeed } from "@/components/post/post-feed";
-import { Suggestions } from "@/components/app/suggestions";
-import { WelcomeSteps } from "@/components/app/welcome-steps";
+import { Suggestions, useSuggestionsSettled } from "@/components/app/suggestions";
+import { useWelcomeSettled, WelcomeSteps } from "@/components/app/welcome-steps";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TABS = [
@@ -25,6 +25,12 @@ function Home() {
   useEffect(() => {
     if (params.get("tab") === "explore") router.replace(`/explorar${genre ? `?genero=${genre}` : ""}`);
   }, [params, router, genre]);
+
+  // Lo de arriba (bienvenida y sugerencias) llega después del muro y lo empujaba
+  // fuera de la pantalla (CLS 0,68): el muro espera a saber si hay algo arriba
+  const welcomeSettled = useWelcomeSettled();
+  const suggestionsSettled = useSuggestionsSettled();
+  const topReady = welcomeSettled && suggestionsSettled;
 
   const go = (t: Tab, g?: string | null) => router.replace(`/?tab=${t}${g ? `&genre=${g}` : ""}`, { scroll: false });
 
@@ -46,13 +52,17 @@ function Home() {
         </Tabs>
       </div>
 
-      {tab === "for-you" && <WelcomeSteps />}
-      {tab === "for-you" && <Suggestions />}
-
       {tab === "for-you" && (
         <PostFeed
           url="/api/feed/for-you"
           queryKey={["feed", "for-you"]}
+          wait={!topReady}
+          header={
+            <>
+              <WelcomeSteps />
+              <Suggestions />
+            </>
+          }
           empty={
             <>
               Todavía no hay canciones de otras personas para recomendarte. Date una vuelta por{" "}

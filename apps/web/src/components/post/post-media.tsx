@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { GifRef, PostMediaItem } from "@/lib/types";
+import { cover, coverSrcSet, isCover } from "@/lib/cover";
 
 /** Reproduce el vídeo solo mientras se ve en pantalla (el muro no carga todos a la vez). */
 function useAutoplayWhenVisible() {
@@ -57,6 +58,7 @@ export function PostMedia({
   post,
   className,
   imageAlt,
+  priority = false,
 }: {
   post: {
     imageUrl: string | null;
@@ -67,6 +69,8 @@ export function PostMedia({
   };
   className: string;
   imageAlt: string;
+  /** Es la imagen principal de la pantalla (LCP): se pide ya y con prioridad. */
+  priority?: boolean;
 }) {
   const media = post.media ?? [];
   if (media.length > 1) return <MediaCarousel items={media} title={post.song.title} poster={post.song.coverUrl} />;
@@ -96,15 +100,24 @@ export function PostMedia({
       </span>
     );
   }
-  if (post.imageUrl)
+  if (post.imageUrl) {
+    // Las portadas son cuadradas: con medidas reservan su hueco (sin saltos) y
+    // con srcset el navegador elige el tamaño (250, 500 o 1000 px)
+    const square = isCover(post.imageUrl);
     return (
       <img
-        src={post.imageUrl}
+        src={square ? cover(post.imageUrl, 1000) : post.imageUrl}
+        srcSet={coverSrcSet(post.imageUrl)}
+        sizes={square ? "(max-width: 640px) 100vw, 450px" : undefined}
+        width={square ? 1000 : undefined}
+        height={square ? 1000 : undefined}
         alt={imageAlt}
         className={className}
-        loading="lazy"
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
       />
     );
+  }
   return null;
 }
 

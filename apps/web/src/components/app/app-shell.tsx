@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BookmarkIcon, LogOutIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, UserIcon } from "lucide-react";
-import { authClient } from "@/lib/auth-client";
 import { isStaff, useMe } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -57,6 +56,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const account = me.data;
 
   async function logout() {
+    // Better Auth (con passkeys) pesa ~16 KB: solo se descarga al cerrar sesión
+    const { authClient } = await import("@/lib/auth-client");
     await authClient.signOut();
     qc.clear();
     router.replace("/login");

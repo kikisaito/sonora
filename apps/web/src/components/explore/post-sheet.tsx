@@ -12,6 +12,7 @@ import { usePlayer } from "@/stores/player";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { EmbedPlayer } from "@/components/post/embed-player";
 import { PostText } from "@/components/post/post-text";
+import { cover } from "@/lib/cover";
 
 /**
  * Detalle de un post sobre el lienzo: la portada ocupa el centro y, detrás,
@@ -64,10 +65,10 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
     <div role="dialog" aria-modal="true" aria-label={`${post.song.title}, de ${post.song.artists.map((a) => a.name).join(", ")}`} className="fixed inset-0 z-50 grid place-items-center p-3 sm:p-6">
       {/* Fondo: la portada desenfocada, oscurecida */}
       <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 cursor-default bg-black/70">
-        {post.imageUrl && <img src={post.imageUrl} alt="" className="h-full w-full scale-125 object-cover opacity-60 blur-3xl" />}
+        {post.imageUrl && <img src={cover(post.imageUrl, 250)} alt="" className="h-full w-full scale-125 object-cover opacity-60 blur-3xl" />}
       </button>
 
-      <div className="relative grid max-h-full w-full max-w-4xl overflow-hidden rounded-[28px] glass-strong md:grid-cols-[1.1fr_1fr]">
+      <div className="relative grid grid-cols-1 max-h-full w-full max-w-4xl overflow-hidden rounded-[28px] glass-strong md:grid-cols-[1.1fr_1fr]">
         <div className="relative bg-black/30">
           {post.imageUrl || post.videoUrl || post.gif ? (
             <PostMedia post={post} imageAlt={`Portada de ${post.song.title}`} className="h-full max-h-[52vh] w-full object-cover md:max-h-[78vh]" />

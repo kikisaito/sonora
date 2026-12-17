@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MentionTextarea } from "@/components/post/mention-textarea";
+import { cover } from "@/lib/cover";
 
 /** Publicar: buscar la canción en el proveedor, añadir foto, texto y visibilidad. */
 export default function PublishPage() {
@@ -167,7 +168,7 @@ function PublishForm() {
           <ul className="divide-y overflow-hidden rounded-[22px] border">
             {shownResults.map((r) => (
               <li key={`${r.provider}:${r.providerTrackId}`} className="flex items-center gap-3 p-3">
-                {r.coverUrl ? <img src={r.coverUrl} alt="" className="size-12 rounded-md object-cover" /> : <div className="size-12 rounded-md bg-muted" />}
+                {r.coverUrl ? <img src={cover(r.coverUrl, 250)} alt="" className="size-12 rounded-md object-cover" /> : <div className="size-12 rounded-md bg-muted" />}
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{r.title}</div>
                   <div className="truncate text-sm text-muted-foreground">{r.artistNames.join(", ")}</div>
@@ -190,7 +191,7 @@ function PublishForm() {
         </div>
       ) : (
         <div className="flex items-center gap-3 rounded-[22px] border p-3">
-          {track.coverUrl && <img src={track.coverUrl} alt="" className="size-14 rounded-md object-cover" />}
+          {track.coverUrl && <img src={cover(track.coverUrl, 250)} alt="" className="size-14 rounded-md object-cover" />}
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium">{track.title}</div>
             <div className="truncate text-sm text-muted-foreground">{track.artistNames.join(", ")}</div>
@@ -243,7 +244,7 @@ function PublishForm() {
       )}
 
       {track && previewPost && (
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-6">
           <div className="space-y-1.5">
             <Label htmlFor="description">Un dato, una historia, por qué te gusta</Label>

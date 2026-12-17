@@ -20,7 +20,24 @@ interface FeedPage {
  * Para "Para ti" el servidor devuelve sessionId, que se reenvía en cada
  * página (ranking fijo durante el scroll).
  */
-export function PostFeed({ url, queryKey, empty }: { url: string; queryKey: unknown[]; empty: React.ReactNode }) {
+export function PostFeed({
+  url,
+  queryKey,
+  empty,
+  wait = false,
+  header,
+}: {
+  url: string;
+  queryKey: unknown[];
+  empty: React.ReactNode;
+  /** Mostrar el esqueleto aunque ya haya datos (lo de arriba aún no se sabe). */
+  wait?: boolean;
+  /**
+   * Lo que va encima del muro (bienvenida, sugerencias). Aparece a la vez que
+   * el muro: si aparece antes, empuja el esqueleto hacia abajo (CLS 0,68).
+   */
+  header?: React.ReactNode;
+}) {
   const sentinel = useRef<HTMLDivElement>(null);
   const me = useMe();
   const q = useInfiniteQuery({
@@ -51,28 +68,41 @@ export function PostFeed({ url, queryKey, empty }: { url: string; queryKey: unkn
     return () => io.disconnect();
   }, [q]);
 
-  if (q.isPending) {
+  if (q.isPending || wait) {
     return (
-      <div className="columns-[250px] gap-5">
+      // Claves distintas en el esqueleto y en el muro: React desenvuelve el fragmento
+      // de abajo y reutilizaría este <div>; si algo aparece encima a la vez, el
+      // navegador lo contaba como un salto del muro (CLS 0,68 en el inicio)
+      <div key="esqueleto" aria-busy="true" className="columns-[250px] gap-5">
         {Array.from({ length: 8 }, (_, i) => (
           <Skeleton key={i} className="mb-5 rounded-[28px]" style={{ height: 220 + ((i * 53) % 140) }} />
         ))}
       </div>
     );
   }
-  if (q.isError) return <p className="py-16 text-center text-muted-foreground">{errorMessage(q.error)}</p>;
+  if (q.isError)
+    return (
+      <>
+        {header}
+        <p className="py-16 text-center text-muted-foreground">{errorMessage(q.error)}</p>
+      </>
+    );
   if (!posts.length)
     return (
+      <>
+      {header}
       <div className="aurora grid place-items-center rounded-[28px] px-6 py-24 text-center text-muted-foreground ring-1 ring-white/10">
         <p className="max-w-sm rounded-xl bg-background/80 px-4 py-3 backdrop-blur">{empty}</p>
       </div>
+      </>
     );
 
   return (
     <>
-      <div className="columns-[250px] gap-5">
-        {posts.map((p) => (
-          <PostCard key={p.id} post={p} queue={posts} />
+      {header}
+      <div key="muro" className="columns-[250px] gap-5">
+        {posts.map((p, i) => (
+          <PostCard key={p.id} post={p} queue={posts} priority={i < 2} />
         ))}
       </div>
       <div ref={sentinel} className="flex justify-center py-8 text-muted-foreground">

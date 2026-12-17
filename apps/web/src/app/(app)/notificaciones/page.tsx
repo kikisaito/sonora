@@ -11,6 +11,7 @@ import { useMe } from "@/lib/hooks";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Suggestions } from "@/components/app/suggestions";
+import { cover } from "@/lib/cover";
 
 const TEXT: Record<NotificationView["kind"], string> = {
   follow: "empezó a seguirte",
@@ -141,7 +142,7 @@ export default function NotificationsPage() {
                   {!n.read && <span className="sr-only"> (nueva)</span>}
                 </p>
               </div>
-              {n.post?.coverUrl && <img src={n.post.coverUrl} alt="" className="size-12 shrink-0 rounded-xl object-cover" />}
+              {n.post?.coverUrl && <img src={cover(n.post.coverUrl, 250)} alt="" className="size-12 shrink-0 rounded-xl object-cover" />}
               {!n.read && <span aria-hidden className="size-2 shrink-0 rounded-full bg-white" />}
             </Link>
           </li>

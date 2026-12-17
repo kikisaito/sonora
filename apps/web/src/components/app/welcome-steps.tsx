@@ -12,6 +12,8 @@ const FOLLOW_GOAL = 3;
 const key = (id: string) => `sonora:bienvenida-oculta:${id}`;
 const EVT = "sonora:bienvenida";
 
+const noop = () => () => {};
+
 function subscribe(cb: () => void) {
   window.addEventListener(EVT, cb);
   window.addEventListener("storage", cb);
@@ -52,22 +54,38 @@ function useHidden(userId: string | undefined): [boolean, () => void] {
  * ve el avance y desaparece al completarlo todo o con «Ahora no» (se recuerda
  * en este dispositivo). Usa las mismas consultas que el perfil (sin pedir nada nuevo).
  */
-export function WelcomeSteps() {
-  const me = useMe().data;
+function useWelcomeData() {
+  const meQ = useMe();
+  const me = meQ.data;
   const username = me?.username ?? null;
   const [hidden, hide] = useHidden(me?.id);
+  const enabled = !!username && !hidden;
   const profile = useQuery({
     queryKey: ["profile", username],
     queryFn: () => api<Profile>(`/api/users/${username}`),
-    enabled: !!username && !hidden,
+    enabled,
     staleTime: 30_000,
   });
   const space = useQuery({
     queryKey: ["space", username],
     queryFn: () => api<ProfileSpace>(`/api/users/${username}/space`),
-    enabled: !!username && !hidden,
+    enabled,
     staleTime: 30_000,
   });
+  // En la hidratación «oculta» vale lo del servidor (sí); hasta leer el valor real
+  // del navegador no se sabe si la bienvenida aparecerá encima del muro
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  const settled = hydrated && !meQ.isPending && (!enabled || (profile.isFetched && space.isFetched));
+  return { me, username, hidden, hide, profile, space, settled };
+}
+
+/** La bienvenida ya sabe si se muestra: el inicio espera a esto para no saltar. */
+export function useWelcomeSettled(): boolean {
+  return useWelcomeData().settled;
+}
+
+export function WelcomeSteps() {
+  const { me, username, hidden, hide, profile, space } = useWelcomeData();
   if (!me?.onboarded || !username || hidden || !profile.data || !space.data) return null;
 
   const posts = profile.data.stats.posts;
@@ -115,7 +133,7 @@ export function WelcomeSteps() {
       <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Primeros pasos" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount}>
         <div className="h-full rounded-full bg-white transition-[width] duration-500" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
       </div>
-      <ol className="mt-5 grid gap-3 sm:grid-cols-3">
+      <ol className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {steps.map((s) => (
           <li key={s.title} className={`flex flex-col gap-3 rounded-[22px] p-4 ring-1 ${s.done ? "bg-white/[0.03] ring-white/5" : "bg-white/[0.06] ring-white/10"}`}>
             <div className="flex items-center gap-3">

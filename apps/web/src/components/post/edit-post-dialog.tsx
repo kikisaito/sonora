@@ -59,7 +59,7 @@ export function EditPostDialog({
           <DialogTitle className="font-display text-3xl">Editar publicación</DialogTitle>
           <p className="text-sm text-white/65">La canción y las fotos o vídeos no se pueden cambiar.</p>
         </DialogHeader>
-        <div className="grid gap-8 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-2">
           <div className="min-w-0 space-y-6">
             <div className="space-y-1.5">
               <Label htmlFor="edit-desc">Descripción</Label>

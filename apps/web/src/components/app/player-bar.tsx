@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2Icon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, Volume2Icon } from "lucide-react";
 import { usePlayer } from "@/stores/player";
 import { Button } from "@/components/ui/button";
+import { cover } from "@/lib/cover";
 
 const fmt = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
 
@@ -87,10 +88,10 @@ export function PlayerBar() {
       {current && (
         <div className="fixed inset-x-2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 sm:inset-x-4 md:bottom-4" role="region" aria-label="Reproductor">
           <div className="glass-strong relative mx-auto flex max-w-5xl items-center gap-3 overflow-hidden rounded-[22px] px-3 py-2.5 sm:gap-5 sm:px-4">
-            {current.imageUrl && <img aria-hidden src={current.imageUrl} alt="" className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-150 object-cover opacity-35 blur-2xl" />}
+            {current.imageUrl && <img aria-hidden src={cover(current.imageUrl, 250)} alt="" className="pointer-events-none absolute inset-0 -z-10 h-full w-full scale-150 object-cover opacity-35 blur-2xl" />}
             <Link href={`/p/${current.shortId}`} className="flex min-w-0 flex-1 items-center gap-3 sm:w-64 sm:flex-none">
               {current.imageUrl ? (
-                <img src={current.imageUrl} alt="" className={`size-11 rounded-full object-cover ring-2 ring-white/15 ${playing ? "animate-[spin_12s_linear_infinite]" : ""}`} />
+                <img src={cover(current.imageUrl, 250)} alt="" className={`size-11 rounded-full object-cover ring-2 ring-white/15 ${playing ? "animate-[spin_12s_linear_infinite]" : ""}`} />
               ) : (
                 <span className="aurora size-11 rounded-full bg-white/10" />
               )}

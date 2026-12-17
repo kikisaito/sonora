@@ -51,7 +51,18 @@ export function Landing() {
   );
 }
 
-/** Vídeo de fondo: se pausa fuera de pantalla y con «reducir movimiento». */
+/** ¿Conviene ahorrar datos? (ahorro de datos activado o conexión 2G/3G lenta). */
+function saveData(): boolean {
+  const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return Boolean(c?.saveData) || /(^|-)2g$|^3g$/.test(c?.effectiveType ?? "");
+}
+
+/**
+ * Vídeo de fondo: se pausa fuera de pantalla y con «reducir movimiento». No se
+ * descarga hasta que la página está pintada (el póster cubre mientras tanto),
+ * en el móvil usa una versión ligera (540p, ~1,2 MB en vez de 2,6 MB) y con
+ * ahorro de datos o conexión lenta se queda en el póster.
+ */
 function BackgroundVideo({ className = "", lazy = false }: { className?: string; lazy?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -59,8 +70,9 @@ function BackgroundVideo({ className = "", lazy = false }: { className?: string;
     if (!v) return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let visible = true;
+    let armed = false;
     const sync = () => {
-      if (mq.matches || !visible) v.pause();
+      if (!armed || mq.matches || !visible) v.pause();
       else void v.play().catch(() => undefined);
     };
     const io = new IntersectionObserver(
@@ -72,25 +84,36 @@ function BackgroundVideo({ className = "", lazy = false }: { className?: string;
     );
     io.observe(v);
     mq.addEventListener("change", sync);
-    sync();
+    // Empieza a bajar cuando el navegador está libre (después de pintar)
+    const arm = () => {
+      if (saveData()) return;
+      armed = true;
+      v.preload = "auto";
+      sync();
+    };
+    const ric = typeof window.requestIdleCallback === "function";
+    const idle = ric ? window.requestIdleCallback(arm, { timeout: lazy ? 4000 : 2000 }) : setTimeout(arm, lazy ? 2500 : 1200);
     return () => {
       io.disconnect();
       mq.removeEventListener("change", sync);
+      if (ric) window.cancelIdleCallback(idle as number);
+      else clearTimeout(idle);
     };
-  }, []);
+  }, [lazy]);
   return (
     <video
       ref={ref}
       muted
       loop
       playsInline
-      autoPlay
-      preload={lazy ? "none" : "auto"}
+      preload="none"
       poster="/landing/poster.webp"
       aria-hidden
       tabIndex={-1}
       className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-[72%_center] sm:object-center ${className}`}
     >
+      <source src="/landing/sonora-movil.webm" type="video/webm" media="(max-width: 767px)" />
+      <source src="/landing/sonora-movil.mp4" type="video/mp4" media="(max-width: 767px)" />
       <source src="/landing/sonora.webm" type="video/webm" />
       <source src="/landing/sonora.mp4" type="video/mp4" />
     </video>
@@ -344,7 +367,7 @@ function Trust() {
   return (
     <section aria-label="Confianza" className="mx-auto max-w-6xl px-5 py-28 sm:px-8">
       <h2 data-reveal className="reveal max-w-2xl font-landing text-[clamp(2.6rem,6vw,4.75rem)] leading-[0.95] tracking-tight">Hecha para compartir <span className="text-transparent [-webkit-text-stroke:1.5px_white]">sin exponerte</span>.</h2>
-      <div className="mt-12 grid gap-4 md:grid-cols-3">
+      <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-3">
         {TRUST.map(({ Icon, title, text }, i) => (
           <div key={title} data-reveal className="reveal glass rounded-[28px] p-7" style={{ transitionDelay: `${i * 100}ms` }}>
             <Icon className="size-7" aria-hidden />

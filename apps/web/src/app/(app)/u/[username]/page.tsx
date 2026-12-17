@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,16 +12,18 @@ import { api, errorMessage } from "@/lib/api";
 import { fontClass } from "@/lib/fonts";
 import type { Page, Profile, ProfileSpace, UserCard } from "@/lib/types";
 import { PostFeed } from "@/components/post/post-feed";
-import { ReportDialog } from "@/components/post/report-dialog";
 import { SpaceEditor } from "@/components/space/space-editor";
-import { StatusDialog } from "@/components/space/status-dialog";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { BadgeRow } from "@/components/app/badges";
 import { ProfileBackdropLayer } from "@/components/profile/backdrop";
-import { ShareProfileDialog } from "@/components/profile/share-profile";
-import { StatusSongDialog } from "@/components/space/status-song";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+
+// Diálogos que solo se abren a veces: se descargan al abrirlos
+const ReportDialog = dynamic(() => import("@/components/post/report-dialog").then((m) => m.ReportDialog), { ssr: false });
+const StatusDialog = dynamic(() => import("@/components/space/status-dialog").then((m) => m.StatusDialog), { ssr: false });
+const StatusSongDialog = dynamic(() => import("@/components/space/status-song").then((m) => m.StatusSongDialog), { ssr: false });
+const ShareProfileDialog = dynamic(() => import("@/components/profile/share-profile").then((m) => m.ShareProfileDialog), { ssr: false });
 
 function PeopleDialog({ username, kind, onClose }: { username: string; kind: "followers" | "following" | null; onClose: () => void }) {
   const q = useQuery({
@@ -303,10 +306,10 @@ function ProfilePageContent() {
         </div>
       )}
       <PeopleDialog username={username} kind={people} onClose={() => setPeople(null)} />
-      <ReportDialog open={reporting} onOpenChange={setReporting} target={{ userId: p.id }} />
-      {p.isMe && <StatusDialog open={statusOpen} onClose={() => setStatusOpen(false)} username={username} />}
-      {status?.song && <StatusSongDialog username={username} song={status.song} open={songOpen} onOpenChange={setSongOpen} />}
-      <ShareProfileDialog profile={p} open={shareOpen} onOpenChange={setShareOpen} />
+      {reporting && <ReportDialog open={reporting} onOpenChange={setReporting} target={{ userId: p.id }} />}
+      {p.isMe && statusOpen && <StatusDialog open={statusOpen} onClose={() => setStatusOpen(false)} username={username} />}
+      {status?.song && songOpen && <StatusSongDialog username={username} song={status.song} open={songOpen} onOpenChange={setSongOpen} />}
+      {shareOpen && <ShareProfileDialog profile={p} open={shareOpen} onOpenChange={setShareOpen} />}
     </div>
   );
 }

@@ -114,7 +114,7 @@ export function MediaPicker({ items, onChange, gifsEnabled }: { items: MediaDraf
       <p className="text-xs text-white/65">
         Hasta {MAX_ITEMS}: como máximo {MAX_PHOTOS} fotos o GIF y {MAX_VIDEOS} vídeos de 60 s. Si no eliges nada, se usa la portada del álbum.
       </p>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <button type="button" className={btn} disabled={photos >= MAX_PHOTOS || total >= MAX_ITEMS} onClick={() => photoInput.current?.click()}>
           <ImageIcon className="size-6 shrink-0 text-muted-foreground" /> Fotos <span className="ml-auto text-xs tabular-nums text-white/55">{photos}/{MAX_PHOTOS}</span>
         </button>

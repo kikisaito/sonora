@@ -237,7 +237,7 @@ function AddTile({ open, onClose, onAdd }: { open: boolean; onClose: () => void;
         </div>
 
         {!kind && (
-          <ul className="grid gap-1.5 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {KINDS.map((k) => (
               <li key={k.kind}>
                 <button type="button" onClick={() => choose(k.kind)} className="flex h-full w-full items-center gap-3 rounded-2xl bg-white/[0.04] p-3 text-left hover:bg-white/10">

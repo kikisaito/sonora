@@ -9,6 +9,7 @@ import { usePlayer } from "@/stores/player";
 import { Wave } from "@/components/app/player-bar";
 import { EmbedPlayer } from "@/components/post/embed-player";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { cover } from "@/lib/cover";
 
 const fmt = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
 
@@ -53,7 +54,7 @@ export function StatusSongDialog({ username, song, open, onOpenChange }: { usern
           {song.title} de {song.artists.join(", ")}
         </DialogDescription>
         <div className="relative aspect-square overflow-hidden rounded-[22px] bg-white/5">
-          {song.coverUrl ? <img src={song.coverUrl} alt="" className="h-full w-full object-cover" /> : <span className="aurora absolute inset-0" />}
+          {song.coverUrl ? <img src={cover(song.coverUrl, 500)} alt="" className="h-full w-full object-cover" /> : <span className="aurora absolute inset-0" />}
         </div>
 
         {q.isPending && (

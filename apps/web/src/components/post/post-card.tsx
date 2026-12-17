@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BookmarkIcon, HeartIcon, MessageCircleIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, Trash2Icon, FlagIcon, PencilIcon, Loader2Icon, LockIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -21,12 +21,13 @@ import { EditPostDialog } from "./edit-post-dialog";
 import { cardLook, DEFAULT_STYLE, TEXT_CLASS } from "./post-style";
 import { fontClass } from "@/lib/fonts";
 import { Chapa } from "@/components/app/badges";
+import { cover } from "@/lib/cover";
 
 /**
  * Tarjeta de publicación del muro (masonry), con el estilo que eligió quien
  * publica. Con `preview` es solo una vista previa: no se puede interactuar.
  */
-export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: { post: PostView; queue?: PostView[]; embedOpenByDefault?: boolean; preview?: boolean }) {
+export function PostCard({ post: initial, queue, embedOpenByDefault, preview, priority }: { post: PostView; queue?: PostView[]; embedOpenByDefault?: boolean; preview?: boolean; /** Primera tarjeta visible: su imagen es la principal de la pantalla. */ priority?: boolean }) {
   const [own, setPost] = useState(initial);
   // En la vista previa manda lo que llega por props (cambia al elegir estilos)
   const post = preview ? initial : own;
@@ -41,19 +42,45 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
   const [embedOpen, setEmbedOpen] = useState(embedOpenByDefault ?? false);
   const embedUrl = mode === "embed" ? (post.source?.embedUrl ?? null) : null;
 
+  /**
+   * Me gusta y guardar: la pantalla cambia al instante, pero al servidor va una
+   * sola petición a la vez y al final se envía la ÚLTIMA intención. Antes cada
+   * toque lanzaba su petición: con toques rápidos llegaban desordenadas y la
+   * pantalla acababa distinta del servidor (estrés del front v3.6).
+   */
+  const sync = useRef({
+    like: { desired: initial.viewer.liked, confirmed: initial.viewer.liked, busy: false },
+    save: { desired: initial.viewer.saved, confirmed: initial.viewer.saved, busy: false },
+  });
+  const show = (kind: "like" | "save", on: boolean) =>
+    setPost((p) => {
+      const was = kind === "like" ? p.viewer.liked : p.viewer.saved;
+      if (was === on) return p;
+      return {
+        ...p,
+        viewer: { ...p.viewer, [kind === "like" ? "liked" : "saved"]: on },
+        stats: kind === "like" ? { ...p.stats, likes: Math.max(0, p.stats.likes + (on ? 1 : -1)) } : p.stats,
+      };
+    });
+
   async function toggle(kind: "like" | "save") {
-    const on = kind === "like" ? post.viewer.liked : post.viewer.saved;
-    // Actualización optimista: se revierte si la API falla
-    setPost((p) => ({
-      ...p,
-      viewer: { ...p.viewer, [kind === "like" ? "liked" : "saved"]: !on },
-      stats: kind === "like" ? { ...p.stats, likes: p.stats.likes + (on ? -1 : 1) } : p.stats,
-    }));
+    const st = sync.current[kind];
+    st.desired = !st.desired;
+    show(kind, st.desired);
+    if (st.busy) return; // la petición en curso enviará después la última intención
+    st.busy = true;
     try {
-      await api(`/api/posts/${post.id}/${kind}`, { method: on ? "DELETE" : "POST" });
+      while (st.confirmed !== st.desired) {
+        const want = st.desired;
+        await api(`/api/posts/${post.id}/${kind}`, { method: want ? "POST" : "DELETE" });
+        st.confirmed = want;
+      }
     } catch (e) {
-      setPost(initial);
+      st.desired = st.confirmed;
+      show(kind, st.confirmed);
       toast.error(errorMessage(e));
+    } finally {
+      st.busy = false;
     }
   }
 
@@ -169,7 +196,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
           </div>
           <div className="flex items-center gap-3">
             <Link href={`/p/${post.shortId}`} aria-label={`Ver ${post.song.title}`} className="relative block size-16 shrink-0 overflow-hidden rounded-xl">
-              {post.imageUrl ? <img src={post.imageUrl} alt="" className="size-full object-cover" loading="lazy" /> : <div className="aurora size-full" />}
+              {post.imageUrl ? <img src={cover(post.imageUrl, 250)} alt="" className="size-full object-cover" loading="lazy" /> : <div className="aurora size-full" />}
             </Link>
             <div className="min-w-0 flex-1">{titleBlock(false)}</div>
             {mode === "preview" && (
@@ -183,7 +210,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview }: 
         <div className="relative">
           <Link href={`/p/${post.shortId}`} aria-label={`Ver ${post.song.title}`} className="block">
             {post.imageUrl || post.videoUrl || post.gif || post.media?.length ? (
-              <PostMedia post={post} imageAlt={`Portada de ${post.song.title}`} className={`block h-auto w-full bg-muted object-cover ${overlay ? "min-h-72" : "min-h-48"}`} />
+              <PostMedia post={post} priority={priority} imageAlt={`Portada de ${post.song.title}`} className={`block h-auto w-full bg-muted object-cover ${overlay ? "min-h-72" : "min-h-48"}`} />
             ) : (
               <div className={`aurora bg-white/10 ${overlay ? "aspect-[4/5]" : "aspect-square"}`} />
             )}

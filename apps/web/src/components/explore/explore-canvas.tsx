@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MinusIcon, PlusIcon, LocateFixedIcon } from "lucide-react";
 import type { PostView } from "@/lib/types";
+import { cover, isCover } from "@/lib/cover";
 
 /**
  * Lienzo infinito para explorar (referencia: apps de inspiración visual).
@@ -389,7 +390,7 @@ export function ExploreCanvas({
           transform: `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.z})`,
         }}
       >
-        {tiles.map((t) => {
+        {tiles.map((t, i) => {
           const active = t.post.id === activeId && t.key === settledKey;
           return (
             <div
@@ -400,10 +401,15 @@ export function ExploreCanvas({
             >
               {t.post.imageUrl ? (
                 <img
-                  src={t.post.imageUrl}
+                  src={cover(t.post.imageUrl, 500)}
+                  // El navegador elige según el tamaño real en pantalla (zoom incluido)
+                  srcSet={isCover(t.post.imageUrl) ? [160, 320, 500].map((w) => `${cover(t.post.imageUrl, w)} ${w}w`).join(", ") : undefined}
+                  sizes={`${Math.round(TILE_W * cam.z)}px`}
                   alt=""
                   draggable={false}
-                  loading="lazy"
+                  // Las primeras fichas son lo que se ve al abrir: sin esperar
+                  loading={i < 8 ? "eager" : "lazy"}
+                  fetchPriority={i < 4 ? "high" : undefined}
                   className="pointer-events-none h-full w-full object-cover"
                 />
               ) : (

@@ -10,6 +10,7 @@ import type { CollectionItem, Discovery, Page, PostView } from "@/lib/types";
 import { PostCard } from "@/components/post/post-card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cover } from "@/lib/cover";
 
 function Collection({ kind }: { kind: "likes" | "saves" }) {
   const q = useInfiniteQuery({
@@ -104,7 +105,7 @@ function Discoveries() {
               <PostCard post={d.post} queue={posts} />
             ) : (
               <Link href={`/song/${d.song.id}`} className="glass block overflow-hidden rounded-[28px]">
-                {d.song.coverUrl ? <img src={d.song.coverUrl} alt="" className="aspect-square w-full object-cover" /> : <div className="aurora aspect-square w-full" />}
+                {d.song.coverUrl ? <img src={cover(d.song.coverUrl, 500)} alt="" className="aspect-square w-full object-cover" /> : <div className="aurora aspect-square w-full" />}
                 <div className="p-4">
                   <div className="truncate font-semibold">{d.song.title}</div>
                   <div className="truncate text-sm text-white/65">{d.song.artists.join(", ")}</div>
@@ -135,7 +136,7 @@ function Trash() {
       <p className="mb-4 text-sm text-muted-foreground">Las publicaciones se borran para siempre 30 días después de enviarlas aquí.</p>
       {q.data?.items.map((p) => (
         <li key={p.id} className="flex items-center gap-3 rounded-xl bg-card p-3">
-          {p.imageUrl && <img src={p.imageUrl} alt="" className="size-12 rounded-md object-cover" />}
+          {p.imageUrl && <img src={cover(p.imageUrl, 250)} alt="" className="size-12 rounded-md object-cover" />}
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium">{p.song.title}</div>
             <div className="truncate text-sm text-muted-foreground">{p.description}</div>

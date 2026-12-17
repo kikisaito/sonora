@@ -10,15 +10,26 @@ import { Button } from "@/components/ui/button";
 import { UserAvatar } from "./user-avatar";
 import { useMe } from "@/lib/hooks";
 
-/** "Personas que quizá conozcas". */
-export function Suggestions() {
-  const qc = useQueryClient();
+function useSuggestionsQuery() {
   const me = useMe();
+  const enabled = !!me.data?.onboarded;
   const q = useQuery({
     queryKey: ["suggestions"],
     queryFn: () => api<{ suggestions: Suggestion[] }>("/api/suggestions").then((r) => r.suggestions),
-    enabled: !!me.data?.onboarded,
+    enabled,
   });
+  return { q, settled: !me.isPending && (!enabled || q.isFetched) };
+}
+
+/** Las sugerencias ya se saben (o no tocan): el inicio espera a esto para no saltar. */
+export function useSuggestionsSettled(): boolean {
+  return useSuggestionsQuery().settled;
+}
+
+/** "Personas que quizá conozcas". */
+export function Suggestions() {
+  const qc = useQueryClient();
+  const { q } = useSuggestionsQuery();
   if (!q.data?.length) return null;
 
   async function act(s: Suggestion, kind: "follow" | "dismiss") {

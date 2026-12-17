@@ -9,6 +9,7 @@ import type { SearchResults } from "@/lib/types";
 import { useMe } from "@/lib/hooks";
 import { addRecent, clearRecent, readRecent, removeRecent, type RecentSearch } from "@/lib/recent-searches";
 import { UserAvatar } from "./user-avatar";
+import { cover } from "@/lib/cover";
 
 interface Suggestion {
   key: string;
@@ -47,7 +48,7 @@ function toSuggestions(r: SearchResults): Suggestion[] {
       href: `/song/${s.id}`,
       label: s.title,
       detail: s.artists.join(", ") || "Canción",
-      icon: s.coverUrl ? <img src={s.coverUrl} alt="" className="size-9 rounded-lg object-cover" /> : <div className="aurora size-9 rounded-lg" />,
+      icon: s.coverUrl ? <img src={cover(s.coverUrl, 250)} alt="" className="size-9 rounded-lg object-cover" /> : <div className="aurora size-9 rounded-lg" />,
     })),
     ...r.artists.map((a) => ({
       key: `a:${a.id}`,
@@ -55,7 +56,7 @@ function toSuggestions(r: SearchResults): Suggestion[] {
       label: a.name,
       detail: `Artista, ${plural(a.postCount, "publicación", "publicaciones")}`,
       icon: a.imageUrl ? (
-        <img src={a.imageUrl} alt="" className="size-9 rounded-full object-cover" />
+        <img src={cover(a.imageUrl, 250)} alt="" className="size-9 rounded-full object-cover" />
       ) : (
         <span className="grid size-9 place-items-center rounded-full bg-white/10">
           <MicIcon className="size-4" />

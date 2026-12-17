@@ -2,11 +2,13 @@
 
 import { FontPicker } from "@/components/post/post-style";
 import { BackdropEditor } from "@/components/profile/backdrop";
-import { ImageCropper } from "@/components/profile/image-cropper";
+import dynamic from "next/dynamic";
+
+/** El recortador solo se descarga al elegir una foto. */
+const ImageCropper = dynamic(() => import("@/components/profile/image-cropper").then((m) => m.ImageCropper), { ssr: false });
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import QRCode from "qrcode";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { authClient, authErrorMessage } from "@/lib/auth-client";
@@ -18,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -98,7 +101,7 @@ function ProfileForm({ p }: { p: Profile }) {
           </button>
         )}
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="dn">Nombre</Label>
           <Input id="dn" maxLength={50} value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
@@ -140,7 +143,7 @@ function ProfileForm({ p }: { p: Profile }) {
           <input type="color" aria-label="Color personalizado" value={form.accentColor} onChange={(e) => setForm({ ...form, accentColor: e.target.value })} className="size-8 bg-transparent" />
         </div>
       </div>
-      <ImageCropper
+      {crop && <ImageCropper
         file={crop?.file ?? null}
         shape={crop?.kind === "banner" ? "banner" : "circle"}
         onCancel={() => setCrop(null)}
@@ -148,7 +151,7 @@ function ProfileForm({ p }: { p: Profile }) {
           await upload(crop!.kind, f);
           setCrop(null);
         }}
-      />
+      />}
       <FontPicker legend="Letra de tu nombre" value={form.nameFont} onChange={(nameFont) => setForm({ ...form, nameFont })} sample={form.displayName || "Tu nombre"} />
       <Button onClick={() => void save()}>Guardar perfil</Button>
     </Card>
@@ -334,6 +337,7 @@ function SecuritySection() {
     const { data, error } = await authClient.twoFactor.enable(me.data?.hasPassword ? { password } : {});
     if (error || !data) return toast.error(authErrorMessage(error));
     const uri = (data as { totpURI: string }).totpURI;
+    const QRCode = (await import("qrcode")).default; // solo al activar la verificación en dos pasos
     setSetup({ qr: await QRCode.toDataURL(uri, { margin: 1, width: 220 }), secret: new URL(uri).searchParams.get("secret") ?? "", backupCodes: (data as { backupCodes: string[] }).backupCodes });
   }
 
@@ -508,14 +512,25 @@ function DangerSection() {
 
 export default function SettingsPage() {
   const me = useMe();
-  if (!me.data?.username) return null;
+  const username = me.data?.username;
+  // El perfil es la primera sección: si aparece cuando ya se ven las demás, las
+  // empuja hacia abajo (CLS 0,85). Mientras llega, la página entera es un esqueleto.
+  const profile = useQuery({ queryKey: ["profile", username], queryFn: () => api<Profile>(`/api/users/${username}`), enabled: !!username });
+  if (!username || profile.isPending)
+    return (
+      <div className="mx-auto max-w-2xl space-y-6" aria-busy="true" aria-label="Cargando ajustes">
+        <h1 className="font-display text-5xl tracking-tight">Ajustes</h1>
+        <Skeleton className="h-[720px] rounded-[28px]" />
+        <Skeleton className="h-64 rounded-[28px]" />
+      </div>
+    );
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <h1 className="font-display text-5xl tracking-tight">Ajustes</h1>
-      <ProfileSection username={me.data.username} />
+      <ProfileSection username={username} />
       <AccountSection />
       <RequestsSection />
-      <GroupsSection username={me.data.username} />
+      <GroupsSection username={username} />
       <SecuritySection />
       <PasskeysSection />
       <PrivacySection />

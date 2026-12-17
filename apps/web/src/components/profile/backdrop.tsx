@@ -259,7 +259,7 @@ function BackdropForm({ current, onSaved }: { current: ProfileBackdrop | null; o
       )}
 
       {(mode === "media" || mode === "gif") && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block space-y-1 text-sm">
             <span className="text-white/70">Difuminado</span>
             <input type="range" min={0} max={60} value={blur} onChange={(e) => setBlur(Number(e.target.value))} className="w-full accent-white" />

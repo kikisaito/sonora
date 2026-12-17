@@ -7,7 +7,7 @@ import { Logo } from "@/components/brand/logo";
  */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="aurora grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+    <div className="aurora grid grid-cols-1 min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <aside className="relative hidden flex-col justify-between p-12 lg:flex">
         <Link href="/" aria-label="Sonora, inicio">
           <Logo />

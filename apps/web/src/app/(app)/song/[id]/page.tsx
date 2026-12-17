@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, errorMessage } from "@/lib/api";
 import type { SongInfo } from "@/lib/types";
 import { PostFeed } from "@/components/post/post-feed";
+import { cover } from "@/lib/cover";
 
 function SongPageContent() {
   const { id } = useParams<{ id: string }>();
@@ -17,7 +18,7 @@ function SongPageContent() {
     <div>
       {s && (
         <header className="mb-8 flex items-center gap-5">
-          {s.coverUrl && <img src={s.coverUrl} alt="" className="size-32 rounded-2xl object-cover shadow-xl" />}
+          {s.coverUrl && <img src={cover(s.coverUrl, 500)} alt="" className="size-32 rounded-2xl object-cover shadow-xl" />}
           <div>
             <p className="text-sm text-muted-foreground">Canción</p>
             <h1 className="font-display text-5xl leading-[0.95] tracking-tight">{s.title}</h1>

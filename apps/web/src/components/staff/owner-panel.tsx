@@ -9,6 +9,7 @@ import type { DayCount, GrantedBadge, GrantedBadges, NewMember, Page, StaffMetri
 import { UserAvatar } from "@/components/app/user-avatar";
 import { UserPicker } from "@/components/app/user-picker";
 import { Button } from "@/components/ui/button";
+import { cover } from "@/lib/cover";
 
 const n = (x: number) => x.toLocaleString("es-MX");
 
@@ -78,7 +79,7 @@ export function MetricsPanel() {
         <Stat label="Reproducciones" value={m.totals.plays} />
         <Stat label="Seguimientos" value={m.totals.follows} />
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Bars title="Altas por día" data={m.signupsByDay} />
         <Bars title="Publicaciones por día" data={m.postsByDay} />
       </div>
@@ -90,7 +91,7 @@ export function MetricsPanel() {
             {m.topSongs.map((s, i) => (
               <li key={s.id} className="flex items-center gap-3">
                 <span className="w-5 text-right text-sm text-white/65">{i + 1}</span>
-                {s.coverUrl ? <img src={s.coverUrl} alt="" className="size-10 rounded-md object-cover" /> : <span className="aurora size-10 rounded-md" />}
+                {s.coverUrl ? <img src={cover(s.coverUrl, 250)} alt="" className="size-10 rounded-md object-cover" /> : <span className="aurora size-10 rounded-md" />}
                 <Link href={`/song/${s.id}`} className="min-w-0 flex-1 hover:underline">
                   <div className="truncate font-medium">{s.title}</div>
                   <div className="truncate text-sm text-white/65">{s.artists}</div>
@@ -189,7 +190,7 @@ export function BadgeGrants() {
         <Button type="submit">Buscar</Button>
       </form>
       {person && (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {GRANTS.map((g) => {
             const has = person.badges.includes(g.id);
             return (

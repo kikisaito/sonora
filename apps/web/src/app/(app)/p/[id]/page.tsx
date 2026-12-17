@@ -35,9 +35,9 @@ function PostPageContent() {
   const p = post.data;
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
+    <div className="mx-auto grid grid-cols-1 max-w-5xl gap-8 md:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
       <div className="max-w-md">
-        <PostCard post={p} queue={[p]} embedOpenByDefault />
+        <PostCard post={p} queue={[p]} embedOpenByDefault priority />
         <p className="text-xs text-muted-foreground">
           Publicado{" "}
           <time dateTime={p.createdAt} title={fullDate(p.createdAt)} suppressHydrationWarning>

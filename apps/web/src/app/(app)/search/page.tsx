@@ -11,6 +11,7 @@ import { PostCard } from "@/components/post/post-card";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { useMe } from "@/lib/hooks";
 import { addRecent, clearRecent, removeRecent, useRecentSearches } from "@/lib/recent-searches";
+import { cover } from "@/lib/cover";
 
 function Section({ title, children, show }: { title: string; children: React.ReactNode; show: boolean }) {
   if (!show) return null;
@@ -95,10 +96,10 @@ function CatalogResults({ q }: { q: string }) {
       <audio ref={audio} onEnded={() => setPlaying(null)} />
       <h2 className="mb-1 font-display text-3xl">En el catálogo</h2>
       <p className="mb-4 text-sm text-white/55">Canciones de Deezer. Escúchalas y compártelas con un dato tuyo.</p>
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {r.data.slice(0, 12).map((t) => (
           <li key={`${t.provider}:${t.providerTrackId}`} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] p-2 ring-1 ring-white/10">
-            {t.coverUrl ? <img src={t.coverUrl} alt="" className="size-14 rounded-xl object-cover" /> : <div className="aurora size-14 rounded-xl" />}
+            {t.coverUrl ? <img src={cover(t.coverUrl, 250)} alt="" className="size-14 rounded-xl object-cover" /> : <div className="aurora size-14 rounded-xl" />}
             <div className="min-w-0 flex-1">
               <div className="truncate font-semibold">{t.title}</div>
               <div className="truncate text-sm text-white/65">{t.artistNames.join(", ")}</div>
@@ -204,11 +205,11 @@ function Found({ q }: { q: string }) {
         </div>
       </Section>
       <Section title="Canciones" show={d.songs.length > 0}>
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {d.songs.map((s) => (
             <li key={s.id}>
               <Link href={`/song/${s.id}`} className="flex items-center gap-3 rounded-xl bg-card p-2 hover:bg-accent">
-                {s.coverUrl ? <img src={s.coverUrl} alt="" className="size-12 rounded-md object-cover" /> : <div className="size-12 rounded-md bg-muted" />}
+                {s.coverUrl ? <img src={cover(s.coverUrl, 250)} alt="" className="size-12 rounded-md object-cover" /> : <div className="size-12 rounded-md bg-muted" />}
                 <div className="min-w-0">
                   <div className="truncate font-medium">{s.title}</div>
                   <div className="truncate text-sm text-muted-foreground">
