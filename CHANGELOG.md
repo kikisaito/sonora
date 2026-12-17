@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.6.1] — 2026-12-17
+
+### Corregido
+- El carrusel de fotos y vídeos se puede pasar en el perfil y en la publicación de todas las formas: deslizando con el dedo, arrastrando con el ratón (sin abrir la publicación al soltar), con la rueda o el panel táctil, con flechas siempre visibles en pantallas con ratón y con el teclado (← →).
+
 ## [3.6.0] — 2026-12-17
 
 Auditoría de rendimiento y estrés de todos los módulos: [docs/RENDIMIENTO_Y_ESTRES.md](docs/RENDIMIENTO_Y_ESTRES.md).
