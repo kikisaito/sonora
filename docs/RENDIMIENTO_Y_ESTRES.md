@@ -1,0 +1,167 @@
+# Sonora: auditoría de rendimiento y pruebas de estrés (v3.6)
+
+**Fecha:** 17 de diciembre de 2026
+**Alcance:** rendimiento del front, estrés de cada módulo del front, de la API y de la base de datos, escenarios no previstos, corrección de lo encontrado y endurecimiento.
+
+## Resumen
+
+| Área | Resultado |
+|---|---|
+| Rendimiento del front | Saltos de diseño eliminados (Inicio 0,68 → 0; Ajustes 0,85 → 0,05; Post 0,13 → 0). Presentación de 3 MB a 1,7 MB. Imágenes de Explorar −21 % e Inicio −39 %. Unos 30 KB de JS comprimido menos en cada pantalla de la app. |
+| Estrés de la API y la BD | 14 pruebas nuevas por módulo y un barrido HTTP de **86 rutas con 8 721 peticiones** no previstas. Encontraron **4 fallos reales**; los 4 están corregidos. |
+| Estrés del front | 13 escenarios en un navegador real. Encontraron **3 fallos reales** (y 2 problemas de la propia prueba); los 3 están corregidos. Resultado final: 13 de 13. |
+| Batería completa | 431 pruebas de la API, 58 de estrés y 18 de la web, todas en verde. |
+
+## 1. Rendimiento del front
+
+### Cómo se midió
+
+- La web compilada en modo producción (el modo desarrollo no es representativo).
+- Un móvil simulado de 390×844 con red 4G (9 Mb/s y 60 ms) y la CPU 4 veces más lenta: las condiciones de un teléfono de gama media.
+- Cada pantalla se cargó 5 veces y se toma la mediana.
+- Script: [scripts/estres-front/medir.mjs](../scripts/estres-front/medir.mjs).
+
+**Qué se mide:**
+- **LCP:** cuándo se pinta lo principal; bueno si es menos de 2,5 s.
+- **TBT:** cuánto tiempo el hilo está bloqueado y la página no responde.
+- **CLS:** cuánto salta el diseño mientras carga; bueno si es menos de 0,1.
+- **Bytes** de JS, de imágenes y en total.
+
+> Del primer intento hubo que descartar la medición: cada carga iniciaba sesión y, tras unas 10, el límite por IP de la API (correcto) la bloqueaba, así que parte de las pantallas «con sesión» se midieron sin ella. Ahora se inicia sesión una sola vez.
+
+### Antes y después
+
+| Pantalla | LCP | CLS | Imágenes | Total | JS |
+|---|---|---|---|---|---|
+| Presentación | 0,63 → 0,86 s | 0 → 0 | 48 → 48 KB | **3 067 → 1 727 KB** | 221 → 222 KB |
+| Inicio | 1,94 → 2,72 s | **0,681 → 0** | **407 → 248 KB** | 1 007 → 821 KB | 345 → 332 KB |
+| Explorar | **3,27 → 2,45 s** | 0,002 → 0,002 | **1 178 → 933 KB** | 1 731 → 1 495 KB | 336 → 322 KB |
+| Post | 1,82 → 1,80 s | **0,125 → 0** | 109 → 109 KB | 759 → 705 KB | 356 → 344 KB |
+| Perfil | **2,32 → 1,95 s** | 0 → 0 | 121 → 121 KB | 754 → 716 KB | 356 → 332 KB |
+| Publicar | 0,44 → 0,42 s | 0 → 0 | — | 546 → 533 KB | 336 → 322 KB |
+| Ajustes | **1,58 → 0,42 s** | **0,850 → 0,049** | — | 587 → 576 KB | 362 → 356 KB |
+
+JS que puede cargar cada ruta (comprimido, del build): las pantallas de la app pasan de ~262–303 KB a ~231–267 KB.
+
+**Cómo leer estas cifras:**
+- **LCP de Inicio (1,94 → 2,72 s):** es un efecto buscado. Antes el muro se pintaba antes y luego la bienvenida lo empujaba fuera de la pantalla; ahora espera y aparece todo junto. Se cambian 0,8 s de pintado por un CLS de 0,68 a 0, que es lo que más molesta (pulsar algo que se mueve).
+- **TBT:** varía unos ±150 ms entre ejecuciones según la carga del equipo. Por ejemplo, login, que no se tocó, pasó de 108 a 243 ms. Por eso no se usa para comparar.
+
+### Hallazgos y cambios
+
+1. **Saltos de diseño (CLS)**
+   - **Inicio:** la bienvenida y las sugerencias llegaban después del muro y lo empujaban fuera de la pantalla. Ahora el muro las recibe como cabecera y aparecen a la vez que él (`PostFeed` con `header` y `wait`). Además, la bienvenida espera a terminar la hidratación: con el valor del servidor creía estar oculta.
+   - **Ajustes:** el perfil aparecía cuando ya se veían las demás secciones y las empujaba. Ahora la página es un esqueleto hasta tenerlo.
+   - **Post:** la foto no reservaba su alto. Las portadas (cuadradas) llevan medidas.
+2. **Imágenes al tamaño justo** (`lib/cover.ts`). Deezer e iTunes sirven cualquier tamaño cambiando la ruta de la portada.
+   - **Miniaturas de 36–56 px** (avisos, búsqueda, biblioteca, reproductor…): pedían la de 1000 px; ahora piden 250 px. Son 18 sitios.
+   - **Tarjetas:** usan `srcset` de 250, 500 y 1000 px.
+   - **Lienzo de Explorar:** tamaños de 160, 320 y 500 px según el zoom.
+   - Medido: la portada de 160 px pesa 9,6 KB, la de 320 px 27 KB y la de 500 px 43 KB.
+3. **La imagen principal, primero.**
+   - En el post y en las 2 primeras tarjetas del muro se pide sin diferir y con `fetchPriority="high"` (antes iba en diferido).
+   - En Explorar, las primeras 8 fichas.
+4. **Vídeo de la presentación.**
+   - Versión para móvil a 540p: 1,2 MB (WebM) en lugar de 2,6 MB.
+   - Ya no se descarga al entrar, sino cuando el navegador queda libre tras pintar; mientras tanto se ve el póster.
+   - Con ahorro de datos o conexión 2G/3G, no se descarga.
+5. **JS que solo se descarga cuando hace falta.**
+   - El cliente de Better Auth con passkeys (~16 KB comprimidos) se cargaba en todas las pantallas de la app; ahora solo al cerrar sesión.
+   - El generador de QR, solo al activar la verificación en dos pasos.
+   - El recortador de fotos, solo al elegir una.
+   - Los diálogos del perfil (compartir, reportar, estado y canción del estado), solo al abrirlos.
+
+## 2. Estrés de la API y de la base de datos
+
+Las 43 pruebas de estrés existentes (contadores, unicidad, reco, ARCO, carga con 10 000 publicaciones…) siguen en verde. Se añadieron:
+
+### 2.1 Por módulo: [tests/stress/modulos.stress.ts](../apps/api/tests/stress/modulos.stress.ts) (14 pruebas)
+
+| Módulo | Escenario | Resultado |
+|---|---|---|
+| posts (carrusel) | Dos publicaciones a la vez con las mismas fotos | Correcto: solo una se las queda |
+| posts (carrusel) | 40 subidas simultáneas | **Fallo:** se colaban las 40 (tope: 30). Corregido |
+| posts (carrusel) | Publicar mientras la purga borra subidas viejas | Correcto: o queda en el post o se rechaza |
+| posts («Solo yo») | 50 lecturas de seguidores mientras la autora cambia la visibilidad | Correcto: sin errores ni fugas |
+| space | 20 guardados simultáneos del mismo Space | Correcto: queda uno completo, sin posiciones repetidas |
+| moderation | 30 reportes del mismo post mientras el staff lo oculta | Correcto: un reporte por persona |
+| notifications | Marcar todo como leído mientras llegan 40 me gusta | Correcto: el contador cuadra con las filas |
+| search | 18 consultas raras (comodines SQL, inyección, 5 000 caracteres, emojis, bidi, byte nulo…) | Correcto: ninguna rompe ni tarda más de 1,5 s |
+| badges | 20 cálculos simultáneos | Correcto: sin insignias repetidas |
+| social | El mismo grupo y la misma persona, 20 veces a la vez | Correcto: una sola fila |
+| users | 10 cambios de @usuario a la vez | Correcto: queda uno y nadie más los tiene |
+| media | 3 workers vaciando la misma cola de borrado | **Fallo:** cada archivo se procesaba 3 veces. Corregido |
+| core (paginación) | Cursores manipulados | Correcto: validación, nunca 500 |
+| core (BD) | 400 aperturas simultáneas del mismo post | **Fallo:** se descartaba el 95 %. Corregido |
+
+### 2.2 Barrido HTTP: [tests/stress/http-fuzz.stress.ts](../apps/api/tests/stress/http-fuzz.stress.ts)
+
+Recorre **las 86 rutas** de la API, con todos sus métodos, como anónimo, usuario y staff con MFA. A cada una le envía:
+- **Parámetros raros:** UUID nulo, `../../etc/passwd`, inyección SQL, 3 000 caracteres, bidi, byte nulo, `__proto__`.
+- **Cuerpos malformados:** JSON roto, `null`, una lista, tipos equivocados, 5 000 niveles de anidación, contaminación de prototipo, texto plano, multipart falso.
+- **Origen de la petición:** sin cabecera Origin y con un origen ajeno.
+
+En total, 8 721 peticiones. Ninguna puede responder 500 ni filtrar pila, SQL o nombres de tablas.
+
+- **Fallo encontrado:** las rutas con archivo (foto de perfil y portada) respondían **500** en 65 casos cuando el cuerpo no era multipart o venía mal formado. `req.formData()` lanza un error que nadie capturaba.
+- **Tras corregirlo:** 0 hallazgos.
+
+### 2.3 Correcciones en la API y la BD
+
+1. **Tope de subidas pendientes atómico** (migración `20261217000035_tope_subidas.sql`). La comprobación en TypeScript (contar y luego insertar) tenía una carrera. Ahora la exige un trigger con un bloqueo consultivo por persona (`pg_advisory_xact_lock`), que solo serializa las subidas de esa persona.
+2. **Cola de borrado sin trabajo repetido.** `processStorageDeletions` reclama su lote con `DELETE … WHERE path IN (SELECT … FOR UPDATE SKIP LOCKED) RETURNING path`. Con varios workers, cada archivo lo procesa uno solo; si el almacenamiento falla, el archivo vuelve a la cola.
+3. **Descarte de carga proporcionado.** El tope absoluto de consultas en espera era 500, pero abrir un post lanza unas 8 consultas en paralelo: 400 personas a la vez lo superaban aunque cada consulta tardara 2 ms, y se descartaba el 95 %.
+   - El tope pasa a 5 000, como red de seguridad.
+   - El umbral del tiempo de espera estimado pasa de 1 s a 2 s. Con 1 s, la estimación para esa ráfaga rozaba el umbral y descartaba ~40 % (según la carga del equipo), aunque se servía entera en menos de 1 s. El límite duro sigue siendo 3 s para conseguir conexión, y las avalanchas de consultas lentas se siguen cortando (la prueba anti-DoS, con consultas de 300 ms, estima 6 s).
+4. **Formularios mal enviados → 422.** `readForm(req)` en `http/route.ts` convierte el error de `formData()` en un error de validación. Lo usan las 5 rutas con archivo, y una prueba permanente lo comprueba.
+
+## 3. Estrés del front
+
+Script: [scripts/estres-front/estres.mjs](../scripts/estres-front/estres.mjs). Corre en Chrome real, con la web en modo producción. Cada escenario falla si hay errores de página o diálogos inesperados.
+
+| Escenario | Resultado final |
+|---|---|
+| 30 toques seguidos en «me gusta» | Correcto (tras corregir): pantalla y servidor coinciden |
+| Triple clic en «Publicar» | Correcto: una sola publicación |
+| Scroll infinito de 300 publicaciones | Correcto: 220 tarjetas, memoria 10 → 35 MB |
+| Explorar: 300 arrastres y 40 zooms | Correcto: unas 60 fichas montadas (virtualización), memoria 8 → 13 MB |
+| API caída en 6 pantallas | Correcto: todas muestran un aviso |
+| API lenta (4 s por respuesta) | Correcto: esqueletos mientras espera |
+| API que responde 500 o JSON basura | Correcto: avisos, ninguna en blanco |
+| Contenido hostil (`<img onerror>`, `<script>`, `javascript:`) en la descripción y el nombre | Correcto: no se ejecuta y se muestra como texto |
+| 40 navegaciones bruscas con «atrás» | Correcto: sin errores |
+| 12 fotos de golpe y quitarlas mientras suben | Correcto: nunca más de 8 |
+| Ventana de 320×568 | Correcto (tras corregir): ninguna pantalla desborda |
+| Ventana de 2560×1440 | Correcto |
+| Sin conexión a mitad de uso y vuelta | Correcto: se recupera y sigue cargando |
+
+### Fallos reales encontrados y corregidos
+
+1. **«Me gusta» y «guardar» descuadrados con toques rápidos.**
+   - **Causa:** cada toque lanzaba su petición. Llegaban desordenadas, se leía el estado de un render viejo y, si una fallaba (por ejemplo, por el límite de peticiones), se volvía al estado inicial de la tarjeta.
+   - **Corrección:** la pantalla cambia al instante, pero al servidor va una sola petición a la vez y al final se envía la última intención. Si algo falla, la pantalla vuelve a lo que el servidor confirmó.
+2. **Publicar se salía de la pantalla en el móvil** (529 px en una de 390). El botón y las opciones se cortaban, y «Perfil» desaparecía de la barra inferior.
+   - **Causa:** una cuadrícula sin columna base se estira hasta su hijo más ancho.
+3. **Búsqueda desbordada a 320 px**, por la misma causa (títulos largos con `truncate`).
+   - **Corrección de 2 y 3:** se añadió `grid-cols-1`, una columna que puede encogerse, a las 15 cuadrículas con ese patrón.
+
+### Problemas de la propia prueba (no de Sonora)
+
+- El primer intento de navegación brusca lanzaba un `popstate` falso, que Next no reconoce, y provocaba un aviso de hidratación. Se comprobó que **ninguna** de las 14 pantallas, con sesión o sin ella, da errores de hidratación al cargarse normalmente.
+- La primera versión de la prueba de desbordamiento no veía el fallo del móvil: allí el navegador aleja la vista en lugar de dar scroll. Ahora compara `innerWidth` con el ancho pedido.
+
+## 4. Lo que queda (mejoras posibles, no fallos)
+
+- **Muro sin virtualizar.** Con 220 tarjetas hay unos 13 000 nodos en el DOM. Funciona sin errores, pero en sesiones muy largas en móviles modestos convendría virtualizar el muro (como ya hace Explorar). Implica cambiar el diseño en columnas.
+- **TBT de 250–680 ms con la CPU 4× más lenta** en las pantallas de la app, por hidratar el árbol de React. Convertir partes estáticas en componentes de servidor lo reduciría, pero la app depende de la sesión en el cliente: es un cambio de arquitectura.
+- **Fotos subidas sin medidas** en las publicaciones antiguas (de una sola foto): no reservan su alto mientras cargan. Las del carrusel sí guardan ancho y alto.
+
+## 5. Cómo repetirlo
+
+```bash
+npm run test:stress -w @sonora/api      # estrés de la API y la BD, con el barrido HTTP (~3 min)
+node scripts/estres-front/medir.mjs <carpeta> etiqueta
+node scripts/estres-front/estres.mjs <carpeta>
+```
+
+Requisitos y precauciones de los scripts del front: [scripts/estres-front/LEEME.md](../scripts/estres-front/LEEME.md).

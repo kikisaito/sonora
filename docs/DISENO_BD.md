@@ -546,3 +546,7 @@ Hasta 10 fotos, vídeos o GIF por publicación, en orden (`position` 0–9): com
 
 Solo el autor ve la publicación. `can_view_post` no necesita cambios: el autor entra por su rama y cualquier otra persona cae en `ELSE false`; `is_discoverable` exige `'public'`, y `post_mentions_notify` no avisa porque comprueba `can_view_post`. Postgres no puede quitar un valor de un enum: la bajada de la migración pasa esas publicaciones a `followers`.
 
+## Tope de subidas pendientes (v3.6)
+
+`post_media_pending_cap` (BEFORE INSERT en `post_media`): como mucho 30 archivos sin publicar por persona. Toma `pg_advisory_xact_lock` sobre la persona antes de contar, así que dos subidas simultáneas no pueden colarse a la vez (la comprobación en TypeScript tenía esa carrera). Ver [RENDIMIENTO_Y_ESTRES.md](RENDIMIENTO_Y_ESTRES.md).
+

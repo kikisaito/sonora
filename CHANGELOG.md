@@ -2,6 +2,25 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.6.0] — 2026-12-17
+
+Auditoría de rendimiento y estrés de todos los módulos: [docs/RENDIMIENTO_Y_ESTRES.md](docs/RENDIMIENTO_Y_ESTRES.md).
+
+### Cambiado
+- El front carga menos y salta menos: portadas al tamaño justo (miniaturas de 250 px en vez de 1000 px y `srcset` en tarjetas y en Explorar), la imagen principal con prioridad, el vídeo de la presentación en versión móvil y diferido, y el inicio de sesión, el QR, el recortador y los diálogos del perfil solo se descargan al usarse.
+- Inicio, Ajustes y Post ya no saltan mientras cargan (CLS de 0,68, 0,85 y 0,13 a 0, 0,05 y 0).
+
+### Corregido
+- «Me gusta» y «guardar» podían quedar distintos en pantalla y en el servidor con toques rápidos.
+- Publicar y la búsqueda se salían de la pantalla en móviles pequeños.
+- Las rutas con archivo respondían 500 con un cuerpo que no era multipart (ahora 422).
+- Con subidas simultáneas se podía superar el tope de 30 archivos sin publicar.
+- Varios workers procesaban el mismo archivo de la cola de borrado.
+- Una ráfaga de 400 aperturas de un post se descartaba casi entera por un tope de cola demasiado bajo.
+
+### Añadido
+- 14 pruebas de estrés por módulo, un barrido HTTP de las 86 rutas (8 721 peticiones no previstas) y 13 escenarios de estrés del front en `scripts/estres-front`.
+
 ## [3.5.0] — 2026-12-16
 
 ### Añadido

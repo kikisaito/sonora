@@ -367,3 +367,11 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 - **space** (también dueño de `profile_backdrop`): `statusPlayable(viewer, username)` (mismas reglas que el Space y solo con el estado vivo) y `setBackdrop(viewer, input)`. `getSpace` devuelve `backdrop`.
 - **users**: `nameFont` en el perfil y en `updateProfile`.
 - **core/fonts.ts**: catálogo de tipografías (`FONT_IDS`, `fontSchema`).
+
+## Ajustes por el estrés de v3.6
+
+- `processStorageDeletions` reclama su lote borrándolo de la cola con `FOR UPDATE SKIP LOCKED`: con varios workers, cada archivo se procesa una vez; si el almacenamiento falla, vuelve a la cola.
+- Descarte de carga (`core/db.ts`): el tope absoluto de consultas en espera es 5 000 (antes 500). Una apertura de post lanza ~8 consultas en paralelo y 400 personas a la vez superaban 500 aunque las consultas fueran de 2 ms; decide el tiempo de espera estimado, cuyo umbral pasa de 1 s a 2 s (la ráfaga de 400 se sirve en < 1 s, pero la estimación rozaba 1 s y descartaba ~40 %; el límite duro sigue siendo 3 s para conseguir conexión).
+- `readForm(req)` (`http/route.ts`): lee el multipart y convierte un cuerpo mal formado en 422. Todas las rutas con archivo lo usan.
+- Detalle y cifras: [RENDIMIENTO_Y_ESTRES.md](RENDIMIENTO_Y_ESTRES.md).
+

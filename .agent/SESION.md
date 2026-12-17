@@ -2,14 +2,18 @@
 
 Léelo al empezar (`/continuar` en Antigravity o en OpenCode). Resume dónde quedó el trabajo para seguir sin repetir nada.
 
-## Versión en producción: v3.5.0
+## Versión en producción: v3.6.0
 
 - Web: https://sonora.kikisait0.me (Vercel, se despliega sola desde `main`).
 - API y worker: Railway (ver `/desplegar`). Salud: `curl -s https://sonora.kikisait0.me/api/health`.
-- Última migración: `20261216000034_solo_yo.sql`.
+- Última migración: `20261217000035_tope_subidas.sql`.
 - Pruebas: 430 de la API y 15 de la web en verde; tipos, lint y la compilación de la web, limpios.
 
-## Lo último que se hizo (v3.2 a v3.5)
+## Lo último que se hizo
+
+- **v3.6, rendimiento y estrés:** ver `docs/RENDIMIENTO_Y_ESTRES.md`. Portadas al tamaño justo (`lib/cover.ts`), sin saltos en Inicio, Ajustes y Post, carga bajo demanda, vídeo móvil, «me gusta» con sincronización ordenada, cuadrículas con `grid-cols-1`, tope de subidas en la BD, cola de borrado con `SKIP LOCKED`, `readForm` y 14 pruebas de estrés más un barrido HTTP. Scripts del front en `scripts/estres-front`.
+
+### v3.2 a v3.5
 
 - **Carrusel** de 1 a 10 fotos, vídeos o GIF por publicación (como máximo 8 fotos o GIF y 2 vídeos). Tabla `post_media`, `POST /api/posts/media`, `media` en `createPost`, purga a las 24 h. Web: `media-picker.tsx` y el carrusel de `post-media.tsx`.
 - **«Solo yo»**: visibilidad `private`; la tarjeta muestra «Solo tú» con candado a quien publicó.
