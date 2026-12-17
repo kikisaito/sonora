@@ -96,3 +96,20 @@ describe("WebM de grabación", () => {
     expect(webmDurationSeconds(testWebm(null))).toBeNull();
   });
 });
+
+describe("archivos truncados o manipulados (fuzzing v3.8)", () => {
+  it("un WebM cortado a mitad de un bloque no lanza: da su duración parcial o null", () => {
+    const full = recordedWebm(12);
+    for (const cut of [10, 40, 77, 200, full.length - 3, full.length - 1]) {
+      expect(() => webmDurationSeconds(full.subarray(0, cut))).not.toThrow();
+    }
+  });
+  it("tamaños de caja imposibles en MP4 y WebM: null, nunca una excepción", () => {
+    const mp4 = testMp4(12);
+    mp4.writeUInt32BE(0xffffffff, 0);
+    expect(mp4DurationSeconds(mp4)).toBeNull();
+    const webm = testWebm(20);
+    webm.fill(0xff, 20, 28);
+    expect(() => webmDurationSeconds(webm)).not.toThrow();
+  });
+});

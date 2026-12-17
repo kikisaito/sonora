@@ -169,6 +169,13 @@ const VIDEO_MIME: Record<VideoType, string> = { mp4: "video/mp4", mov: "video/qu
 
 /** Contenedor de vídeo por sus primeros bytes. */
 export function sniffVideoType(buf: Buffer): VideoType | null {
+  try {
+    return sniffVideoTypeUnsafe(buf);
+  } catch {
+    return null;
+  }
+}
+function sniffVideoTypeUnsafe(buf: Buffer): VideoType | null {
   if (buf.length < 12) return null;
   if (buf.readUInt32BE(0) === 0x1a45dfa3) return "webm"; // EBML (WebM/Matroska)
   if (buf.toString("ascii", 4, 8) !== "ftyp") return null;
@@ -190,6 +197,14 @@ export function sniffVideoType(buf: Buffer): VideoType | null {
  * fragmentado (moof), cuya duración real no está en la cabecera.
  */
 export function mp4DurationSeconds(buf: Buffer): number | null {
+  // Defensa en profundidad (fuzzing v3.8): una entrada imprevista es «no válida», nunca un 500
+  try {
+    return mp4DurationUnsafe(buf);
+  } catch {
+    return null;
+  }
+}
+function mp4DurationUnsafe(buf: Buffer): number | null {
   const children = (start: number, end: number): { type: string; body: number; end: number }[] | null => {
     const out: { type: string; body: number; end: number }[] = [];
     let off = start;
@@ -329,6 +344,13 @@ function fragmentedSeconds(
  * null si no la declara (por ejemplo, grabaciones en directo) o está mal formado.
  */
 export function webmDurationSeconds(buf: Buffer): number | null {
+  try {
+    return webmDurationUnsafe(buf);
+  } catch {
+    return null;
+  }
+}
+function webmDurationUnsafe(buf: Buffer): number | null {
   const vint = (off: number, keepMarker: boolean): { value: number; len: number; unknown: boolean } | null => {
     if (off >= buf.length) return null;
     const first = buf[off]!;
@@ -406,7 +428,9 @@ function webmBlocksSeconds(buf: Buffer, vint: (off: number, keepMarker: boolean)
     if (!size) break;
     const body = off + id.len + size.len;
     if (body > buf.length) break;
-    const end = size.unknown ? buf.length : body + size.value;
+    // Un elemento que dice ser más largo que el archivo (truncado o manipulado)
+    // se recorta al final del archivo: nunca se lee fuera del búfer
+    const end = size.unknown ? buf.length : Math.min(buf.length, body + size.value);
     // Contenedores: se entra en ellos (sus hijos van seguidos)
     if (id.value === SEGMENT || id.value === CLUSTER || id.value === GROUP || id.value === INFO) {
       off = body;
@@ -414,7 +438,7 @@ function webmBlocksSeconds(buf: Buffer, vint: (off: number, keepMarker: boolean)
     }
     if (size.unknown) break;
     const n = end - body;
-    if (id.value === SCALE && n >= 1 && n <= 6) scale = buf.readUIntBE(body, n);
+    if (id.value === SCALE && n >= 1 && n <= 6) scale = buf.readUIntBE(body, n) || 1_000_000;
     else if (id.value === TIMECODE && n >= 1 && n <= 6) cluster = buf.readUIntBE(body, n);
     else if ((id.value === SIMPLE || id.value === BLOCK) && n >= 4) {
       const track = vint(body, false);
@@ -441,6 +465,13 @@ function webmBlocksSeconds(buf: Buffer, vint: (off: number, keepMarker: boolean)
  */
 export function scrubMp4Metadata(buf: Buffer): number {
   let scrubbed = 0;
+  try {
+    scrubWalk();
+  } catch {
+    // Archivo mal formado: se queda con lo que se limpió (luego se rechaza por su duración)
+  }
+  return scrubbed;
+  function scrubWalk() {
   const walk = (start: number, end: number, depth: number) => {
     let off = start;
     while (off + 8 <= end) {
@@ -463,8 +494,8 @@ export function scrubMp4Metadata(buf: Buffer): number {
       off += size;
     }
   };
-  walk(0, buf.length, 0);
-  return scrubbed;
+    walk(0, buf.length, 0);
+  }
 }
 
 /** Valida un vídeo (contenedor, peso y, en MP4/MOV, duración), le quita los metadatos y lo sube. */
