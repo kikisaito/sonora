@@ -9,7 +9,7 @@ description: Reglas del proyecto Sonora (siempre activas)
 - La guía completa del proyecto es `AGENTS.md` (raíz): estructura, comandos, reglas de arquitectura y de seguridad obligatorias, mapa de módulos y lecciones aprendidas. Léela antes de cambiar código.
 - Lee también `docs/ARQUITECTURA.md`, `docs/BACKEND.md`, `docs/SEGURIDAD.md` y `docs/AUDITORIA_NORMAS.md` según la tarea.
 - Estado actual y pendientes: `.agent/SESION.md` (empieza con `/continuar`).
-- Workflows del proyecto: `/continuar`, `/migrar`, `/probar`, `/desplegar`, `/nueva-funcion` (carpeta `.agent/workflows`).
+- Workflows del proyecto: `/continuar`, `/migrar`, `/probar`, `/desplegar`, `/nueva-funcion` (carpeta `.agent/workflows`). En OpenCode son los mismos comandos (`.opencode/commands`, que remiten a esos workflows).
 
 ## Límites (no negociables)
 

@@ -1,6 +1,6 @@
 # Estado de la sesión (traspaso desde Claude Code, 16 de diciembre de 2026)
 
-Léelo al empezar (`/continuar`). Resume dónde quedó el trabajo para seguir sin repetir nada.
+Léelo al empezar (`/continuar` en Antigravity o en OpenCode). Resume dónde quedó el trabajo para seguir sin repetir nada.
 
 ## Versión en producción: v3.5.0
 
