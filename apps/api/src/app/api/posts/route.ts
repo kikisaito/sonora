@@ -1,11 +1,11 @@
 import { AppError } from "@/server/core/errors";
 import { createPost } from "@/server/modules/posts";
-import { readFile, readImage, route } from "@/server/http/route";
+import { readFile, readImage, route, readForm } from "@/server/http/route";
 import { MAX_VIDEO_BYTES } from "@/server/modules/media";
 
 /** Publicar: multipart con un campo "data" (JSON) y, opcionalmente, una imagen "image" o un vídeo "video". */
 export const POST = route("user", async (req, { viewer }) => {
-  const form = await req.formData();
+  const form = await readForm(req);
   const raw = form.get("data");
   if (typeof raw !== "string") throw new AppError("VALIDATION", "Faltan los datos de la publicación");
   let data: unknown;

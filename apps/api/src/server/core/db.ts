@@ -13,9 +13,15 @@ import type { DB } from "../db/types.generated";
  * seguridad. La duración media es una media móvil (EWMA) de las consultas.
  */
 const POOL_MAX = 10;
-const MAX_EXPECTED_WAIT_MS = 1_000;
+// 2 s (antes 1 s): una ráfaga de 400 aperturas de post (~3 200 consultas de 2 ms)
+// se sirve entera en < 1 s, pero la estimación rozaba 1 s y descartaba ~40 %.
+// El límite duro sigue siendo connectionTimeoutMillis (3 s).
+const MAX_EXPECTED_WAIT_MS = 2_000;
 const MIN_WAITING_TO_SHED = 20;
-const HARD_MAX_WAITING = 500;
+// Red de seguridad, no el mecanismo principal: una apertura de post lanza ~8
+// consultas en paralelo, así que con 500 una ráfaga de 400 personas (consultas
+// de 2 ms) se descartaba casi entera (estrés v3.6). El tiempo estimado decide.
+const HARD_MAX_WAITING = 5_000;
 let currentPool: pg.Pool | undefined;
 let avgQueryMs = 5;
 

@@ -94,7 +94,19 @@ export async function readJson<T extends z.ZodType>(req: Request, schema: T): Pr
   return validate(schema, data);
 }
 
-/** Lee un archivo de un formulario multipart (imágenes), con tamaño máximo. */
+/**
+ * Lee un formulario multipart. Un cuerpo que no es multipart o viene mal
+ * formado hace que `req.formData()` lance un TypeError que acababa en 500
+ * (barrido HTTP v3.6): aquí sale como error de validación (422).
+ */
+export async function readForm(req: Request): Promise<FormData> {
+  try {
+    return await req.formData();
+  } catch {
+    throw new AppError("VALIDATION", "Envía el archivo como formulario (multipart/form-data)");
+  }
+}
+
 /** Lee un archivo de un multipart comprobando su tamaño antes de cargarlo en memoria. */
 export async function readFile(form: FormData, field: string, maxBytes: number, tooBig: string): Promise<Buffer> {
   const file = form.get(field);

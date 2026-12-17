@@ -190,3 +190,23 @@ describe("errores seguros", () => {
     expect(last.headers.get("retry-after")).toBeTruthy();
   });
 });
+
+describe("formularios con archivo mal enviados (barrido HTTP v3.6)", () => {
+  it("un cuerpo que no es multipart da 422, no 500, en las 5 rutas con archivo", async () => {
+    const user = await apiUser();
+    const rutas = await Promise.all([
+      import("@/app/api/me/avatar/route"),
+      import("@/app/api/me/banner/route"),
+      import("@/app/api/me/space/media/route"),
+      import("@/app/api/posts/media/route"),
+      import("@/app/api/posts/route"),
+    ]);
+    for (const r of rutas) {
+      for (const body of ["{", '{"a":1}', "texto"]) {
+        const res = await call(r.POST as never, { method: "POST", user, body });
+        expect(res.status, `cuerpo ${body}`).toBe(422);
+        expect(res.body.error).toBe("VALIDATION");
+      }
+    }
+  });
+});

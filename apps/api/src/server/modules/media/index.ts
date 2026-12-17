@@ -8,6 +8,7 @@
  * al servirla se genera una URL firmada y temporal.
  * Procesa la cola storage_deletions (archivos huérfanos).
  */
+import { sql } from "kysely";
 import { randomUUID } from "node:crypto";
 import {
   CreateBucketCommand,
@@ -401,17 +402,25 @@ export function publicUrls(paths: (string | null | undefined)[]): Promise<(strin
   return Promise.all(paths.map((p) => publicUrl(p)));
 }
 
-/** Borra del almacenamiento los archivos encolados (lo ejecuta el worker). */
+/**
+ * Borra del almacenamiento los archivos encolados (lo ejecuta el worker).
+ * Cada pasada RECLAMA su lote borrándolo de la cola de forma atómica
+ * (FOR UPDATE SKIP LOCKED): con varios workers a la vez, cada archivo lo
+ * procesa uno solo. Si el almacenamiento falla, el archivo vuelve a la cola.
+ */
 export async function processStorageDeletions(batch = 100): Promise<number> {
-  const rows = await db().selectFrom("storage_deletions").select("path").orderBy("queued_at").limit(batch).execute();
+  const claimed = await sql<{ path: string }>`
+    delete from storage_deletions
+    where path in (select path from storage_deletions order by queued_at limit ${batch} for update skip locked)
+    returning path`.execute(db());
   let done = 0;
-  for (const { path } of rows) {
+  for (const { path } of claimed.rows) {
     try {
       await s3().send(new DeleteObjectCommand({ Bucket: env().S3_BUCKET, Key: path }));
-      await db().deleteFrom("storage_deletions").where("path", "=", path).execute();
       done++;
     } catch {
       // Se reintenta en la siguiente pasada
+      await discardUpload(path).catch(() => undefined);
     }
   }
   return done;
