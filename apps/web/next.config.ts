@@ -28,6 +28,15 @@ const nextConfig: NextConfig = {
    * Solo los perfiles calculan metadatos y su tarjeta está en caché.
    */
   htmlLimitedBots: /.*/,
+  experimental: {
+    /**
+     * Todo /api/* pasa por src/proxy.ts y Next guarda el cuerpo en memoria solo
+     * hasta 10 MB por defecto: un vídeo de más de 10 MB llegaba CORTADO a la API
+     * (el multipart quedaba roto y la subida fallaba). 25 MB > 21 MB, el mayor
+     * cuerpo que acepta la API (vídeo de 20 MB + margen del multipart).
+     */
+    proxyClientMaxBodySize: "25mb",
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

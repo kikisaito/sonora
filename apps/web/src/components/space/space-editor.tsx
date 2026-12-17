@@ -392,6 +392,43 @@ function EditText({ draft, onClose, onSave }: { draft: Draft | null; onClose: ()
 const GLIDE = { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
 
 /** La ficha soltada aterriza en su hueco con suavidad. */
+const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Ondas de agua donde cae la ficha (del color que eligió la persona; si no, blancas). */
+function ripple(x: number, y: number, color: string | null) {
+  if (reduceMotion()) return;
+  for (const [delay, size] of [[0, 260], [140, 380]] as const) {
+    const r = document.createElement("span");
+    r.className = "space-ripple";
+    r.setAttribute("aria-hidden", "true");
+    r.style.left = `${x}px`;
+    r.style.top = `${y}px`;
+    r.style.width = r.style.height = `${size}px`;
+    r.style.animationDelay = `${delay}ms`;
+    r.style.setProperty("--ripple", color ?? "#ffffff");
+    r.style.opacity = "0";
+    document.body.appendChild(r);
+    r.addEventListener("animationend", () => r.remove(), { once: true });
+    window.setTimeout(() => r.remove(), 1500);
+  }
+}
+
+/** Al caer, la gota se asienta con un temblor de gelatina. */
+function wobble(el: HTMLElement) {
+  if (reduceMotion()) return;
+  el.style.transform = "";
+  el.animate(
+    [
+      { transform: "scale(1.07, 0.93)" },
+      { transform: "scale(0.96, 1.05)" },
+      { transform: "scale(1.02, 0.98)" },
+      { transform: "scale(0.995, 1.005)" },
+      { transform: "scale(1, 1)" },
+    ],
+    { duration: 620, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+  );
+}
+
 function land(el: HTMLElement) {
   const from = el.style.translate || "0px 0px";
   el.style.translate = "";
@@ -511,8 +548,34 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
     const el = d && els.current.get(d.key);
     if (!d || !el) return;
     const [tx = 0, ty = 0] = (el.style.translate || "0px 0px").split(" ").map((v) => parseFloat(v) || 0);
+    // La deformación de gota (transform) no debe contar al medir dónde está
+    const liquid = el.style.transform;
+    el.style.transform = "none";
     const r = el.getBoundingClientRect();
+    el.style.transform = liquid;
     el.style.translate = `${d.x - d.dx - (r.left - tx)}px ${d.y - d.dy - (r.top - ty)}px`;
+  }
+  /**
+   * Gota: se estira en la dirección del movimiento según la velocidad y, al
+   * frenar, vuelve con un pequeño rebote (la transición de `transform`).
+   */
+  const motion = useRef({ x: 0, y: 0, t: 0, timer: 0 });
+  function stretch(el: HTMLElement, x: number, y: number) {
+    if (reduceMotion()) return;
+    const m = motion.current;
+    const now = performance.now();
+    const dt = Math.max(8, now - (m.t || now - 16));
+    const vx = (x - m.x) / dt;
+    const vy = (y - m.y) / dt;
+    m.x = x;
+    m.y = y;
+    m.t = now;
+    const k = (v: number) => Math.min(Math.abs(v) * 0.05, 0.12);
+    const sx = 1 + k(vx) - k(vy) * 0.5;
+    const sy = 1 + k(vy) - k(vx) * 0.5;
+    el.style.transform = `scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+    window.clearTimeout(m.timer);
+    m.timer = window.setTimeout(() => (el.style.transform = "scale(1, 1)"), 90);
   }
   // Tras cada cambio de orden: la arrastrada sigue al puntero y las demás se deslizan a su sitio
   useLayoutEffect(() => {
@@ -616,6 +679,8 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
     const d = drag.current;
     if (!d) return;
     follow();
+    const moving = els.current.get(d.key);
+    if (moving) stretch(moving, d.x, d.y);
     // ¿Sobre qué ficha está? Solo cuenta su parte central (evita que tiemble entre dos)
     let target: string | null = null;
     els.current.forEach((el, k) => {
@@ -634,6 +699,12 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
     const d = drag.current;
     const el = d && els.current.get(d.key);
     if (el) land(el);
+    if (d && el && dragKey === d.key) {
+      window.clearTimeout(motion.current.timer);
+      motion.current.t = 0;
+      wobble(el);
+      ripple(d.x, d.y, drafts.find((x) => x.key === d.key)?.view.color ?? null);
+    }
     drag.current = null;
     setDragKey(null);
     setHeldKey(null);
@@ -655,6 +726,33 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
       requestAnimationFrame(() => els.current.get(held)?.scrollIntoView({ block: "center", behavior: "smooth" }));
     }
   }
+
+  /**
+   * Al reordenar, React mueve el nodo de la ficha y el navegador le quita la
+   * captura del puntero: con el dedo, el «soltar» llegaba a otro elemento y la
+   * ficha se quedaba en modo arrastre. Mientras se arrastra, la ventana también
+   * escucha el movimiento y el final del gesto (las funciones van por un ref
+   * para usar siempre las del último render).
+   */
+  const dragHandlers = useRef({ move: onDragMove, end: onDragEnd });
+  useLayoutEffect(() => {
+    dragHandlers.current = { move: onDragMove, end: onDragEnd };
+  });
+  useEffect(() => {
+    if (!dragKey) return;
+    const move = (e: PointerEvent) => dragHandlers.current.move(e as unknown as React.PointerEvent<HTMLDivElement>);
+    const end = () => {
+      if (drag.current) dragHandlers.current.end();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+  }, [dragKey]);
 
   function onResizeStart(e: React.PointerEvent<HTMLSpanElement>, d: Draft) {
     e.stopPropagation();
@@ -782,9 +880,10 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
                 onPointerUp={onDragEnd}
                 onPointerCancel={onDragCancel}
                 onKeyDown={(e) => onTileKey(e, i, d)}
-                className={`relative touch-none select-none rounded-[22px] outline-none transition-[scale,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:ring-2 focus-visible:ring-white/70 ${d.view.kind === "header" ? "" : spanClass(d.view)} ${
+                style={{ transition: "scale 300ms cubic-bezier(0.22,1,0.36,1), box-shadow 300ms cubic-bezier(0.22,1,0.36,1), transform 420ms cubic-bezier(0.34,1.56,0.64,1)" }}
+                className={`relative touch-none select-none rounded-[22px] outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${d.view.kind === "header" ? "" : spanClass(d.view)} ${
                   dragging
-                    ? "z-30 cursor-grabbing scale-[1.04] shadow-[0_34px_80px_-24px_rgb(0_0_0/0.95)]"
+                    ? "space-drop z-30 cursor-grabbing scale-[1.04] shadow-[0_34px_80px_-24px_rgb(0_0_0/0.95)]"
                     : liftedKey === d.key
                       ? "z-20 cursor-grab scale-[1.04] shadow-[0_34px_80px_-24px_rgb(0_0_0/0.95)] ring-2 ring-white"
                       : "cursor-grab"
@@ -798,6 +897,8 @@ export function SpaceEditor({ username, space, isMe }: { username: string; space
                     {d.view.kind === "header" ? <SpaceHeader text={d.view.text} font={d.view.font} /> : <SpaceTileView tile={d.view} interactive={false} />}
                   </div>
                 )}
+                {/* Brillo de superficie de agua mientras se arrastra (siempre ocupa su sitio: no se remontan los hermanos) */}
+                {dragging ? <span aria-hidden className="space-drop-sheen pointer-events-none absolute inset-0 z-10" /> : null}
                 <div className="absolute right-2 top-2 flex flex-wrap justify-end gap-1 rounded-full p-1 glass-strong">
                   {TEXT_LIMIT[d.view.kind] !== undefined && (
                     <button type="button" aria-label={d.view.kind === "header" ? "Editar el encabezado" : "Editar el texto"} onClick={() => setEditingText(i)} className="grid size-8 place-items-center rounded-full hover:bg-white/15">

@@ -2,7 +2,7 @@
 
 Léelo al empezar (`/continuar` en Antigravity o en OpenCode). Resume dónde quedó el trabajo para seguir sin repetir nada.
 
-## Versión en producción: v3.6.0
+## Versión en producción: v3.7.0
 
 - Web: https://sonora.kikisait0.me (Vercel, se despliega sola desde `main`).
 - API y worker: Railway (ver `/desplegar`). Salud: `curl -s https://sonora.kikisait0.me/api/health`.
@@ -10,6 +10,8 @@ Léelo al empezar (`/continuar` en Antigravity o en OpenCode). Resume dónde que
 - Pruebas: 430 de la API y 15 de la web en verde; tipos, lint y la compilación de la web, limpios.
 
 ## Lo último que se hizo
+
+- **v3.7:** efecto de gota al arrastrar fichas del Space (y fin de arrastre con la ventana: al reordenar se perdía la captura del puntero); vídeos de más de 10 MB (límite del proxy de la web a 25 MB); más formatos de vídeo (marcas de MP4, MP4 fragmentado, WebM sin duración); carrusel visible en «Cita»; carrusel que se pasa arrastrando, con flechas fijas y teclado (v3.6.1).
 
 - **v3.6, rendimiento y estrés:** ver `docs/RENDIMIENTO_Y_ESTRES.md`. Portadas al tamaño justo (`lib/cover.ts`), sin saltos en Inicio, Ajustes y Post, carga bajo demanda, vídeo móvil, «me gusta» con sincronización ordenada, cuadrículas con `grid-cols-1`, tope de subidas en la BD, cola de borrado con `SKIP LOCKED`, `readForm` y 14 pruebas de estrés más un barrido HTTP. Scripts del front en `scripts/estres-front`.
 

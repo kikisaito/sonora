@@ -99,6 +99,10 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview, pr
   const style = post.style ?? DEFAULT_STYLE;
   const look = cardLook(style);
   const quote = style.layout === "quote" && Boolean(post.description);
+  // En «Cita», los archivos propios (carrusel, vídeo o GIF) se muestran enteros y
+  // la miniatura pasa a ser la portada del álbum
+  const quoteMedia = quote && (Boolean(post.media?.length) || Boolean(post.videoUrl) || Boolean(post.gif));
+  const quoteThumb = quoteMedia ? post.song.coverUrl : post.imageUrl;
   const overlay = style.layout === "overlay";
 
   const playButton = (
@@ -194,9 +198,16 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview, pr
           <div className={`pr-10 ${TEXT_CLASS[style.textStyle === "normal" ? "headline" : style.textStyle]} ${fontClass(style.font)}`}>
             <PostText post={post} />
           </div>
+          {quoteMedia && (
+            // Con carrusel, vídeo o GIF propios, en «Cita» también se ven (antes solo
+            // salía la miniatura y el carrusel no aparecía fuera de Explorar)
+            <Link href={`/p/${post.shortId}`} aria-label={`Ver ${post.song.title}`} className="block overflow-hidden rounded-2xl ring-1 ring-white/10">
+              <PostMedia post={post} priority={priority} imageAlt={`Foto de la publicación de ${post.song.title}`} className="block h-auto w-full bg-muted object-cover" />
+            </Link>
+          )}
           <div className="flex items-center gap-3">
             <Link href={`/p/${post.shortId}`} aria-label={`Ver ${post.song.title}`} className="relative block size-16 shrink-0 overflow-hidden rounded-xl">
-              {post.imageUrl ? <img src={cover(post.imageUrl, 250)} alt="" className="size-full object-cover" loading="lazy" /> : <div className="aurora size-full" />}
+              {quoteThumb ? <img src={cover(quoteThumb, 250)} alt="" className="size-full object-cover" loading="lazy" /> : <div className="aurora size-full" />}
             </Link>
             <div className="min-w-0 flex-1">{titleBlock(false)}</div>
             {mode === "preview" && (

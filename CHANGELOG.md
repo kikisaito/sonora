@@ -2,6 +2,17 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.7.0] — 2026-12-17
+
+### Añadido
+- Space: al arrastrar una ficha se comporta como una gota de agua (se estira con la velocidad y rebota al frenar, sus bordes ondulan y lleva un brillo de superficie) y al soltarla unas ondas se expanden desde donde cae, con el color de la ficha. Sin animación con «reducir movimiento».
+
+### Corregido
+- Los vídeos de más de 10 MB no se podían subir en producción: el proxy de la web solo guardaba los primeros 10 MB del cuerpo y el archivo llegaba cortado. Ahora acepta hasta 25 MB (la API admite vídeos de hasta 20 MB).
+- Vídeos válidos de teléfonos y apps se rechazaban: ahora se aceptan todas las marcas de MP4 (por ejemplo `iso8`, `3gp4` o `XAVC`), los MP4 fragmentados y los WebM sin duración en la cabecera (grabaciones del navegador). La duración se calcula con el contenido real, así que el máximo de 60 s se sigue cumpliendo aunque la cabecera mienta.
+- En la composición «Cita» no se veían el carrusel, el vídeo ni el GIF de la publicación (solo la miniatura); ahora se muestran debajo del texto.
+- Space en el móvil: al reordenar con el dedo, la ficha podía quedarse levantada al soltarla.
+
 ## [3.6.1] — 2026-12-17
 
 ### Corregido

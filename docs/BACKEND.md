@@ -372,6 +372,8 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 
 - `processStorageDeletions` reclama su lote borrándolo de la cola con `FOR UPDATE SKIP LOCKED`: con varios workers, cada archivo se procesa una vez; si el almacenamiento falla, vuelve a la cola.
 - Descarte de carga (`core/db.ts`): el tope absoluto de consultas en espera es 5 000 (antes 500). Una apertura de post lanza ~8 consultas en paralelo y 400 personas a la vez superaban 500 aunque las consultas fueran de 2 ms; decide el tiempo de espera estimado, cuyo umbral pasa de 1 s a 2 s (la ráfaga de 400 se sirve en < 1 s, pero la estimación rozaba 1 s y descartaba ~40 %; el límite duro sigue siendo 3 s para conseguir conexión).
+- **Vídeo (v3.7):** `sniffVideoType` acepta cualquier marca de MP4 (salvo las de imagen HEIF/AVIF) y `mp4DurationSeconds` calcula la duración de los MP4 fragmentados sumando sus fragmentos (`tfdt` + muestras de `trun`, con la duración por defecto de `tfhd`/`trex`); `webmDurationSeconds` toma la mayor entre la declarada y la de sus bloques (Clusters de tamaño desconocido incluidos). El límite sigue siendo 60 s y 20 MB.
+- **Proxy de la web y subidas:** todo `/api/*` pasa por `apps/web/src/proxy.ts` y Next guarda el cuerpo solo hasta 10 MB por defecto; `experimental.proxyClientMaxBodySize: "25mb"` en `apps/web/next.config.ts` evita que los vídeos de más de 10 MB lleguen cortados.
 - `readForm(req)` (`http/route.ts`): lee el multipart y convierte un cuerpo mal formado en 422. Todas las rutas con archivo lo usan.
 - Detalle y cifras: [RENDIMIENTO_Y_ESTRES.md](RENDIMIENTO_Y_ESTRES.md).
 
