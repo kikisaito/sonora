@@ -40,7 +40,11 @@ describe("vídeo", () => {
     expect(sniffVideoType(testMp4(5, "qt  "))).toBe("mov");
     expect(sniffVideoType(Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(40)]))).toBe("webm");
     expect(sniffVideoType(Buffer.from("<html><script>alert(1)</script></html>"))).toBeNull();
-    expect(sniffVideoType(Buffer.concat([Buffer.from([0, 0, 0, 20]), Buffer.from("ftypevil"), Buffer.alloc(20)]))).toBeNull();
+    // Una marca desconocida pasa la detección (v3.6.2: hay muchas marcas válidas de
+    // teléfonos y apps), pero sin estructura de vídeo no tiene duración y se rechaza
+    const evil = Buffer.concat([Buffer.from([0, 0, 0, 20]), Buffer.from("ftypevil"), Buffer.alloc(20)]);
+    expect(sniffVideoType(evil)).toBe("mp4");
+    expect(mp4DurationSeconds(evil)).toBeNull();
   });
 
   it("lee la duración de la caja mvhd", () => {

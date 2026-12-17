@@ -172,10 +172,15 @@ export function sniffVideoType(buf: Buffer): VideoType | null {
   if (buf.length < 12) return null;
   if (buf.readUInt32BE(0) === 0x1a45dfa3) return "webm"; // EBML (WebM/Matroska)
   if (buf.toString("ascii", 4, 8) !== "ftyp") return null;
-  const brand = buf.toString("ascii", 8, 12);
+  const brand = buf.toString("latin1", 8, 12);
+  if (!/^[\x20-\x7e]{4}$/.test(brand)) return null;
   if (brand === "qt  ") return "mov";
-  if (/^(isom|iso[2-6]|mp41|mp42|avc1|M4V |dash|MSNV)$/.test(brand)) return "mp4";
-  return null;
+  // Imágenes HEIF/AVIF también usan ftyp: no son vídeo
+  if (/^(heic|heix|heim|heis|mif1|msf1|avif|avis)$/.test(brand)) return null;
+  // Cualquier otra marca (isom, iso2-9, mp41/42, avc1, 3gp4-6, M4V, dash, MSNV,
+  // XAVC, CAEP…): la estructura y la duración se comprueban después. Antes solo
+  // se aceptaban 9 marcas y se rechazaban vídeos válidos de teléfonos y apps.
+  return "mp4";
 }
 
 /**
@@ -220,21 +225,103 @@ export function mp4DurationSeconds(buf: Buffer): number | null {
     return timescale ? duration / timescale : null;
   };
   const top = children(0, buf.length);
-  if (!top || top.some((b) => b.type === "moof")) return null;
+  if (!top) return null;
   const moov = top.find((b) => b.type === "moov");
   if (!moov) return null;
   const inMoov = children(moov.body, moov.end);
   const mvhd = inMoov?.find((b) => b.type === "mvhd");
-  if (!inMoov || !mvhd || inMoov.some((b) => b.type === "mvex")) return null;
+  if (!inMoov || !mvhd) return null;
   let seconds = timed(mvhd.body, mvhd.end);
   if (seconds === null) return null;
+  // Por pista: id → timescale (para sumar fragmentos) y su duración declarada
+  const timescales = new Map<number, number>();
   for (const trak of inMoov.filter((b) => b.type === "trak")) {
-    const mdia = children(trak.body, trak.end)?.find((b) => b.type === "mdia");
+    const inTrak = children(trak.body, trak.end);
+    const tkhd = inTrak?.find((b) => b.type === "tkhd");
+    const mdia = inTrak?.find((b) => b.type === "mdia");
     const mdhd = mdia && children(mdia.body, mdia.end)?.find((b) => b.type === "mdhd");
     const d = mdhd ? timed(mdhd.body, mdhd.end) : null;
     if (d !== null) seconds = Math.max(seconds, d);
+    if (tkhd && mdhd) {
+      const v = buf[tkhd.body];
+      const idAt = tkhd.body + (v === 1 ? 20 : 12);
+      const tsAt = mdhd.body + (buf[mdhd.body] === 1 ? 20 : 12);
+      if (idAt + 4 <= tkhd.end && tsAt + 4 <= mdhd.end) timescales.set(buf.readUInt32BE(idAt), buf.readUInt32BE(tsAt));
+    }
+  }
+  // MP4 fragmentado (moof): la cabecera no trae la duración real; se calcula
+  // con los fragmentos (inicio de cada uno + duración de sus muestras). Antes
+  // se rechazaba como «dañado», y es el formato de muchas descargas y móviles.
+  const moofs = top.filter((b) => b.type === "moof");
+  if (moofs.length || inMoov.some((b) => b.type === "mvex")) {
+    const frag = fragmentedSeconds(buf, moofs, inMoov, timescales, children);
+    if (frag === null) return null;
+    seconds = Math.max(seconds, frag);
   }
   return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+type Mp4Box = { type: string; body: number; end: number };
+/** Duración de un MP4 fragmentado: el final más tardío de sus fragmentos (tfdt + muestras de trun). */
+function fragmentedSeconds(
+  buf: Buffer,
+  moofs: Mp4Box[],
+  inMoov: Mp4Box[],
+  timescales: Map<number, number>,
+  children: (start: number, end: number) => Mp4Box[] | null,
+): number | null {
+  // Duración por defecto de cada pista (mvex > trex)
+  const trexDefault = new Map<number, number>();
+  const mvex = inMoov.find((b) => b.type === "mvex");
+  for (const trex of (mvex && children(mvex.body, mvex.end)?.filter((b) => b.type === "trex")) || []) {
+    if (trex.body + 16 <= trex.end) trexDefault.set(buf.readUInt32BE(trex.body + 4), buf.readUInt32BE(trex.body + 12));
+  }
+  let best = 0;
+  let samples = 0;
+  for (const moof of moofs) {
+    for (const traf of children(moof.body, moof.end)?.filter((b) => b.type === "traf") ?? []) {
+      const inTraf = children(traf.body, traf.end);
+      const tfhd = inTraf?.find((b) => b.type === "tfhd");
+      if (!inTraf || !tfhd || tfhd.body + 8 > tfhd.end) return null;
+      const tfFlags = buf.readUIntBE(tfhd.body + 1, 3);
+      const trackId = buf.readUInt32BE(tfhd.body + 4);
+      let p = tfhd.body + 8;
+      if (tfFlags & 0x01) p += 8; // base_data_offset
+      if (tfFlags & 0x02) p += 4; // sample_description_index
+      let defaultDur = trexDefault.get(trackId) ?? 0;
+      if (tfFlags & 0x08) {
+        if (p + 4 > tfhd.end) return null;
+        defaultDur = buf.readUInt32BE(p);
+      }
+      const tfdt = inTraf.find((b) => b.type === "tfdt");
+      let start = 0;
+      if (tfdt) {
+        if (buf[tfdt.body] === 1) start = tfdt.body + 12 <= tfdt.end ? Number(buf.readBigUInt64BE(tfdt.body + 4)) : 0;
+        else start = tfdt.body + 8 <= tfdt.end ? buf.readUInt32BE(tfdt.body + 4) : 0;
+      }
+      let total = 0;
+      for (const trun of inTraf.filter((b) => b.type === "trun")) {
+        if (trun.body + 8 > trun.end) return null;
+        const f = buf.readUIntBE(trun.body + 1, 3);
+        const count = buf.readUInt32BE(trun.body + 4);
+        samples += count;
+        if (samples > 5_000_000) return null;
+        let q = trun.body + 8;
+        if (f & 0x01) q += 4; // data_offset
+        if (f & 0x04) q += 4; // first_sample_flags
+        const per = (f & 0x100 ? 4 : 0) + (f & 0x200 ? 4 : 0) + (f & 0x400 ? 4 : 0) + (f & 0x800 ? 4 : 0);
+        if (!(f & 0x100)) total += count * defaultDur;
+        else {
+          if (q + count * per > trun.end) return null;
+          for (let i = 0; i < count; i++) total += buf.readUInt32BE(q + i * per);
+        }
+      }
+      const ts = timescales.get(trackId);
+      if (!ts) return null;
+      best = Math.max(best, (start + total) / ts);
+    }
+  }
+  return best > 0 ? best : null;
 }
 
 /**
@@ -290,7 +377,59 @@ export function webmDurationSeconds(buf: Buffer): number | null {
     });
     return true;
   });
-  return seconds !== null && Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+  // Duración real según los bloques (las grabaciones del navegador no declaran
+  // Duration). Se toma la mayor: una cabecera que miente no cuela un vídeo largo.
+  const fromBlocks = webmBlocksSeconds(buf, vint);
+  const declared = seconds !== null && Number.isFinite(seconds) && (seconds as number) > 0 ? (seconds as number) : null;
+  const best = Math.max(declared ?? 0, fromBlocks ?? 0);
+  return best > 0 ? best : null;
+}
+
+/**
+ * Recorre el Segment de un WebM en plano (funciona con Clusters de tamaño
+ * desconocido, típicos de MediaRecorder) y devuelve el final del último bloque:
+ * Timecode del Cluster + tiempo relativo del bloque (+ BlockDuration).
+ */
+function webmBlocksSeconds(buf: Buffer, vint: (off: number, keepMarker: boolean) => { value: number; len: number; unknown: boolean } | null): number | null {
+  const SEGMENT = 0x18538067, INFO = 0x1549a966, SCALE = 0x2ad7b1, CLUSTER = 0x1f43b675, TIMECODE = 0xe7;
+  const SIMPLE = 0xa3, GROUP = 0xa0, BLOCK = 0xa1, BLOCK_DUR = 0x9b;
+  let off = 0;
+  let scale = 1_000_000;
+  let cluster = 0;
+  let maxTicks = -1;
+  let lastBlock = 0;
+  let steps = 0;
+  while (off < buf.length && steps++ < 3_000_000) {
+    const id = vint(off, true);
+    if (!id) break;
+    const size = vint(off + id.len, false);
+    if (!size) break;
+    const body = off + id.len + size.len;
+    if (body > buf.length) break;
+    const end = size.unknown ? buf.length : body + size.value;
+    // Contenedores: se entra en ellos (sus hijos van seguidos)
+    if (id.value === SEGMENT || id.value === CLUSTER || id.value === GROUP || id.value === INFO) {
+      off = body;
+      continue;
+    }
+    if (size.unknown) break;
+    const n = end - body;
+    if (id.value === SCALE && n >= 1 && n <= 6) scale = buf.readUIntBE(body, n);
+    else if (id.value === TIMECODE && n >= 1 && n <= 6) cluster = buf.readUIntBE(body, n);
+    else if ((id.value === SIMPLE || id.value === BLOCK) && n >= 4) {
+      const track = vint(body, false);
+      if (track && body + track.len + 2 <= end) {
+        lastBlock = cluster + buf.readInt16BE(body + track.len);
+        maxTicks = Math.max(maxTicks, lastBlock);
+      }
+    } else if (id.value === BLOCK_DUR && n >= 1 && n <= 6) {
+      maxTicks = Math.max(maxTicks, lastBlock + buf.readUIntBE(body, n));
+    }
+    off = end;
+  }
+  if (maxTicks <= 0) return null;
+  const s = (maxTicks * scale) / 1e9;
+  return Number.isFinite(s) && s > 0 ? s : null;
 }
 
 /**
