@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { lazyPart } from "@/lib/lazy-part";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BookmarkIcon, HeartIcon, MessageCircleIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, Trash2Icon, FlagIcon, PencilIcon, Loader2Icon, LockIcon } from "lucide-react";
@@ -16,12 +17,15 @@ import { UserAvatar } from "@/components/app/user-avatar";
 import { fullDate, timeAgo } from "@/lib/time";
 import { PostText } from "./post-text";
 import { PostMedia } from "./post-media";
-import { ReportDialog } from "./report-dialog";
-import { EditPostDialog } from "./edit-post-dialog";
-import { cardLook, DEFAULT_STYLE, TEXT_CLASS } from "./post-style";
+import { cardLook, DEFAULT_STYLE, TEXT_CLASS } from "./post-look";
 import { fontClass } from "@/lib/fonts";
 import { Chapa } from "@/components/app/badges";
 import { cover } from "@/lib/cover";
+
+// Se abren pocas veces: se descargan al abrirlos (el de edición trae el selector
+// de estilo, de letra, de visibilidad y de la letra de la canción)
+const ReportDialog = lazyPart(() => import("./report-dialog").then((m) => m.ReportDialog));
+const EditPostDialog = lazyPart(() => import("./edit-post-dialog").then((m) => m.EditPostDialog));
 
 /**
  * Tarjeta de publicación del muro (masonry), con el estilo que eligió quien
@@ -34,8 +38,12 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview, pr
   const [reporting, setReporting] = useState(false);
   const [editing, setEditing] = useState(false);
   const qc = useQueryClient();
-  const { current, playing, loading, play } = usePlayer();
-  const isCurrent = current?.id === post.id;
+  // Cada tarjeta escucha solo lo suyo del reproductor: al pulsar reproducir ya
+  // no se vuelve a pintar el muro entero (INP de 464 ms con 100 tarjetas)
+  const isCurrent = usePlayer((s) => s.current?.id === post.id);
+  const playing = usePlayer((s) => s.current?.id === post.id && s.playing);
+  const loading = usePlayer((s) => s.current?.id === post.id && s.loading);
+  const play = usePlayer((s) => s.play);
   const mode = usePlayerMode();
   // Modo embed: el iframe solo se crea al pulsar (un muro con decenas de
   // iframes sería lentísimo y avisaría al proveedor de cada visita)
@@ -83,6 +91,14 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview, pr
       st.busy = false;
     }
   }
+
+  /**
+   * Abre un diálogo DESPUÉS de que el menú termine de cerrarse y devuelva el foco
+   * al botón «⋯». Si se abren a la vez, el foco se cruza y a veces el siguiente
+   * toque en «⋯» no abría el menú (estrés del front v3.8). Así, al cerrar el
+   * diálogo, el foco vuelve ordenado al botón.
+   */
+  const afterMenu = (open: () => void) => requestAnimationFrame(() => requestAnimationFrame(open));
 
   async function remove() {
     if (!confirm("¿Enviar esta publicación a la papelera? Podrás restaurarla durante 30 días.")) return;
@@ -313,14 +329,15 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview, pr
           >
             <BookmarkIcon className="size-4" fill={post.viewer.saved ? "currentColor" : "none"} />
           </button>
-          <DropdownMenu>
+          {/* No modal: uno modal marca toda la página como oculta y bloquea el scroll al abrirse (392 ms con un muro largo) */}
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger className="rounded-full p-1.5 hover:text-[var(--card-fg)]" aria-label="Más opciones">
               <MoreHorizontalIcon className="size-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {post.viewer.isAuthor ? (
                 <>
-                  <DropdownMenuItem onClick={() => setEditing(true)}>
+                  <DropdownMenuItem onSelect={() => afterMenu(() => setEditing(true))}>
                     <PencilIcon /> Editar
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => void remove()} className="text-destructive">
@@ -328,7 +345,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview, pr
                   </DropdownMenuItem>
                 </>
               ) : (
-                <DropdownMenuItem onClick={() => setReporting(true)}>
+                <DropdownMenuItem onSelect={() => afterMenu(() => setReporting(true))}>
                   <FlagIcon /> Reportar
                 </DropdownMenuItem>
               )}
@@ -336,8 +353,8 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview, pr
           </DropdownMenu>
         </div>
       </div>
-      <ReportDialog open={reporting} onOpenChange={setReporting} target={{ postId: post.id }} />
-      {post.viewer.isAuthor && <EditPostDialog open={editing} onOpenChange={setEditing} post={post} onSaved={setPost} />}
+      {reporting && <ReportDialog open={reporting} onOpenChange={setReporting} target={{ postId: post.id }} />}
+      {post.viewer.isAuthor && editing && <EditPostDialog open={editing} onOpenChange={setEditing} post={post} onSaved={setPost} />}
     </article>
   );
 }

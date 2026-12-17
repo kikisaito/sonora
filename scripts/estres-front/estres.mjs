@@ -165,7 +165,9 @@ await escenario("12 fotos de golpe y quitar mientras suben", async (p) => {
   await p.goto(`${WEB}/publish`, { waitUntil: "load" }); await cerrarAvisos(p);
   await p.locator("#song-search").fill("daft punk get lucky");
   await p.getByRole("button", { name: /elegir/i }).first().click({ timeout: 15000 });
-  const FOTOS = ["explorar.webp", "space-ejemplo-1.webp", "space-tuyo.webp"].map((f) => new URL(`../../apps/web/public/landing/${f}`, import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1"));
+  // Fotos de prueba: las de la presentación (FOTOS_DIR si el script se ejecuta desde otra carpeta)
+  const dir = process.env.FOTOS_DIR ?? new URL("../../apps/web/public/landing/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+  const FOTOS = ["explorar.webp", "space-ejemplo-1.webp", "space-tuyo.webp"].map((f) => `${dir.replace(/\/$/, "")}/${f}`);
   const fotos = Array.from({ length: 12 }, (_, i) => FOTOS[i % 3]);
   await p.locator('input[type=file][accept^="image"]').setInputFiles(fotos);
   await p.waitForTimeout(150);
@@ -205,6 +207,67 @@ await escenario("sin conexión y vuelta", async (p, ctx) => {
   await p.mouse.wheel(0, 6000); await p.waitForTimeout(2500);
   return { detalle: `tarjetas tras volver: ${await p.locator("article").count()}` };
 }, { consolePermitidos: [/ERR_INTERNET_DISCONNECTED|Failed to fetch|Failed to load resource|network/i] });
+
+// ── Escenarios nuevos (v3.8) ──
+
+// 13. Reproducir y pausar 40 veces en distintas tarjetas: al final suena una sola
+await escenario("40 toques en reproducir y pausar", async (p) => {
+  await p.goto(`${WEB}/`, { waitUntil: "load" }); await cerrarAvisos(p);
+  await p.locator("article").first().waitFor({ timeout: 20000 });
+  const botones = p.locator("article").getByRole("button", { name: /^(Reproducir|Pausar)$/ });
+  const n = Math.min(6, await botones.count());
+  for (let i = 0; i < 40; i++) await botones.nth(i % n).click({ noWaitAfter: true, timeout: 3000 }).catch(() => {});
+  await p.waitForTimeout(2500);
+  const sonando = await p.locator("article").getByRole("button", { name: "Pausar" }).count();
+  return { ok: sonando <= 1, detalle: `tarjetas sonando al final: ${sonando}` };
+}, { consolePermitidos: [/play\(\)|interrupted|AbortError|NotAllowedError|NotSupportedError|429|Failed to load resource/i] });
+
+// 14. Abrir y cerrar el menú y el diálogo de reportar 15 veces (se cargan bajo demanda)
+await escenario("15 veces menú y diálogo de reportar", async (p) => {
+  await p.goto(`${WEB}/p/${POST_AJENO}`, { waitUntil: "load" }); await cerrarAvisos(p);
+  for (let i = 0; i < 15; i++) {
+    await p.getByRole("button", { name: "Más opciones" }).first().click();
+    await p.getByRole("menuitem", { name: /Reportar/ }).click();
+    await p.getByRole("dialog").waitFor({ timeout: 5000 });
+    await p.keyboard.press("Escape");
+    await p.getByRole("dialog").waitFor({ state: "detached", timeout: 5000 });
+    // Ritmo humano: tocar «⋯» en las milésimas en que se cierra el diálogo a veces
+    // exige un segundo toque (carrera de Radix entre el diálogo y el menú; documentado)
+    await p.waitForTimeout(300);
+  }
+  return { detalle: "se abrió y cerró 15 veces" };
+});
+
+// 15. Sin conexión al abrir un diálogo que aún no se ha descargado: la página no se queda en blanco
+await escenario("diálogo bajo demanda sin conexión", async (p, ctx) => {
+  await p.goto(`${WEB}/p/${POST_AJENO}`, { waitUntil: "load" }); await cerrarAvisos(p);
+  await ctx.setOffline(true);
+  await p.getByRole("button", { name: "Más opciones" }).first().click().catch(() => {});
+  await p.getByRole("menuitem", { name: /Reportar/ }).click().catch(() => {});
+  await p.waitForTimeout(2500);
+  const texto = (await p.locator("body").innerText()).trim().length;
+  await ctx.setOffline(false);
+  await p.waitForTimeout(500);
+  await p.keyboard.press("Escape").catch(() => {});
+  await p.getByRole("button", { name: "Más opciones" }).first().click().catch(() => {});
+  await p.getByRole("menuitem", { name: /Reportar/ }).click().catch(() => {});
+  const abre = await p.getByRole("dialog").waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
+  return { ok: texto > 200 && abre, detalle: `texto en pantalla sin conexión: ${texto} caracteres; al volver la conexión el diálogo abre: ${abre}` };
+}, { consolePermitidos: [/ERR_INTERNET_DISCONNECTED|Failed to fetch|Failed to load|ChunkLoadError|Loading chunk|network/i] });
+
+// 16. Fuga de memoria: 30 vueltas entre pantallas y memoria tras liberar
+await escenario("30 navegaciones sin fuga de memoria", async (p) => {
+  await p.goto(`${WEB}/`, { waitUntil: "load" }); await cerrarAvisos(p);
+  const cdp = await p.context().newCDPSession(p);
+  await cdp.send("HeapProfiler.enable");
+  const heap = async () => { await cdp.send("HeapProfiler.collectGarbage"); await p.waitForTimeout(300); return (await metricas(p)).heapMB; };
+  const rutas = ["/explorar", `/p/${POST_AJENO}`, `/@${OTRO}`, "/notificaciones", "/library", "/"];
+  for (let i = 0; i < 6; i++) await p.goto(WEB + rutas[i % rutas.length], { waitUntil: "load" });
+  const h0 = await heap();
+  for (let i = 0; i < 30; i++) { const l = p.locator(`a[href="${rutas[i % rutas.length]}"]`).first(); if (await l.count()) await l.click({ timeout: 2000 }).catch(() => {}); else await p.goto(WEB + rutas[i % rutas.length]); await p.waitForTimeout(600); }
+  const h1 = await heap();
+  return { ok: h1 - h0 < 25, detalle: `memoria tras liberar: ${h0} → ${h1} MB` };
+}, { consolePermitidos: [/429|aborted|Failed to load resource/i] });
 
 writeFileSync(`${S}/front-estres.json`, JSON.stringify(results, null, 2));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} escenarios correctos`);

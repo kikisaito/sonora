@@ -1,11 +1,11 @@
 "use client";
 
 import { FontPicker } from "@/components/post/post-style";
-import { BackdropEditor } from "@/components/profile/backdrop";
-import dynamic from "next/dynamic";
+import { BackdropEditor } from "@/components/profile/backdrop-editor";
+import { lazyPart } from "@/lib/lazy-part";
 
 /** El recortador solo se descarga al elegir una foto. */
-const ImageCropper = dynamic(() => import("@/components/profile/image-cropper").then((m) => m.ImageCropper), { ssr: false });
+const ImageCropper = lazyPart(() => import("@/components/profile/image-cropper").then((m) => m.ImageCropper));
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

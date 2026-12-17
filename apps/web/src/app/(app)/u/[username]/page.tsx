@@ -2,7 +2,7 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
+import { lazyPart } from "@/lib/lazy-part";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,10 +20,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 // Diálogos que solo se abren a veces: se descargan al abrirlos
-const ReportDialog = dynamic(() => import("@/components/post/report-dialog").then((m) => m.ReportDialog), { ssr: false });
-const StatusDialog = dynamic(() => import("@/components/space/status-dialog").then((m) => m.StatusDialog), { ssr: false });
-const StatusSongDialog = dynamic(() => import("@/components/space/status-song").then((m) => m.StatusSongDialog), { ssr: false });
-const ShareProfileDialog = dynamic(() => import("@/components/profile/share-profile").then((m) => m.ShareProfileDialog), { ssr: false });
+const ReportDialog = lazyPart(() => import("@/components/post/report-dialog").then((m) => m.ReportDialog));
+const StatusDialog = lazyPart(() => import("@/components/space/status-dialog").then((m) => m.StatusDialog));
+const StatusSongDialog = lazyPart(() => import("@/components/space/status-song").then((m) => m.StatusSongDialog));
+const ShareProfileDialog = lazyPart(() => import("@/components/profile/share-profile").then((m) => m.ShareProfileDialog));
 
 function PeopleDialog({ username, kind, onClose }: { username: string; kind: "followers" | "following" | null; onClose: () => void }) {
   const q = useQuery({

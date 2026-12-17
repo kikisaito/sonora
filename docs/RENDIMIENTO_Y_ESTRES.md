@@ -165,3 +165,62 @@ node scripts/estres-front/estres.mjs <carpeta>
 ```
 
 Requisitos y precauciones de los scripts del front: [scripts/estres-front/LEEME.md](../scripts/estres-front/LEEME.md).
+
+---
+
+# Segunda ronda (v3.8, 17 de diciembre de 2026)
+
+## Resumen
+
+| Área | Resultado |
+|---|---|
+| Respuesta a interacciones (INP, CPU 4× más lenta, muro de 100 tarjetas) | Reproducir **464 → 120 ms**; abrir el menú «⋯» **392 → 144 ms** (bueno: menos de 200 ms) |
+| JS transferido por pantalla | Entre 17 y 27 KB comprimidos menos en todas las de la app (Inicio 335 → 317, Post 349 → 322, Perfil 335 → 317, Explorar 325 → 306, Publicar 325 → 306, Ajustes 359 → 341 KB) |
+| Fuzzing de los validadores de archivos | **1 fallo real** (lectura fuera del archivo con WebM truncados), corregido; 10 000 vídeos mutados, 3 000 de bytes al azar, 300 vídeos y 60 imágenes corruptas sin errores ni cuelgues |
+| Estrés del front | 17 escenarios (4 nuevos); **2 fallos reales** encontrados y corregidos. Resultado final: 17 de 17 |
+| Endurecimiento | La web no tenía ninguna protección de errores: ahora tiene `error.tsx` y `global-error.tsx`; los analizadores binarios nunca lanzan; los diálogos bajo demanda sobreviven a cortes de red |
+| Batería completa | 440 pruebas de la API, 65 de estrés y 18 de la web, todas en verde |
+
+## Rendimiento
+
+Herramientas: el analizador de paquetes de Next (`next analyze --output` y `next analyze export`, que da el tamaño de cada módulo por ruta) y una medición nueva de **respuesta a interacciones** con el Event Timing API (la mayor duración de cada interacción, como el INP de Chrome).
+
+| Cambio | Por qué |
+|---|---|
+| Cada tarjeta lee del reproductor solo lo suyo (`usePlayer((s) => s.current?.id === post.id)`) | Se suscribían al estado entero: al pulsar reproducir se volvía a pintar todo el muro |
+| Menú «⋯» de la tarjeta no modal (`modal={false}`) | El modal marca toda la página como oculta para lectores de pantalla y bloquea el scroll al abrirse: con 13 000 nodos costaba 392 ms. Además, el modal tiene un fallo conocido de Radix: al abrir un diálogo desde el menú, a veces la página queda inutilizable (se reprodujo en esta ronda) |
+| Diálogos de editar y reportar, diálogos del perfil, recortador y diálogos del Space bajo demanda (`lib/lazy-part.tsx`) | Cada tarjeta del muro importaba el selector de estilo, de letra, de visibilidad y de la letra de la canción, y Radix Select |
+| Estilos de tarjeta aparte (`post-look.ts`) y editor del fondo aparte (`backdrop-editor.tsx`) | Para que el muro y el perfil no arrastren el selector de estilo ni el editor del fondo |
+| Conexión anticipada (`preconnect`) con las portadas de Deezer y el almacenamiento | DNS y TLS antes de pedir la primera imagen. Solo orígenes que la CSP ya permite |
+
+Lo demás (pintado, bloqueo del hilo al cargar) queda dentro del ruido de la medición: el muro «Para ti» se ordena distinto en cada carga y el bloqueo varía ±150 ms con la carga del equipo.
+
+## Estrés, fuzzing y escenarios nuevos
+
+### API y validadores: [tests/stress/fuzz.stress.ts](../apps/api/tests/stress/fuzz.stress.ts) (7 pruebas)
+
+| Escenario | Resultado |
+|---|---|
+| 10 000 vídeos MP4/MOV/WebM mutados (bits, bytes, tamaños de caja extremos, cortes, duplicados) | **Fallo:** el analizador de WebM nuevo leía fuera del archivo con WebM truncados (`RangeError`, que en una subida sería un 500). Corregido |
+| 3 000 entradas de bytes al azar de todos los tamaños | Correcto tras corregir: nada lanza y cada entrada tarda menos de 50 ms |
+| Una caja anidada 20 000 veces | Correcto: no agota la pila |
+| 300 vídeos corruptos por la subida completa | Correcto: todos se rechazan con un error claro y no se guarda ninguno |
+| 60 imágenes corruptas o disfrazadas (HTML con cabecera GIF, JPEG y PNG falsos) | Correcto: error de validación, nunca un 500 |
+| Borrar una publicación mientras 30 personas le dan me gusta y la autora la edita | Correcto: errores claros y contadores que cuadran |
+| Darse de baja a mitad de subidas y de una publicación | Correcto: tras la baja no puede subir ni publicar |
+
+**Corrección:** el tamaño de cada elemento del WebM se recorta al final del archivo y, como defensa en profundidad, `sniffVideoType`, `mp4DurationSeconds`, `webmDurationSeconds` y `scrubMp4Metadata` nunca lanzan: una entrada imprevista es «no válida». Hay una prueba permanente del caso en `tests/modules/video-formatos.test.ts`.
+
+### Front: 4 escenarios nuevos en [scripts/estres-front/estres.mjs](../scripts/estres-front/estres.mjs)
+
+| Escenario | Resultado |
+|---|---|
+| 40 toques en reproducir y pausar en distintas tarjetas | Correcto: al final suena una sola |
+| Abrir y cerrar 15 veces el menú y el diálogo de reportar | Correcto (ver la nota) |
+| Abrir sin conexión un diálogo que aún no se ha descargado | **Fallo:** la carga bajo demanda de Next (`next/dynamic`) tumbaba toda la app («Application error») y el diálogo ya no se podía volver a abrir. Corregido con `lazyPart`: avisa, cierra y reintenta la próxima vez |
+| 30 navegaciones y memoria tras liberar | Correcto: 5 → 8 MB, sin fuga |
+
+**Sin protección de errores:** no había `error.tsx` ni `global-error.tsx`, así que cualquier fallo al pintar una pantalla dejaba la app en blanco. Ahora una pantalla que falla muestra «Algo salió mal» con «Reintentar» e «Ir al inicio», sin enseñar el mensaje del error (puede traer detalles internos).
+
+**Nota (no corregido, sin impacto real):** si se toca «⋯» en las milésimas en que se cierra el diálogo de reportar, a veces hace falta un segundo toque. Con 300 ms entre medias (ritmo humano) no ocurre en 45 de 45 vueltas. Viene de la interacción entre el diálogo y el menú de Radix. El diálogo se abre ahora cuando el menú ya se cerró (el foco vuelve ordenado al botón).
+

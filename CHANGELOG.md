@@ -2,6 +2,23 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.8.0] — 2026-12-17
+
+Segunda ronda de rendimiento y estrés: [docs/RENDIMIENTO_Y_ESTRES.md](docs/RENDIMIENTO_Y_ESTRES.md#segunda-ronda-v38-17-de-diciembre-de-2026).
+
+### Cambiado
+- El muro responde más rápido: reproducir pasa de 464 a 120 ms y abrir el menú de una tarjeta de 392 a 144 ms con 100 tarjetas (cada tarjeta escucha solo lo suyo del reproductor y el menú ya no es modal).
+- Entre 17 y 27 KB menos de JS por pantalla: los diálogos de editar y reportar, los del perfil, el recortador y los del Space se descargan al abrirlos, y el editor del fondo y el selector de estilo van aparte.
+- Conexión anticipada con las portadas de Deezer y el almacenamiento.
+
+### Corregido
+- Sin conexión, abrir un diálogo que aún no se había descargado tumbaba toda la app; ahora avisa y se puede reintentar.
+- Un WebM truncado o manipulado podía provocar un error 500 al subirlo; los validadores de vídeo nunca lanzan.
+
+### Añadido
+- Pantalla «Algo salió mal» con reintento (antes, un fallo al pintar dejaba la app en blanco).
+- Fuzzing de los validadores de vídeo e imagen (10 000 archivos mutados) y 4 escenarios de estrés del front.
+
 ## [3.7.0] — 2026-12-17
 
 ### Añadido

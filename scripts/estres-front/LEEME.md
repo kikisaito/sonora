@@ -1,11 +1,12 @@
 # Estrés y medición del front
 
-Dos scripts de Playwright para repetir la auditoría de rendimiento y el estrés del front (v3.6). El resultado de la última ejecución está en [docs/RENDIMIENTO_Y_ESTRES.md](../../docs/RENDIMIENTO_Y_ESTRES.md).
+Scripts de Playwright para repetir la auditoría de rendimiento y el estrés del front (v3.6 y v3.8). El resultado de la última ejecución está en [docs/RENDIMIENTO_Y_ESTRES.md](../../docs/RENDIMIENTO_Y_ESTRES.md).
 
 | Script | Qué hace |
 |---|---|
 | `medir.mjs` | Carga 8 pantallas en un móvil simulado (390×844, 4G de 9 Mb/s con 60 ms y CPU 4× más lenta), 5 veces cada una, y guarda la mediana de FCP, LCP, bloqueo del hilo (TBT), saltos (CLS), JS, imágenes y peticiones |
-| `estres.mjs` | 13 escenarios: toques rápidos, triple clic al publicar, scroll de 300 publicaciones, 300 arrastres en Explorar, API caída, lenta o respondiendo basura, contenido hostil (XSS), navegación brusca, 12 fotos de golpe, ventanas de 320 y 2560 px y pérdida de conexión |
+| `interacciones.mjs` | Con un muro de unas 100 tarjetas y la CPU 4× más lenta, mide la respuesta a reproducir, pausar, me gusta, abrir el menú «⋯» y cambiar de pestaña (la mayor duración de cada interacción, como el INP de Chrome), mediana de 3 |
+| `estres.mjs` | 17 escenarios: toques rápidos, triple clic al publicar, scroll de 300 publicaciones, 300 arrastres en Explorar, API caída, lenta o respondiendo basura, contenido hostil (XSS), navegación brusca, 12 fotos de golpe, ventanas de 320 y 2560 px, pérdida de conexión, ráfagas en reproducir y pausar, menú y diálogo 15 veces, diálogo bajo demanda sin conexión y fugas de memoria |
 
 ## Requisitos
 
@@ -18,10 +19,11 @@ Dos scripts de Playwright para repetir la auditoría de rendimiento y el estrés
 
 ```bash
 node scripts/estres-front/medir.mjs <carpeta-temporal> antes
+node scripts/estres-front/interacciones.mjs <carpeta-temporal> antes
 node scripts/estres-front/estres.mjs <carpeta-temporal>
 ```
 
-Variables: `CLAVE_ARCHIVO` (archivo con la contraseña; por defecto `<carpeta>/pw.txt`), `EMAIL`, `YO` (tu @usuario), `OTRO` (otro perfil), `POST_AJENO` (enlace corto de un post de otra persona) y `POST_HOSTIL` (enlace corto de un post propio con HTML en la descripción).
+Variables: `CLAVE_ARCHIVO` (archivo con la contraseña; por defecto `<carpeta>/pw.txt`), `EMAIL`, `YO` (tu @usuario), `OTRO` (otro perfil), `POST_AJENO` (enlace corto de un post de otra persona), `POST_HOSTIL` (enlace corto de un post propio con HTML en la descripción) y `FOTOS_DIR` (carpeta con las fotos de prueba, si el script se ejecuta fuera del repositorio).
 
 ## Cuidado al leer las cifras
 
