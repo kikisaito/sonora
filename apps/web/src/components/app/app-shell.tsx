@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookmarkIcon, LogOutIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, UserIcon } from "lucide-react";
+import { BookmarkIcon, CircleHelpIcon, LogOutIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, UserIcon } from "lucide-react";
 import { isStaff, useMe } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,6 +16,47 @@ import { NewBadgeNotice } from "./badges";
 import { SearchSuggest } from "./search-suggest";
 import { UserAvatar } from "./user-avatar";
 import { Logo, LogoMark } from "@/components/brand/logo";
+import { lazyPart } from "@/lib/lazy-part";
+import { isTourPending, markTourSeen, startTour, TOUR_EVENT } from "@/lib/tour";
+
+// El recorrido guiado solo se descarga cuando hay que mostrarlo
+const Tour = lazyPart(() => import("./tour").then((m) => m.Tour));
+
+/**
+ * Abre el recorrido guiado: solo, en el inicio, justo después del registro
+ * (cuando no hay otro diálogo encima, como el de una insignia nueva), o cuando
+ * alguien elige «Ver el tutorial» en el menú de la cuenta.
+ */
+function TourLauncher() {
+  const me = useMe().data;
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(TOUR_EVENT, show);
+    return () => window.removeEventListener(TOUR_EVENT, show);
+  }, []);
+  const userId = me?.id;
+  const ready = !!me?.onboarded && !me.mustAcceptTerms && pathname === "/";
+  useEffect(() => {
+    if (!userId || !ready || !isTourPending(userId)) return;
+    const t = setInterval(() => {
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      clearInterval(t);
+      setOpen(true);
+    }, 700);
+    return () => clearInterval(t);
+  }, [userId, ready]);
+  if (!open || !userId) return null;
+  return (
+    <Tour
+      onClose={(seen) => {
+        if (seen) markTourSeen(userId);
+        setOpen(false);
+      }}
+    />
+  );
+}
 
 /**
  * Protección de las páginas: sin sesión → /login; sin onboarding →
@@ -71,6 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
       <TermsUpdateDialog />
       <NewBadgeNotice />
+      <TourLauncher />
       <Suspense fallback={<LoadingCover />}>
         <AuthGate />
       </Suspense>
@@ -94,6 +136,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={l.href}
                   href={l.href}
+                  data-tour={l.href === "/" ? "inicio" : "explorar"}
                   aria-current={active ? "page" : undefined}
                   className={`rounded-full px-2.5 py-1.5 text-sm font-semibold sm:px-3.5 ${active ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
                 >
@@ -103,22 +146,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
           <SearchSuggest enabled={!!account} />
-          <Link href="/search" aria-label="Buscar" className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] md:hidden">
+          <Link href="/search" aria-label="Buscar" data-tour="buscar" className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-white/[0.07] md:hidden">
             <SearchIcon className="size-4" />
           </Link>
           <Button asChild className="hidden h-10 shrink-0 rounded-full px-4 font-semibold md:ml-auto md:inline-flex">
-            <Link href="/publish">
+            <Link href="/publish" data-tour="publicar">
               <PlusIcon /> <span className="hidden sm:inline">Publicar</span>
             </Link>
           </Button>
           {account && (
-            <span className="hidden md:block">
+            <span className="hidden md:block" data-tour="avisos">
               <NotificationsBell />
             </span>
           )}
           {account && (
           <DropdownMenu>
-            <DropdownMenuTrigger className="rounded-full" aria-label="Menú de la cuenta">
+            <DropdownMenuTrigger className="rounded-full" aria-label="Menú de la cuenta" data-tour="cuenta">
               <UserAvatar name={account.displayName} url={account.avatarUrl} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
@@ -136,6 +179,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link href="/settings">
                   <SettingsIcon /> Ajustes
                 </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => requestAnimationFrame(() => requestAnimationFrame(startTour))}>
+                <CircleHelpIcon /> Ver el tutorial
               </DropdownMenuItem>
               {isStaff(account) && (
                 <DropdownMenuItem asChild>

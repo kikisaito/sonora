@@ -690,6 +690,7 @@ flowchart LR
 |---|---|
 | Barra inferior | `components/app/mobile-nav.tsx`: solo en pantallas pequeñas (`md:hidden`). Lo activo en blanco con icono negro. Respeta `env(safe-area-inset-bottom)` (el layout declara `viewportFit: "cover"`). El reproductor sube por encima en el móvil |
 | Bienvenida | `components/app/welcome-steps.tsx`: usa las consultas del perfil y del Space ya existentes; se oculta con «Ahora no» (se recuerda en el dispositivo) o al completar los tres pasos |
+| Recorrido guiado (tutorial) | `components/app/tour.tsx` (se descarga solo al abrirse) y `lib/tour.ts` (estado). Se abre solo en el inicio justo después del registro y se repite desde «Ver el tutorial» en el menú de la cuenta. Ilumina el botón de cada sección con una máscara SVG (en el escritorio la cabecera, en el móvil la barra de abajo; los elementos llevan `data-tour`) y explica Inicio, Explorar, Buscar, Publicar, Avisos, perfil y Space, cuenta y cómo se escucha. Teclado: ← →, Esc para saltar, foco atrapado en la tarjeta. Visto o pendiente se guarda por cuenta en el dispositivo; no pide nada a la API |
 
 ### Sonora 3.2 (fotos y Space)
 

@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.9.0] — 2026-12-17
+
+### Añadido
+- Recorrido guiado para quien acaba de registrarse: al llegar al inicio por primera vez, un tutorial de 10 pasos ilumina cada sección (Inicio, Explorar, Buscar, Publicar, Avisos, perfil y Space, la cuenta) y explica para qué sirve y cómo se escucha una canción. Funciona en el escritorio y en el móvil, con teclado (← →, Esc) y se puede saltar. Se repite cuando quieras desde «Ver el tutorial» en el menú de la cuenta.
+
 ## [3.8.0] — 2026-12-17
 
 Segunda ronda de rendimiento y estrés: [docs/RENDIMIENTO_Y_ESTRES.md](docs/RENDIMIENTO_Y_ESTRES.md#segunda-ronda-v38-17-de-diciembre-de-2026).

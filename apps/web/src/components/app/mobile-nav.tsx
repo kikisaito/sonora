@@ -21,10 +21,11 @@ export function MobileNav() {
   const profile = me.username ? `/@${me.username}` : "/settings";
   const isProfile = !!me.username && (pathname === `/@${me.username}` || pathname === `/u/${me.username}`);
 
-  const item = (href: string, label: string, active: boolean, icon: React.ReactNode, extra?: React.ReactNode) => (
+  const item = (href: string, label: string, tour: string, active: boolean, icon: React.ReactNode, extra?: React.ReactNode) => (
     <Link
       key={href}
       href={href}
+      data-tour={tour}
       aria-label={label}
       aria-current={active ? "page" : undefined}
       className="relative flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold"
@@ -38,9 +39,9 @@ export function MobileNav() {
   return (
     <nav aria-label="Navegación principal" className="glass-strong fixed inset-x-0 bottom-0 z-40 rounded-none border-x-0 border-b-0 !bg-[#050505]/92 pb-[env(safe-area-inset-bottom)] md:hidden">
       <div className="mx-auto flex h-16 max-w-md items-stretch px-1">
-        {item("/", "Inicio", pathname === "/", <HomeIcon className="size-5" />)}
-        {item("/explorar", "Explorar", pathname.startsWith("/explorar"), <CompassIcon className="size-5" />)}
-        <Link href="/publish" aria-label="Publicar una canción" className="flex flex-1 items-center justify-center">
+        {item("/", "Inicio", "inicio", pathname === "/", <HomeIcon className="size-5" />)}
+        {item("/explorar", "Explorar", "explorar", pathname.startsWith("/explorar"), <CompassIcon className="size-5" />)}
+        <Link href="/publish" aria-label="Publicar una canción" data-tour="publicar" className="flex flex-1 items-center justify-center">
           <span className={`grid size-12 place-items-center rounded-full bg-white text-black shadow-[0_6px_24px_rgb(255_255_255/0.18)] ${pathname.startsWith("/publish") ? "ring-4 ring-white/25" : ""}`}>
             <PlusIcon className="size-6" />
           </span>
@@ -48,6 +49,7 @@ export function MobileNav() {
         {item(
           "/notificaciones",
           "Avisos",
+          "avisos",
           pathname.startsWith("/notificaciones"),
           <BellIcon className="size-5" />,
           unread > 0 ? (
@@ -56,7 +58,7 @@ export function MobileNav() {
             </span>
           ) : null,
         )}
-        {item(profile, "Perfil", isProfile, <UserAvatar name={me.displayName} url={me.avatarUrl} size={24} />)}
+        {item(profile, "Perfil", "perfil", isProfile, <UserAvatar name={me.displayName} url={me.avatarUrl} size={24} />)}
       </div>
     </nav>
   );

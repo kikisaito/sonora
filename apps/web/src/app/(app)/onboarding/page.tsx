@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useGenres, useMe } from "@/lib/hooks";
+import { markTourPending } from "@/lib/tour";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,8 @@ export default function OnboardingPage() {
     setError("");
     try {
       await api("/api/me/onboarding", { method: "POST", body: { username, genreIds: selected, acceptTerms: accept, ageConfirmed: adult, secondaryEmail } });
+      // El recorrido guiado se abre solo al llegar al inicio por primera vez
+      if (me.data) markTourPending(me.data.id);
       await qc.invalidateQueries({ queryKey: ["me"] });
       router.replace("/");
     } catch (e) {
