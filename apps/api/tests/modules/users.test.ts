@@ -6,6 +6,7 @@ import {
   deactivateAccount,
   getMyAccount,
   getProfileByUsername,
+  markTourSeen,
   isUsernameAvailable,
   purgeDeactivatedAccounts,
   reactivateAccount,
@@ -28,6 +29,33 @@ async function newSignup(email = "nueva@test.local") {
 }
 
 beforeEach(resetDb);
+
+describe("recorrido guiado", () => {
+  it("queda pendiente al terminar el registro y se guarda en la cuenta al verlo", async () => {
+    const u = await newSignup();
+    expect((await getMyAccount(u)).tourPending).toBe(false); // sin registro terminado, aún no
+    await completeOnboarding(u, { username: "tour_1", genreIds: await genreIds(3), acceptTerms: true, ageConfirmed: true });
+    expect((await getMyAccount(u)).tourPending).toBe(true);
+    await markTourSeen(u);
+    expect((await getMyAccount(u)).tourPending).toBe(false);
+  });
+
+  it("es idempotente: verlo otra vez no cambia la fecha de la primera", async () => {
+    const u = await createUser();
+    await markTourSeen(u);
+    const first = (await db().selectFrom("users").select("tour_seen_at").where("id", "=", u.id).executeTakeFirstOrThrow()).tour_seen_at;
+    await new Promise((r) => setTimeout(r, 15));
+    await markTourSeen(u);
+    const again = (await db().selectFrom("users").select("tour_seen_at").where("id", "=", u.id).executeTakeFirstOrThrow()).tour_seen_at;
+    expect(again?.getTime()).toBe(first?.getTime());
+  });
+
+  it("tiene límite de peticiones (no sirve para escribir sin parar)", async () => {
+    const u = await createUser();
+    for (let i = 0; i < 20; i++) await markTourSeen(u);
+    await expect(markTourSeen(u)).rejects.toMatchObject({ code: "RATE_LIMITED" });
+  });
+});
 
 describe("onboarding", () => {
   it("guarda @usuario, géneros y aceptación de políticas", async () => {

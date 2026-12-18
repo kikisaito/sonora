@@ -123,6 +123,7 @@ Convenciones: las claves primarias son `uuid` v7 (ordenables por tiempo) salvo e
 | `accent_color` | char(7) | CHECK `^#[0-9a-f]{6}$` |
 | `anthem_song_id` | uuid FK → songs ON DELETE SET NULL | |
 | `is_private` | boolean NOT NULL DEFAULT false | |
+| `tour_seen_at` | timestamptz | Cuándo vio el recorrido guiado; NULL = pendiente (solo cuenta tras terminar el registro) |
 | `role` | user_role NOT NULL DEFAULT 'user' | |
 | `status` | account_status NOT NULL DEFAULT 'active' | **Única fuente** del estado de la cuenta *(hallazgo 6)* |
 | `deactivated_at` | timestamptz | CHECK `(status = 'deactivated') = (deactivated_at IS NOT NULL)` |

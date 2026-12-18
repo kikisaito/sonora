@@ -794,6 +794,7 @@ export interface Users {
   suspended_by: string | null;
   terms_accepted_at: Timestamp | null;
   terms_version: string | null;
+  tour_seen_at: Timestamp | null;
   two_factor_enabled: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   username: string | null;

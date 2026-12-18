@@ -15,6 +15,7 @@ export {
   changeUsername,
   completeOnboarding,
   acceptTerms,
+  markTourSeen,
   updateProfile,
   setPrivacy,
   setAvatar,

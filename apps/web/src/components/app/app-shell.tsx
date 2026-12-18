@@ -17,7 +17,9 @@ import { SearchSuggest } from "./search-suggest";
 import { UserAvatar } from "./user-avatar";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { lazyPart } from "@/lib/lazy-part";
-import { isTourPending, markTourSeen, startTour, TOUR_EVENT } from "@/lib/tour";
+import { api } from "@/lib/api";
+import { startTour, TOUR_EVENT } from "@/lib/tour";
+import type { MyAccount } from "@/lib/types";
 
 // El recorrido guiado solo se descarga cuando hay que mostrarlo
 const Tour = lazyPart(() => import("./tour").then((m) => m.Tour));
@@ -29,6 +31,7 @@ const Tour = lazyPart(() => import("./tour").then((m) => m.Tour));
  */
 function TourLauncher() {
   const me = useMe().data;
+  const qc = useQueryClient();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -36,34 +39,30 @@ function TourLauncher() {
     window.addEventListener(TOUR_EVENT, show);
     return () => window.removeEventListener(TOUR_EVENT, show);
   }, []);
-  const userId = me?.id;
-  const ready = !!me?.onboarded && !me.mustAcceptTerms && pathname === "/";
+  const ready = !!me?.tourPending && !me.mustAcceptTerms && pathname === "/";
   useEffect(() => {
-    if (!userId || !ready || !isTourPending(userId)) return;
+    if (!ready) return;
     const t = setInterval(() => {
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       clearInterval(t);
       setOpen(true);
     }, 700);
     return () => clearInterval(t);
-  }, [userId, ready]);
-  if (!open || !userId) return null;
+  }, [ready]);
+  if (!open || !me) return null;
   return (
     <Tour
       onClose={(seen) => {
-        if (seen) markTourSeen(userId);
         setOpen(false);
+        if (!seen || !me.tourPending) return;
+        // Se guarda en la cuenta; si falla la red, vuelve a salir la próxima vez (no pasa nada)
+        qc.setQueryData<MyAccount | null>(["me"], (m) => (m ? { ...m, tourPending: false } : m));
+        api("/api/me/tour", { method: "POST" }).catch(() => qc.invalidateQueries({ queryKey: ["me"] }));
       }}
     />
   );
 }
 
-/**
- * Protección de las páginas: sin sesión → /login; sin onboarding →
- * /onboarding. Mientras tanto tapa el contenido con "Cargando…". Es lo único
- * que lee la URL, así que va dentro de su propio <Suspense> y el contenido de
- * la página se renderiza siempre (validación de navegación instantánea).
- */
 function AuthGate() {
   const me = useMe();
   const router = useRouter();

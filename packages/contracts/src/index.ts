@@ -167,6 +167,8 @@ export interface MyAccount {
   /** Staff sin MFA: hay que pedirle que lo active antes de moderar. */
   mustEnableMfa: boolean;
   nextUsernameChangeAt: IsoDate | null;
+  /** El recorrido guiado no se ha visto: la web lo abre sola en el inicio. */
+  tourPending: boolean;
 }
 
 export interface Suggestion {

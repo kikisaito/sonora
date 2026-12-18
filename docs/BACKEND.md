@@ -273,6 +273,7 @@ Niveles de acceso: `public` (sin sesión), `session` (con sesión, aunque falte 
 | `GET /api/genres` | public | catalog |
 | `GET` · `PATCH` · `DELETE /api/me` | session · user · user | users (cuenta, perfil, desactivar) |
 | `POST /api/me/onboarding` · `POST /api/me/terms` | session | users |
+| `POST /api/me/tour` | user | users (recorrido guiado visto; idempotente) |
 | `GET` · `PUT /api/me/username` (`?u=`) | session · user | users |
 | `PUT /api/me/privacy` | user | users |
 | `POST` · `DELETE /api/me/avatar` · `/api/me/banner` (multipart `image`) | user | users + media |

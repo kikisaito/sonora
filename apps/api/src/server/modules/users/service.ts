@@ -142,7 +142,7 @@ export function getProfileById(viewer: Viewer, id: string): Promise<Profile> {
 export async function getMyAccount(viewer: Pick<Viewer, "id">) {
   const u = await db()
     .selectFrom("users")
-    .select(["id", "email", "username", "display_name", "avatar_path", "is_private", "role", "onboarding_completed_at", "terms_version", "username_changed_at", "two_factor_enabled", "accent_color"])
+    .select(["id", "email", "username", "display_name", "avatar_path", "is_private", "role", "onboarding_completed_at", "terms_version", "username_changed_at", "two_factor_enabled", "accent_color", "tour_seen_at"])
     .where("id", "=", viewer.id)
     .executeTakeFirst();
   if (!u) throw new AppError("NOT_FOUND", "Cuenta no encontrada");
@@ -171,7 +171,15 @@ export async function getMyAccount(viewer: Pick<Viewer, "id">) {
     /** Staff sin MFA: la app debe pedirle que lo active antes de moderar. */
     mustEnableMfa: (u.role === "admin" || u.role === "dev") && !u.two_factor_enabled,
     nextUsernameChangeAt: nextUsernameChangeAt && nextUsernameChangeAt > new Date() ? nextUsernameChangeAt : null,
+    /** Recorrido guiado sin ver: la web lo abre sola en el inicio (una vez por cuenta, en cualquier dispositivo). */
+    tourPending: u.onboarding_completed_at !== null && u.tour_seen_at === null,
   };
+}
+
+/** El recorrido guiado ya se vio (terminado o saltado). Idempotente: solo escribe la primera vez. */
+export async function markTourSeen(viewer: Pick<Viewer, "id">): Promise<void> {
+  await rateLimit("tour", viewer.id);
+  await db().updateTable("users").set({ tour_seen_at: new Date() }).where("id", "=", viewer.id).where("tour_seen_at", "is", null).execute();
 }
 
 // ───────────────────────── @usuario ─────────────────────────
