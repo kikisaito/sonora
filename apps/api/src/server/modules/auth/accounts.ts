@@ -1,4 +1,5 @@
 import { db } from "../../core/db";
+import { inBatches } from "../../core/batch";
 import { securityLog } from "../../core/log";
 import { sendWelcomeEmail } from "../mail";
 
@@ -15,19 +16,28 @@ export async function purgeUnverifiedUser(email: string): Promise<number> {
 
 /** Registros sin verificar más antiguos que `hours` (lo ejecuta el worker). */
 export async function purgeStaleUnverifiedUsers(hours = 24): Promise<number> {
-  const res = await db()
-    .deleteFrom("users")
-    .where("email_verified", "=", false)
-    .where("created_at", "<", new Date(Date.now() - hours * 3_600_000))
-    .executeTakeFirst();
-  return Number(res.numDeletedRows);
+  const before = new Date(Date.now() - hours * 3_600_000);
+  // Por tandas: un ataque de registros masivos no debe dejar la limpieza atascada
+  return inBatches(async (n) => {
+    const res = await db()
+      .deleteFrom("users")
+      .where("id", "in", (eb) => eb.selectFrom("users").select("id").where("email_verified", "=", false).where("created_at", "<", before).limit(n).forUpdate().skipLocked())
+      .executeTakeFirst();
+    return Number(res.numDeletedRows);
+  }, { batch: 200 });
 }
 
 /** Borra sesiones y tokens de verificación caducados (lo ejecuta el worker). */
 export async function purgeExpiredAuthData(): Promise<void> {
   const now = new Date();
-  await db().deleteFrom("sessions").where("expires_at", "<", now).execute();
-  await db().deleteFrom("verifications").where("expires_at", "<", now).execute();
+  await inBatches(async (n) => {
+    const r = await db().deleteFrom("sessions").where("id", "in", (eb) => eb.selectFrom("sessions").select("id").where("expires_at", "<", now).limit(n)).executeTakeFirst();
+    return Number(r.numDeletedRows);
+  });
+  await inBatches(async (n) => {
+    const r = await db().deleteFrom("verifications").where("id", "in", (eb) => eb.selectFrom("verifications").select("id").where("expires_at", "<", now).limit(n)).executeTakeFirst();
+    return Number(r.numDeletedRows);
+  });
 }
 
 /**

@@ -1,4 +1,5 @@
 import { fontSchema, type FontId } from "../../core/fonts";
+import { inBatches } from "../../core/batch";
 import { awardBadges } from "../badges";
 import { GIF_ID_RE, resolveGif, storedGifView } from "../gifs";
 import { sql } from "kysely";
@@ -325,11 +326,15 @@ export async function clearStatus(viewer: Viewer): Promise<void> {
 
 /** Borra estados caducados (worker, diario). */
 export async function purgeExpiredStatuses(): Promise<number> {
-  const res = await db()
-    .deleteFrom("profile_status")
-    .where("set_at", "<", sql<Date>`now() - make_interval(hours => ${STATUS_TTL_HOURS})`)
-    .executeTakeFirst();
-  return Number(res.numDeletedRows);
+  return inBatches(async (n) => {
+    const res = await db()
+      .deleteFrom("profile_status")
+      .where("user_id", "in", (eb) =>
+        eb.selectFrom("profile_status").select("user_id").where("set_at", "<", sql<Date>`now() - make_interval(hours => ${STATUS_TTL_HOURS})`).limit(n),
+      )
+      .executeTakeFirst();
+    return Number(res.numDeletedRows);
+  });
 }
 
 // ───────────────────────── Archivos ─────────────────────────

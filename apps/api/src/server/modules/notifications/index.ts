@@ -3,6 +3,7 @@
  * Dueño de: notifications. Las crea la BD con triggers (follows, likes, saves,
  * comments, post_mentions); aquí solo se leen, se marcan como leídas y se purgan.
  */
+import { inBatches } from "../../core/batch";
 import { sql } from "kysely";
 import { db } from "../../core/db";
 import { decodeCursor, pageSize, toPage, type Page } from "../../core/pagination";
@@ -106,9 +107,14 @@ export async function markAllRead(viewer: Viewer): Promise<{ ok: true }> {
 
 /** Worker, diario: borra las notificaciones antiguas. */
 export async function purgeOldNotifications(): Promise<number> {
-  const r = await db()
-    .deleteFrom("notifications")
-    .where("created_at", "<", sql<Date>`now() - make_interval(days => ${NOTIFICATION_RETENTION_DAYS})`)
-    .executeTakeFirst();
-  return Number(r.numDeletedRows);
+  // Por tandas (y con su índice por fecha): es de las tablas que más crecen
+  return inBatches(async (n) => {
+    const r = await db()
+      .deleteFrom("notifications")
+      .where("id", "in", (eb) =>
+        eb.selectFrom("notifications").select("id").where("created_at", "<", sql<Date>`now() - make_interval(days => ${NOTIFICATION_RETENTION_DAYS})`).limit(n),
+      )
+      .executeTakeFirst();
+    return Number(r.numDeletedRows);
+  }, { batch: 5000 });
 }

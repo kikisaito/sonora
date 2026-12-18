@@ -1,4 +1,5 @@
 import type { FontId } from "../../core/fonts";
+import { inBatches } from "../../core/batch";
 import { sql } from "kysely";
 import { db, withTx } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
@@ -363,18 +364,27 @@ export async function reactivateAccount(userId: string): Promise<boolean> {
 
 /** Elimina definitivamente las cuentas desactivadas hace más de 30 días (lo ejecuta el worker). */
 export async function purgeDeactivatedAccounts(): Promise<number> {
-  const res = await db()
-    .deleteFrom("users")
-    .where("status", "=", "deactivated")
-    .where("deactivated_at", "<", new Date(Date.now() - RECOVERY_DAYS * 86_400_000))
-    .executeTakeFirst();
-  return Number(res.numDeletedRows);
+  const before = new Date(Date.now() - RECOVERY_DAYS * 86_400_000);
+  // Por tandas pequeñas: cada cuenta arrastra en cascada todo lo suyo
+  return inBatches(async (n) => {
+    const res = await db()
+      .deleteFrom("users")
+      .where("id", "in", (eb) => eb.selectFrom("users").select("id").where("status", "=", "deactivated").where("deactivated_at", "<", before).limit(n).forUpdate().skipLocked())
+      .executeTakeFirst();
+    return Number(res.numDeletedRows);
+  }, { batch: 50 });
 }
 
 /** Borra las reservas de @usuario vencidas (lo ejecuta el worker). */
 export async function purgeExpiredUsernameReservations(): Promise<number> {
-  const res = await db().deleteFrom("username_reservations").where("reserved_until", "<", new Date()).executeTakeFirst();
-  return Number(res.numDeletedRows);
+  const now = new Date();
+  return inBatches(async (n) => {
+    const res = await db()
+      .deleteFrom("username_reservations")
+      .where("username", "in", (eb) => eb.selectFrom("username_reservations").select("username").where("reserved_until", "<", now).limit(n))
+      .executeTakeFirst();
+    return Number(res.numDeletedRows);
+  });
 }
 
 /**

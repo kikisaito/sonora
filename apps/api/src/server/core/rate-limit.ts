@@ -1,4 +1,5 @@
 import { sql } from "kysely";
+import { inBatches } from "./batch";
 import { db } from "./db";
 import { AppError } from "./errors";
 import { securityLog } from "./log";
@@ -96,6 +97,9 @@ export function resetLocalRateLimits(): void {
 
 /** Borra contadores viejos (worker, diario). */
 export async function purgeRateLimits(): Promise<number> {
-  const res = await db().deleteFrom("rate_limits").where("window_start", "<", new Date(Date.now() - 86_400_000)).executeTakeFirst();
-  return Number(res.numDeletedRows);
+  const before = new Date(Date.now() - 86_400_000);
+  return inBatches(async (n) => {
+    const res = await db().deleteFrom("rate_limits").where("key", "in", (eb) => eb.selectFrom("rate_limits").select("key").where("window_start", "<", before).limit(n)).executeTakeFirst();
+    return Number(res.numDeletedRows);
+  }, { batch: 5000 });
 }

@@ -1,4 +1,5 @@
 import { sql, type SelectQueryBuilder } from "kysely";
+import { inBatches } from "../../core/batch";
 import { db, withTx, type Database, type Tx } from "../../core/db";
 import { AppError, fromDbError } from "../../core/errors";
 import { decodeCursor, pageSize, toPage, UUID_RE, type Page } from "../../core/pagination";
@@ -230,8 +231,15 @@ export async function listTrash(viewer: Viewer): Promise<PostView[]> {
 
 /** Borra definitivamente los posts en la papelera hace más de 30 días (worker). */
 export async function purgeDeletedPosts(): Promise<number> {
-  const res = await db().deleteFrom("posts").where("deleted_at", "<", new Date(Date.now() - TRASH_DAYS * 86_400_000)).executeTakeFirst();
-  return Number(res.numDeletedRows);
+  const before = new Date(Date.now() - TRASH_DAYS * 86_400_000);
+  // Por tandas: cada post arrastra en cascada sus me gusta, comentarios, impresiones…
+  return inBatches(async (n) => {
+    const res = await db()
+      .deleteFrom("posts")
+      .where("id", "in", (eb) => eb.selectFrom("posts").select("id").where("deleted_at", "<", before).limit(n).forUpdate().skipLocked())
+      .executeTakeFirst();
+    return Number(res.numDeletedRows);
+  }, { batch: 200 });
 }
 
 /** Ocultar o mostrar por moderación. Lo llama el módulo moderation dentro de su transacción. */

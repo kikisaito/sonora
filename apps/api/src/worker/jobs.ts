@@ -60,18 +60,34 @@ export const JOBS: JobDefinition[] = [
     cron: "0 4 * * *",
     description: "Purga cuentas y posts borrados hace 30 días, registros sin verificar, reservas, sesiones, impresiones y estados caducados",
     run: async () => {
-      const accounts = await purgeDeactivatedAccounts();
-      const posts = await purgeDeletedPosts();
-      const unverified = await purgeStaleUnverifiedUsers(24);
-      const reservations = await purgeExpiredUsernameReservations();
-      await purgeExpiredAuthData();
-      await purgeFeedData();
-      const rateLimits = await purgeRateLimits();
-      const statuses = await purgeExpiredStatuses();
-      const orphanMedia = await purgeOrphanMedia();
-      const orphanPostMedia = await purgeOrphanPostMedia();
-      const notifications = await purgeOldNotifications();
-      return { accounts, posts, unverified, reservations, rateLimits, statuses, orphanMedia, orphanPostMedia, notifications };
+      // Cada limpieza va por su cuenta: si una falla (p. ej. un bloqueo), las
+      // demás siguen. Al final se avisa del fallo para que pg-boss reintente
+      // (todas son idempotentes y borran por tandas).
+      const steps: [string, () => Promise<number | void>][] = [
+        ["accounts", purgeDeactivatedAccounts],
+        ["posts", purgeDeletedPosts],
+        ["unverified", () => purgeStaleUnverifiedUsers(24)],
+        ["reservations", purgeExpiredUsernameReservations],
+        ["authData", purgeExpiredAuthData],
+        ["feedData", purgeFeedData],
+        ["rateLimits", purgeRateLimits],
+        ["statuses", purgeExpiredStatuses],
+        ["orphanMedia", purgeOrphanMedia],
+        ["orphanPostMedia", purgeOrphanPostMedia],
+        ["notifications", purgeOldNotifications],
+      ];
+      const out: Record<string, number> = {};
+      const failed: string[] = [];
+      for (const [name, step] of steps) {
+        try {
+          out[name] = Number((await step()) ?? 0);
+        } catch (e) {
+          failed.push(name);
+          console.error(`[daily-purge] falló ${name}:`, e instanceof Error ? e.message : e);
+        }
+      }
+      if (failed.length) throw new Error(`daily-purge: fallaron ${failed.join(", ")}`);
+      return out;
     },
   },
   {

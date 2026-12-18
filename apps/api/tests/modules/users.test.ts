@@ -15,7 +15,10 @@ import {
   updateProfile,
 } from "@/server/modules/users";
 import { resetDb } from "../helpers/db";
+import { addComment, likeComment } from "@/server/modules/comments";
+import { like, save } from "@/server/modules/interactions";
 import { createUser, follow } from "../helpers/factories";
+import { mockDeezerCatalog, publish } from "../helpers/posts";
 import { testImage } from "../helpers/images";
 
 const genreIds = async (n: number) => (await db().selectFrom("genres").select("id").orderBy("id").limit(n).execute()).map((g) => g.id);
@@ -144,5 +147,32 @@ describe("borrar y recuperar la cuenta", () => {
     await db().updateTable("users").set({ deactivated_at: new Date(Date.now() - 31 * 86_400_000) }).where("id", "=", ana.id).execute();
     expect(await reactivateAccount(ana.id)).toBe(false);
     expect(await purgeDeactivatedAccounts()).toBe(1);
+  });
+
+  it("purga a la vez dos cuentas que se seguían, se daban me gusta y se comentaban (antes fallaba la FK de los contadores)", async () => {
+    mockDeezerCatalog();
+    const a = await createUser();
+    const b = await createUser();
+    const pa = await publish(a);
+    const pb = await publish(b);
+    await follow(a, b);
+    await follow(b, a);
+    await like(a, pb.id);
+    await like(b, pa.id);
+    await save(a, pb.id);
+    const cb = await addComment(b, pa.id, { body: "buenísima" });
+    await likeComment(a, cb.id, true);
+    await addComment(a, pb.id, { body: "respuesta", parentId: (await addComment(b, pb.id, { body: "hilo" })).id });
+    const c = await createUser(); // sigue viva: sus contadores deben quedar bien
+    await follow(c, a);
+    await like(c, pa.id);
+    await db()
+      .updateTable("users")
+      .set({ status: "deactivated", deactivated_at: new Date(Date.now() - 31 * 86_400_000) })
+      .where("id", "in", [a.id, b.id])
+      .execute();
+    expect(await purgeDeactivatedAccounts()).toBe(2);
+    const stats = await db().selectFrom("user_stats").select(["following_count", "follower_count"]).where("user_id", "=", c.id).executeTakeFirstOrThrow();
+    expect(stats).toEqual({ following_count: 0, follower_count: 0 });
   });
 });

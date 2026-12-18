@@ -154,3 +154,12 @@ describe("tamaños fuera de rango", () => {
     );
   });
 });
+
+describe("limpieza de texto (cleanText)", () => {
+  it("quita sustitutos UTF-16 sueltos sin romper los emoji completos", async () => {
+    const { cleanText } = await import("@/server/core/text");
+    expect(cleanText("hola\uD800mundo")).toBe("holamundo");
+    expect(cleanText("a\uDC00b")).toBe("ab");
+    expect(cleanText("🎵 bien \uD83C")).toBe("🎵 bien");
+  });
+});

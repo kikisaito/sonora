@@ -143,6 +143,9 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **Tipografías del usuario**: el catálogo vive en `core/fonts.ts` (API), `is_font()` (BD) y `lib/fonts.ts` (web); si añades una, van las tres. next/font exige las opciones **literales** (sin `...spread`) y las clases `.font-u-*` van **fuera de las capas** de CSS para ganar a `font-display`.
 - **`ON DELETE SET NULL` dispara los triggers `BEFORE UPDATE`** de la tabla que referencia: si ese trigger exige el valor, bloquea el borrado del padre. Deja pasar ese caso (`OLD` con valor, `NEW` sin él).
 - **Valores nuevos de un enum en la misma migración**: no se pueden usar como literal en esa transacción (ni en un índice parcial). En un CHECK usa `kind::text IN (...)`.
+- **Borrados masivos (purgas del worker)**: por tandas con `inBatches` (`core/batch.ts`), nunca un `DELETE` de todo lo caducado: con volumen choca con `statement_timeout` y falla siempre.
+- **Triggers de contadores y cascadas**: al borrar en cascada, el padre de la fila de contadores puede haber desaparecido ya en la misma sentencia; un `UPDATE` sobre ella rompe la FK. Pon `AND EXISTS (SELECT 1 FROM <padre> ...)` en el descuento.
+- **Claves foráneas nuevas llevan índice** en la columna que referencia (o una justificación en `tests/modules/indices.test.ts`, que falla si no).
 - **Better Auth 1.7** ya impide unir Google a una cuenta sin verificar (`requireLocalEmailVerified`); la limpieza de esa cuenta se hace en `mapProfileToUser` de Google (`auth/auth.ts`).
 
 ## Pruebas

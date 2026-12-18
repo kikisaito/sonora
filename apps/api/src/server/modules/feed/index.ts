@@ -2,6 +2,7 @@
  * Módulo feed: Explorar, Siguiendo y Para ti.
  * Dueño de: feed_sessions, feed_session_items, post_impressions.
  */
+import { inBatches } from "../../core/batch";
 import { sql } from "kysely";
 import { db, withTx } from "../../core/db";
 import { AppError } from "../../core/errors";
@@ -176,6 +177,17 @@ export async function forYou(viewer: Viewer, opts: { sessionId?: string | null; 
 
 /** Borra sesiones caducadas e impresiones de más de 30 días (worker, diario). */
 export async function purgeFeedData(): Promise<void> {
-  await db().deleteFrom("feed_sessions").where("expires_at", "<", new Date()).execute();
-  await db().deleteFrom("post_impressions").where("last_seen_at", "<", new Date(Date.now() - 30 * 86_400_000)).execute();
+  const now = new Date();
+  const seenBefore = new Date(Date.now() - 30 * 86_400_000);
+  // Las dos tablas que más crecen: por tandas para no chocar con statement_timeout
+  await inBatches(async (n) => {
+    const r = await db().deleteFrom("feed_sessions").where("id", "in", (eb) => eb.selectFrom("feed_sessions").select("id").where("expires_at", "<", now).limit(n)).executeTakeFirst();
+    return Number(r.numDeletedRows);
+  }, { batch: 500 });
+  await inBatches(async (n) => {
+    // Sin columna id (la clave es usuario + post): se borra por ctid
+    const old = db().selectFrom("post_impressions").select(sql`ctid`.as("c")).where("last_seen_at", "<", seenBefore).limit(n);
+    const r = await db().deleteFrom("post_impressions").where(sql<boolean>`ctid = any(array(${old}))`).executeTakeFirst();
+    return Number(r.numDeletedRows);
+  }, { batch: 5000 });
 }

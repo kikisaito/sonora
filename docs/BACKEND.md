@@ -227,6 +227,8 @@ Proceso aparte (`npm run worker`) con pg-boss (esquema `pgboss` en la misma Post
 | Particiones de `plays` | Mensual | `playback` |
 | Comprobar la disponibilidad de canciones | Diaria | `catalog` |
 
+Las purgas borran **por tandas** (`core/batch.ts`, `inBatches`): sentencias cortas que caben en el tiempo límite de 5 s, reintento ante conflictos pasajeros entre cascadas y `SKIP LOCKED` para que dos ejecuciones se repartan el trabajo. En `daily-purge` cada paso va por su cuenta: si uno falla, los demás siguen y la tarea termina en error para que pg-boss la reintente.
+
 ## 3. Estructura de un módulo
 
 ```
