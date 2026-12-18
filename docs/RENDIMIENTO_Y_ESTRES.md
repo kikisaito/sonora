@@ -224,3 +224,58 @@ Lo demás (pintado, bloqueo del hilo al cargar) queda dentro del ruido de la med
 
 **Nota (no corregido, sin impacto real):** si se toca «⋯» en las milésimas en que se cierra el diálogo de reportar, a veces hace falta un segundo toque. Con 300 ms entre medias (ritmo humano) no ocurre en 45 de 45 vueltas. Viene de la interacción entre el diálogo y el menú de Radix. El diálogo se abre ahora cuando el menú ya se cerró (el foco vuelve ordenado al botón).
 
+
+---
+
+# Tercera ronda (v3.10, 17 de diciembre de 2026)
+
+Estrés, escenarios no previstos y endurecimiento de todos los módulos, con el foco en la base de datos: auditoría de producción (herramienta de Railway, solo lectura), auditoría del esquema local y registro de consultas lentas (más de 40 ms) durante toda la batería de estrés.
+
+## Resumen
+
+| Área | Resultado |
+|---|---|
+| Auditoría de la BD de producción | Sin bloqueos, sin consultas largas, caché al 100 %, 5 de 100 conexiones. **1 índice duplicado** (`profile_tiles`). Las 3 alertas «críticas» de congelación (`plays`, `pgboss.job`, `pgboss.queue_stats`) son un falso positivo: son tablas particionadas «padre», que no guardan filas y siempre marcan esa edad |
+| Esquema | **26 claves foráneas sin índice**; 8 importaban (tablas que crecen o borrados de cuentas) y se indexaron. 2 limpiezas nocturnas sin índice para su filtro |
+| Consultas lentas con 10 000 posts | Ninguna de la app pasó de 40 ms salvo los bloqueos provocados a propósito por las pruebas de concurrencia; lo lento fueron las inserciones masivas de preparación |
+| Fallos reales | **4**: la purga de cuentas se atascaba para siempre, las limpiezas no escalaban, texto con sustitutos sueltos y dos del tutorial. Todos corregidos |
+| Batería completa | 447 pruebas de la API, 73 de estrés (8 nuevas), 19 de la web, reglas SQL, 17 de 17 escenarios del front y 8 de 8 del tutorial |
+
+## Fallos reales encontrados y corregidos
+
+| Fallo | Causa | Corrección |
+|---|---|---|
+| **La purga de cuentas se atascaba para siempre** si dos cuentas borradas se habían dado me gusta, guardado, comentado o seguido | En el mismo `DELETE`, la cascada borraba el post de B y después el trigger del me gusta de A intentaba descontarlo en `post_stats`: la fila del post ya no existía y la clave foránea fallaba. Cada noche fallaría igual | Migración `…038_contadores_en_cascada`: los triggers de contadores (me gusta, guardados, comentarios, notas de comentarios, seguimientos y posts) solo tocan la fila si su padre sigue existiendo. Prueba permanente en `users.test.ts` |
+| **Las limpiezas nocturnas no escalaban** | Borraban todo lo caducado en una sola sentencia: con volumen chocarían con el tiempo límite de 5 s, fallarían siempre y las tablas (impresiones, avisos, sesiones) crecerían sin límite. Además `daily-purge` las encadenaba: si fallaba una, no corrían las demás | `core/batch.ts` (`inBatches`): tandas cortas, reintento ante conflictos pasajeros (FK que acaba de desaparecer, interbloqueo) y `SKIP LOCKED` para que dos purgas se repartan el trabajo. Cada paso de `daily-purge` va por su cuenta y el fallo se registra |
+| **Sustitutos UTF-16 sueltos** (`\uD800`) se guardaban como «�» en posts, comentarios y grupos | `cleanText` no los quitaba | `cleanText` los elimina sin romper los emoji completos |
+| Tutorial: **dejar pulsada la flecha →** lo cerraba y lo marcaba como visto | Pasado el último paso, la flecha hacía lo mismo que «A escuchar» | La flecha avanza pero nunca cierra (solo el botón o Esc) |
+| Tutorial: si **la API fallaba al guardar** «visto», reaparecía encima | Se volvía a pedir la cuenta, que seguía «pendiente» | En esa visita queda cerrado; saldrá de nuevo en la próxima |
+
+## Optimización de la BD (migración `…037_optimiza_indices`)
+
+- Fuera el índice duplicado `profile_tiles_user` (cada cambio del Space escribía dos índices iguales).
+- Índices en las claves foráneas que se recorrían enteras al borrar un post o una cuenta: `post_impressions.post_id`, `feed_session_items.post_id`, `user_similarity.similar_user_id`, `pymk_suggestions.suggested_user_id`, `pymk_dismissed.suggested_user_id`, `moderation_log.target_post_id`, y parciales en `posts.hidden_by` y `users.suspended_by`.
+- Índices para los filtros de las limpiezas: `notifications.created_at` y `users.created_at` de las cuentas sin verificar (parcial).
+- Las del catálogo (canciones, artistas, géneros) quedan sin índice a propósito: el catálogo nunca se borra.
+- **Guarda permanente** (`tests/modules/indices.test.ts`): falla si una migración nueva añade una clave foránea sin índice (salvo las justificadas) o un índice duplicado.
+
+Sin aplicar, porque en Railway cambiar ajustes del servidor deja la BD fuera de su soporte: `random_page_cost` (está en 4, pensado para discos mecánicos) y `work_mem` (no hay archivos temporales, así que hoy no hace falta). Instalar `pg_stat_statements` sí está dentro del soporte y daría tiempos por consulta en producción: queda como propuesta.
+
+## Pruebas nuevas
+
+### API: [tests/stress/v310.stress.ts](../apps/api/tests/stress/v310.stress.ts) (8 pruebas)
+
+| Escenario | Resultado |
+|---|---|
+| 18 000 impresiones y 12 000 avisos caducados, limpieza por tandas | Correcto: borra solo lo caducado |
+| Purgar 300 cuentas con sus posts y me gusta, con dos purgas a la vez | **Fallo** (FK de los contadores), corregido. Ahora: 300 borradas entre las dos, nada huérfano |
+| La purga diaria completa, dos veces a la vez | Correcto |
+| Una consulta de 8 s | Se corta a los 5 s con un error controlado y la conexión vuelve sana |
+| Texto venenoso (NUL, sustitutos sueltos, bidi, ancho cero, zalgo, 400 caracteres invisibles, plantillas, HTML) en publicar, editar, comentar, perfil, grupos, Space, búsqueda y @usuario | **Fallo** (sustitutos sueltos), corregido. Ahora: limpio o rechazado, nunca un error crudo |
+| Borrar y purgar un post mientras 60 personas le dan me gusta, lo comentan y lo escuchan | Correcto: solo errores controlados y nada huérfano |
+| Purgar una cuenta mientras 40 personas la siguen y dan me gusta a sus posts | Correcto |
+| 30 peticiones a la vez para marcar el tutorial como visto | Correcto: una escritura, el resto limitado |
+
+### Front: [scripts/estres-front/tutorial.mjs](../scripts/estres-front/tutorial.mjs) (8 escenarios)
+
+Se abre solo y aguanta 50 flechas seguidas, no vuelve a salir en otro dispositivo, 10 aperturas seguidas desde el menú (nunca dos a la vez), sin conexión la primera vez (avisa y luego abre), la API falla al guardar, cambio de escritorio a móvil a mitad (el foco sigue al botón correcto y la tarjeta no se sale), trampa de foco con 50 tabulaciones y «atrás» del navegador con el tutorial abierto. Resultado final: 8 de 8 (2 fallos encontrados y corregidos, arriba). Los 17 escenarios generales (`estres.mjs`) siguen en 17 de 17.

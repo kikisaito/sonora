@@ -162,8 +162,10 @@ export function Tour({ onClose }: { onClose: (seen?: boolean) => void }) {
         e.preventDefault();
         finish();
       } else if (e.key === "ArrowRight") {
+        // Con la flecha se avanza pero nunca se cierra: dejarla pulsada no debe
+        // saltarse el tutorial (estrés v3.10). Cerrar es el botón o Esc.
         e.preventDefault();
-        next();
+        if (!last) next();
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
         prev();
@@ -188,7 +190,7 @@ export function Tour({ onClose }: { onClose: (seen?: boolean) => void }) {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [finish, next, prev]);
+  }, [finish, next, prev, last]);
 
   const hole = rect && { x: rect.left - PAD, y: rect.top - PAD, w: rect.width + PAD * 2, h: rect.height + PAD * 2, r: Math.min(rect.height / 2 + PAD, 28) };
   const text = typeof step.text === "function" ? step.text(mobile) : step.text;

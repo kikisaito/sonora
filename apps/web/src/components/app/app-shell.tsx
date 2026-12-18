@@ -55,9 +55,11 @@ function TourLauncher() {
       onClose={(seen) => {
         setOpen(false);
         if (!seen || !me.tourPending) return;
-        // Se guarda en la cuenta; si falla la red, vuelve a salir la próxima vez (no pasa nada)
+        // Se guarda en la cuenta. Si falla la red, en esta visita queda cerrado (no
+        // se vuelve a pedir la cuenta: el tutorial reaparecería encima) y saldrá
+        // de nuevo en la próxima, cuando /api/session diga que sigue pendiente.
         qc.setQueryData<MyAccount | null>(["me"], (m) => (m ? { ...m, tourPending: false } : m));
-        api("/api/me/tour", { method: "POST" }).catch(() => qc.invalidateQueries({ queryKey: ["me"] }));
+        api("/api/me/tour", { method: "POST" }).catch(() => {});
       }}
     />
   );

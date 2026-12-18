@@ -2,6 +2,23 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.10.0] — 2026-12-17
+
+Tercera ronda de estrés y endurecimiento, con foco en la BD: [docs/RENDIMIENTO_Y_ESTRES.md](docs/RENDIMIENTO_Y_ESTRES.md#tercera-ronda-v310-17-de-diciembre-de-2026).
+
+### Cambiado
+- El tutorial visto se guarda en la cuenta: sale una sola vez tras el registro, en cualquier dispositivo.
+- BD más ligera al borrar: índices en 8 claves foráneas que se recorrían enteras al borrar un post o una cuenta, 2 para las limpiezas nocturnas y fuera un índice duplicado.
+- Las limpiezas nocturnas borran por tandas y cada una va por su cuenta: con mucho volumen ya no chocan con el tiempo límite.
+
+### Corregido
+- La purga de cuentas borradas se atascaba para siempre si dos de ellas se habían dado me gusta, comentado o seguido.
+- Un texto con la mitad de un emoji (sustituto UTF-16 suelto) se guardaba como «�».
+- Dejar pulsada la flecha → cerraba el tutorial; y si fallaba la red al guardarlo, reaparecía encima.
+
+### Añadido
+- 8 pruebas de estrés de la BD y de escenarios no previstos, 8 del tutorial en el front y una guarda que falla si una migración añade una clave foránea sin índice o un índice duplicado.
+
 ## [3.9.0] — 2026-12-17
 
 ### Añadido
