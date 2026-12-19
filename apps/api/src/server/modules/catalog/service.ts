@@ -426,8 +426,22 @@ export async function songIdsFor(songId: string): Promise<string[]> {
   return [id, ...merged.map((m) => m.id)];
 }
 
-export async function listGenres(): Promise<{ id: number; name: string; slug: string }[]> {
-  return db().selectFrom("genres").select(["id", "name", "slug"]).orderBy("name").execute();
+/**
+ * Los géneros solo cambian con una migración: se guardan 10 min en memoria. La
+ * ruta es pública (la pide el registro), así que además deja de ser una forma
+ * barata de cargar la BD sin sesión. Una consulta en curso se comparte.
+ */
+const GENRES_TTL_MS = 10 * 60_000;
+let genresCache: { at: number; value: Promise<{ id: number; name: string; slug: string }[]> } | null = null;
+
+export function listGenres(): Promise<{ id: number; name: string; slug: string }[]> {
+  if (genresCache && Date.now() - genresCache.at < GENRES_TTL_MS) return genresCache.value;
+  const value = db().selectFrom("genres").select(["id", "name", "slug"]).orderBy("name").execute();
+  genresCache = { at: Date.now(), value };
+  value.catch(() => {
+    genresCache = null; // un fallo no se queda guardado
+  });
+  return value;
 }
 
 // ───────────────────────── Unión de duplicados (staff) ─────────────────────────

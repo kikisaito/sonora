@@ -144,16 +144,16 @@ export async function getMyAccount(viewer: Pick<Viewer, "id">) {
   const u = await db()
     .selectFrom("users")
     .select(["id", "email", "username", "display_name", "avatar_path", "is_private", "role", "onboarding_completed_at", "terms_version", "username_changed_at", "two_factor_enabled", "accent_color", "tour_seen_at"])
+    // Solo si existe; nunca se devuelve nada de la contraseña. En la misma
+    // consulta: /api/session es la ruta que más se pide (cada carga de la app)
+    .select((eb) =>
+      eb
+        .exists(eb.selectFrom("user_identities").select("id").where("user_identities.user_id", "=", viewer.id).where("password_hash", "is not", null))
+        .as("has_password"),
+    )
     .where("id", "=", viewer.id)
     .executeTakeFirst();
   if (!u) throw new AppError("NOT_FOUND", "Cuenta no encontrada");
-  // Solo si existe; nunca se devuelve nada de la contraseña
-  const credential = await db()
-    .selectFrom("user_identities")
-    .select("id")
-    .where("user_id", "=", viewer.id)
-    .where("password_hash", "is not", null)
-    .executeTakeFirst();
   const nextUsernameChangeAt = u.username_changed_at ? new Date(u.username_changed_at.getTime() + 30 * 86_400_000) : null;
   return {
     id: u.id,
@@ -167,7 +167,7 @@ export async function getMyAccount(viewer: Pick<Viewer, "id">) {
     mustAcceptTerms: u.terms_version !== TERMS_VERSION,
     mfaEnabled: u.two_factor_enabled,
     /** false = la cuenta entra solo con Google (no tiene contraseña de Sonora). */
-    hasPassword: Boolean(credential),
+    hasPassword: Boolean(u.has_password),
     accentColor: u.accent_color,
     /** Staff sin MFA: la app debe pedirle que lo active antes de moderar. */
     mustEnableMfa: (u.role === "admin" || u.role === "dev") && !u.two_factor_enabled,
