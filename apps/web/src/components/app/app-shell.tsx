@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, ViewTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BookmarkIcon, CircleHelpIcon, LogOutIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, UserIcon } from "lucide-react";
 import { isStaff, useMe } from "@/lib/hooks";
@@ -206,7 +206,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </header>
       <main id="contenido" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 outline-none">
-        {children}
+        {/* Transición suave al cambiar de pantalla (no al cambiar solo la consulta,
+            como al escribir en la búsqueda): estilos .pagina en globals.css */}
+        <ViewTransition key={pathname} enter="pagina" exit="pagina" default="none">
+          {children}
+        </ViewTransition>
       </main>
       <PlayerBar />
       <MobileNav />

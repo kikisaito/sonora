@@ -43,7 +43,7 @@ function Home() {
               <TabsTrigger
                 key={t.value}
                 value={t.value}
-                className="relative h-auto rounded-none border-0 bg-transparent px-1.5 pb-1 pt-0 font-display text-[2.3rem] leading-none text-white/55 shadow-none transition-colors hover:text-white/65 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none sm:text-[3rem] dark:data-[state=active]:border-0 dark:data-[state=active]:bg-transparent"
+                className="relative h-auto rounded-none border-0 bg-transparent px-1.5 pb-1 pt-0 font-display text-[2.3rem] leading-none text-white/55 shadow-none transition-colors duration-(--dur-base) ease-(--ease-out) after:absolute after:inset-x-1.5 after:-bottom-1.5 after:h-[3px] after:origin-left after:scale-x-0 after:opacity-100 after:rounded-full after:bg-white after:transition-transform after:duration-(--dur-slow) after:ease-(--ease-out) data-[state=active]:after:scale-x-100 hover:text-white/65 data-[state=active]:bg-transparent data-[state=active]:text-white data-[state=active]:shadow-none sm:text-[3rem] dark:data-[state=active]:border-0 dark:data-[state=active]:bg-transparent"
               >
                 {t.label}
               </TabsTrigger>

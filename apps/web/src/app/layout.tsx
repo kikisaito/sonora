@@ -39,7 +39,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const media = httpsOrigin(process.env.MEDIA_ORIGIN);
   if (media) preconnect(media);
   return (
-    <html lang="es" className={`dark h-full antialiased ${fontVariables}`}>
+    <html lang="es" data-scroll-behavior="smooth" className={`dark h-full antialiased ${fontVariables}`}>
       <body className="min-h-full bg-background font-sans text-foreground">
         <Providers>{children}</Providers>
       </body>

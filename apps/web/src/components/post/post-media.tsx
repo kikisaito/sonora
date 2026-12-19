@@ -1,5 +1,6 @@
 "use client";
 
+import { fadeImg } from "@/lib/fade-img";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { GifRef, PostMediaItem } from "@/lib/types";
@@ -87,6 +88,7 @@ export function PostMedia({
     return (
       <span className="relative block">
         <img
+          ref={fadeImg}
           src={post.gif.url}
           alt={`GIF de la publicación de ${post.song.title}`}
           width={post.gif.width}
@@ -106,6 +108,8 @@ export function PostMedia({
     const square = isCover(post.imageUrl);
     return (
       <img
+        // La principal de la pantalla no se funde: retrasaría su pintado (LCP)
+        ref={priority ? undefined : fadeImg}
         src={square ? cover(post.imageUrl, 1000) : post.imageUrl}
         srcSet={coverSrcSet(post.imageUrl)}
         sizes={square ? "(max-width: 640px) 100vw, 450px" : undefined}
@@ -127,11 +131,11 @@ function Slide({ item, title, poster, className, alt }: { item: PostMediaItem; t
   if (item.kind === "gif")
     return (
       <span className="relative block h-full">
-        <img src={item.url} alt={`GIF de la publicación de ${title}`} className={className} loading="lazy" />
+        <img ref={fadeImg} src={item.url} alt={`GIF de la publicación de ${title}`} className={className} loading="lazy" />
         <span className="pointer-events-none absolute bottom-2 left-2 rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white">GIPHY</span>
       </span>
     );
-  return <img src={item.url} alt={alt} width={item.width ?? undefined} height={item.height ?? undefined} className={className} loading="lazy" />;
+  return <img ref={fadeImg} src={item.url} alt={alt} width={item.width ?? undefined} height={item.height ?? undefined} className={className} loading="lazy" />;
 }
 
 /**
@@ -261,7 +265,7 @@ function MediaCarousel({ items, title, poster }: { items: PostMediaItem[]; title
       </button>
       <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center gap-1.5" aria-hidden>
         {items.map((_, i) => (
-          <span key={i} className={`h-1.5 rounded-full transition-all duration-300 ${i === index ? "w-4 bg-white" : "w-1.5 bg-white/55"}`} />
+          <span key={i} className={`h-1.5 rounded-full transition-[width,background-color] duration-(--dur-base) ease-(--ease-out) ${i === index ? "w-4 bg-white" : "w-1.5 bg-white/55"}`} />
         ))}
       </div>
     </div>

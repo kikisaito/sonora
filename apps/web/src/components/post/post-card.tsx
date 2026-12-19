@@ -1,5 +1,6 @@
 "use client";
 
+import { fadeImg } from "@/lib/fade-img";
 import Link from "next/link";
 import { lazyPart } from "@/lib/lazy-part";
 import { useRef, useState } from "react";
@@ -31,11 +32,29 @@ const EditPostDialog = lazyPart(() => import("./edit-post-dialog").then((m) => m
  * Tarjeta de publicación del muro (masonry), con el estilo que eligió quien
  * publica. Con `preview` es solo una vista previa: no se puede interactuar.
  */
-export function PostCard({ post: initial, queue, embedOpenByDefault, preview, priority }: { post: PostView; queue?: PostView[]; embedOpenByDefault?: boolean; preview?: boolean; /** Primera tarjeta visible: su imagen es la principal de la pantalla. */ priority?: boolean }) {
+export function PostCard({
+  post: initial,
+  queue,
+  embedOpenByDefault,
+  preview,
+  priority,
+  appear,
+}: {
+  post: PostView;
+  queue?: PostView[];
+  embedOpenByDefault?: boolean;
+  preview?: boolean;
+  /** Primera tarjeta visible: su imagen es la principal de la pantalla. */
+  priority?: boolean;
+  /** Entrada escalonada en el muro: retraso en ms (sin valor, no se anima). */
+  appear?: number;
+}) {
   const [own, setPost] = useState(initial);
   // En la vista previa manda lo que llega por props (cambia al elegir estilos)
   const post = preview ? initial : own;
   const [reporting, setReporting] = useState(false);
+  // Latido del corazón: solo al dar «me gusta» con el dedo, no al cargar
+  const [pops, setPops] = useState(0);
   const [editing, setEditing] = useState(false);
   const qc = useQueryClient();
   // Cada tarjeta escucha solo lo suyo del reproductor: al pulsar reproducir ya
@@ -204,8 +223,8 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview, pr
   return (
     <article
       inert={preview || undefined}
-      className={`group/card mb-5 break-inside-avoid overflow-hidden rounded-[28px] ring-1 ${preview || embedOpenByDefault ? "" : "card-lift"} ${look.className}`}
-      style={look.style}
+      className={`group/card mb-5 break-inside-avoid overflow-hidden rounded-[28px] ring-1 ${preview || embedOpenByDefault ? "" : "card-lift"} ${appear !== undefined ? "card-in" : ""} ${look.className}`}
+      style={appear !== undefined ? { ...look.style, animationDelay: `${appear}ms` } : look.style}
     >
       {quote ? (
         // Cita: el texto manda; la portada va pequeña junto al título
@@ -223,7 +242,7 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview, pr
           )}
           <div className="flex items-center gap-3">
             <Link href={`/p/${post.shortId}`} aria-label={`Ver ${post.song.title}`} className="relative block size-16 shrink-0 overflow-hidden rounded-xl">
-              {quoteThumb ? <img src={cover(quoteThumb, 250)} alt="" className="size-full object-cover" loading="lazy" /> : <div className="aurora size-full" />}
+              {quoteThumb ? <img ref={fadeImg} src={cover(quoteThumb, 250)} alt="" className="size-full object-cover" loading="lazy" /> : <div className="aurora size-full" />}
             </Link>
             <div className="min-w-0 flex-1">{titleBlock(false)}</div>
             {mode === "preview" && (
@@ -305,12 +324,15 @@ export function PostCard({ post: initial, queue, embedOpenByDefault, preview, pr
             <span className="truncate">{post.author.displayName}</span>
           </Link>
           <button
-            onClick={() => void toggle("like")}
+            onClick={() => {
+              if (!post.viewer.liked) setPops((n) => n + 1);
+              void toggle("like");
+            }}
             aria-pressed={post.viewer.liked}
             aria-label="Me gusta"
             className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.liked ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
           >
-            <HeartIcon className="size-4" fill={post.viewer.liked ? "currentColor" : "none"} />
+            <HeartIcon key={pops} className={`size-4 ${pops && post.viewer.liked ? "like-pop" : ""}`} fill={post.viewer.liked ? "currentColor" : "none"} />
             {post.stats.likes}
           </button>
           <Link

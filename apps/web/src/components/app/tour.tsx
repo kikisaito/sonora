@@ -86,6 +86,36 @@ const STEPS: Step[] = [
   },
 ];
 
+type Hole = { x: number; y: number; w: number; h: number; r: number };
+
+/**
+ * El hueco iluminado se desliza de un botón al siguiente (340 ms, frenando al
+ * llegar) en vez de saltar. Con «reducir movimiento», salta.
+ */
+function useGlide(target: Hole | null): Hole | null {
+  const [shown, setShown] = useState<Hole | null>(null);
+  const from = useRef<Hole | null>(null);
+  const { x, y, w, h, r } = target ?? { x: NaN, y: NaN, w: NaN, h: NaN, r: NaN };
+  useEffect(() => {
+    const to = Number.isNaN(x) ? null : { x, y, w, h, r };
+    const start = from.current;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const t0 = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const k = !start || !to || reduce ? 1 : Math.min(1, (now - t0) / 340);
+      const e = 1 - (1 - k) ** 4;
+      const v = to && start && k < 1 ? { x: start.x + (to.x - start.x) * e, y: start.y + (to.y - start.y) * e, w: start.w + (to.w - start.w) * e, h: start.h + (to.h - start.h) * e, r: start.r + (to.r - start.r) * e } : to;
+      from.current = v;
+      setShown(v);
+      if (k < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [x, y, w, h, r]);
+  return shown;
+}
+
 const PAD = 8;
 const GAP = 14;
 const MARGIN = 12;
@@ -192,7 +222,7 @@ export function Tour({ onClose }: { onClose: (seen?: boolean) => void }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [finish, next, prev, last]);
 
-  const hole = rect && { x: rect.left - PAD, y: rect.top - PAD, w: rect.width + PAD * 2, h: rect.height + PAD * 2, r: Math.min(rect.height / 2 + PAD, 28) };
+  const hole = useGlide(rect && { x: rect.left - PAD, y: rect.top - PAD, w: rect.width + PAD * 2, h: rect.height + PAD * 2, r: Math.min(rect.height / 2 + PAD, 28) });
   const text = typeof step.text === "function" ? step.text(mobile) : step.text;
 
   // Tarjeta: debajo del elemento si está en la mitad de arriba, encima si está abajo
@@ -236,7 +266,8 @@ export function Tour({ onClose }: { onClose: (seen?: boolean) => void }) {
         className="glass-strong absolute w-[min(360px,calc(100vw-24px))] rounded-[26px] !bg-[#0b0b0b]/95 p-5 shadow-[0_24px_80px_rgb(0_0_0/0.6)]"
         style={place}
       >
-        <div className="flex items-center gap-3">
+        {/* key: cada paso se renueva con un fundido corto (.step-in) */}
+        <div key={`c${i}`} className="step-in flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-black">
             <step.Icon className="size-5" aria-hidden />
           </span>
@@ -250,11 +281,12 @@ export function Tour({ onClose }: { onClose: (seen?: boolean) => void }) {
           </div>
         </div>
         <p id="tour-texto" aria-live="polite" className="mt-3 text-sm leading-relaxed text-white/75">
-          {text}
+          {/* La región que se anuncia se queda; solo se renueva su contenido */}
+          <span key={`t${i}`} className="step-in block">{text}</span>
         </p>
         <div className="mt-4 flex gap-1.5" aria-hidden>
           {STEPS.map((_, k) => (
-            <span key={k} className={`h-1.5 rounded-full transition-all duration-300 ${k === i ? "w-5 bg-white" : k < i ? "w-1.5 bg-white/60" : "w-1.5 bg-white/20"}`} />
+            <span key={k} className={`h-1.5 rounded-full transition-[width,background-color] duration-(--dur-base) ease-(--ease-out) ${k === i ? "w-5 bg-white" : k < i ? "w-1.5 bg-white/60" : "w-1.5 bg-white/20"}`} />
           ))}
         </div>
         <div className="mt-5 flex items-center gap-2">

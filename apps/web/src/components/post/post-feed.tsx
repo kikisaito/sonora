@@ -102,7 +102,8 @@ export function PostFeed({
       {header}
       <div key="muro" className="columns-[250px] gap-5">
         {posts.map((p, i) => (
-          <PostCard key={p.id} post={p} queue={posts} priority={i < 2} />
+          // Entrada escalonada (cada página de resultados empieza su propia ola)
+          <PostCard key={p.id} post={p} queue={posts} priority={i < 2} appear={Math.min(i % 12, 8) * 45} />
         ))}
       </div>
       <div ref={sentinel} className="flex justify-center py-8 text-muted-foreground">

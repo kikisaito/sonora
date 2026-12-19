@@ -532,3 +532,154 @@
   .space-drop { animation: none; }
   .space-ripple { display: none; }
 }
+
+/*
+ * Sistema de movimiento (v3.11). Una sola familia de curvas y duraciones para
+ * toda la app: lo que entra decelera largo (sale rápido y se posa suave), lo que
+ * sale acelera corto (se va sin estorbar). Solo se anima transform, opacity y,
+ * en las imágenes, opacity: nada que recalcule la página. Con «reducir
+ * movimiento» todo esto se apaga (al final del archivo).
+ */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 160ms;
+  --dur-base: 260ms;
+  --dur-slow: 480ms;
+}
+
+/* Saltos dentro de la página (comentarios, «Saltar al contenido») con desplazamiento
+   suave; Next lo desactiva al cambiar de pantalla (data-scroll-behavior en <html>) */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Tarjetas del muro: entran subiendo un poco y aclarándose, escalonadas.
+   «backwards»: al terminar no fija nada, así el hover (translate) sigue igual */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+.card-in {
+  animation: card-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+/* Imágenes: aparecen con un fundido en vez de pintarse a tirones (lib/fade-img.ts) */
+img[data-fade="espera"] {
+  opacity: 0;
+}
+img[data-fade="lista"] {
+  opacity: 1;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
+/* «Me gusta»: un latido corto al darlo (solo al pulsar, no al cargar) */
+@keyframes like-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  45% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.like-pop {
+  animation: like-pop 420ms var(--ease-spring);
+}
+
+/* Esqueletos: un brillo que recorre la pieza (transform en una capa, sin repintar) */
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.07) 50%, transparent 80%);
+  animation: shimmer 1.6s var(--ease-in-out) infinite;
+}
+
+/* Reproductor: sube desde abajo la primera vez que suena algo */
+@keyframes player-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+}
+.player-in {
+  animation: player-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+/* Paso del tutorial: la tarjeta se renueva con un fundido corto */
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.step-in {
+  animation: step-in var(--dur-base) var(--ease-out) backwards;
+}
+
+/*
+ * Transición entre pantallas (React <ViewTransition>, app/(app)/layout.tsx):
+ * lo viejo se apaga rápido y lo nuevo sube 10 px y se enciende. La cabecera, el
+ * reproductor y la barra de abajo no participan (no cambian), y el resto de la
+ * página no hace el fundido por defecto del navegador.
+ */
+::view-transition-group(root) {
+  animation: none;
+}
+::view-transition-old(.pagina) {
+  animation: vt-fuera 140ms var(--ease-in) both;
+}
+::view-transition-new(.pagina) {
+  animation: vt-dentro 320ms var(--ease-out) 60ms both;
+}
+@keyframes vt-fuera {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-dentro {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-in,
+  .like-pop,
+  .player-in,
+  .step-in,
+  .skeleton-shimmer::after {
+    animation: none;
+  }
+  img[data-fade] {
+    opacity: 1;
+    transition: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
