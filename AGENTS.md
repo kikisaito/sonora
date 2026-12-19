@@ -146,6 +146,8 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **Borrados masivos (purgas del worker)**: por tandas con `inBatches` (`core/batch.ts`), nunca un `DELETE` de todo lo caducado: con volumen choca con `statement_timeout` y falla siempre.
 - **Triggers de contadores y cascadas**: al borrar en cascada, el padre de la fila de contadores puede haber desaparecido ya en la misma sentencia; un `UPDATE` sobre ella rompe la FK. Pon `AND EXISTS (SELECT 1 FROM <padre> ...)` en el descuento.
 - **Claves foráneas nuevas llevan índice** en la columna que referencia (o una justificación en `tests/modules/indices.test.ts`, que falla si no).
+- **Movimiento**: usa los tokens de `globals.css` (`--ease-out`, `--ease-in`, `--dur-*`) y anima solo `transform` y `opacity`; nada de `transition-all`. Lo que entra con `animation` lleva `backwards` (no `both`) para no pisar el hover. Todo se apaga con `prefers-reduced-motion`. La transición entre pantallas está en `app-shell.tsx` (`<ViewTransition key={pathname}>`): no la pongas por consulta (la búsqueda cambia la URL al escribir).
+- **APIs del navegador recientes** (`AbortSignal.any`, `AbortSignal.timeout`…): no existen en iOS anteriores a 17.4 y romperían la app; haz el equivalente a mano como `withTimeout` en `lib/api.ts`.
 - **Better Auth 1.7** ya impide unir Google a una cuenta sin verificar (`requireLocalEmailVerified`); la limpieza de esa cuenta se hace en `mapProfileToUser` de Google (`auth/auth.ts`).
 
 ## Pruebas

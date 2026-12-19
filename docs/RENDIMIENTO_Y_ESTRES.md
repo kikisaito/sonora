@@ -279,3 +279,69 @@ Sin aplicar, porque en Railway cambiar ajustes del servidor deja la BD fuera de 
 ### Front: [scripts/estres-front/tutorial.mjs](../scripts/estres-front/tutorial.mjs) (8 escenarios)
 
 Se abre solo y aguanta 50 flechas seguidas, no vuelve a salir en otro dispositivo, 10 aperturas seguidas desde el menú (nunca dos a la vez), sin conexión la primera vez (avisa y luego abre), la API falla al guardar, cambio de escritorio a móvil a mitad (el foco sigue al botón correcto y la tarjeta no se sale), trampa de foco con 50 tabulaciones y «atrás» del navegador con el tutorial abierto. Resultado final: 8 de 8 (2 fallos encontrados y corregidos, arriba). Los 17 escenarios generales (`estres.mjs`) siguen en 17 de 17.
+
+---
+
+# Cuarta ronda (v3.11, 19 de diciembre de 2026)
+
+Mejoras de movimiento (que la app se sienta más fluida y elegante), optimización de los módulos, estrés y escenarios no previstos, y endurecimiento.
+
+## Resumen
+
+| Área | Resultado |
+|---|---|
+| Respuesta a interacciones (CPU 4× más lenta, muro de 100 tarjetas) | Reproducir **120 → 88 ms**, abrir el menú **144 → 104 ms**, pausar 48 → 40, me gusta 72 → 64 (mediana de 3) |
+| JS inicial | **+0,4 KB** comprimidos (el sistema de movimiento es CSS; la transición entre pantallas es de React) |
+| Scroll de 200 tarjetas con entrada animada | Ningún fotograma de más de 200 ms; el peor, 128 ms (con la CPU sin frenar) |
+| Fallos reales | **1**: sin tiempo máximo en las peticiones de la web (una API colgada dejaba la app esperando para siempre). Corregido |
+| Batería completa | 447 pruebas de la API, 81 de estrés (8 nuevas), 24 de la web (5 nuevas), reglas SQL, y en el front 17 de 17 generales, 8 de 8 del tutorial y 7 de 7 de movimiento |
+
+Las cifras de carga (LCP, bloqueo del hilo) no se comparan con la ronda anterior: la cuenta de prueba es nueva y su inicio carga cosas distintas (bienvenida, aviso de insignia y 300 publicaciones de prueba con otra portada). El JS de arranque, que no depende de los datos, se comparó módulo a módulo con el analizador de Next.
+
+## Movimiento
+
+Un solo sistema en `globals.css` (curvas `--ease-out`, `--ease-in`, `--ease-in-out`, `--ease-spring` y duraciones `--dur-fast`, `--dur-base`, `--dur-slow`). Solo se animan `transform` y `opacity`, así que el navegador lo hace en la GPU sin recalcular la página. Con «reducir movimiento» no se anima nada (comprobado: 0 animaciones en marcha y ninguna tarjeta a medias).
+
+| Dónde | Qué hace |
+|---|---|
+| Cambio de pantalla | React `<ViewTransition>`: lo viejo se apaga en 140 ms y lo nuevo sube 10 px y se enciende en 320 ms. Solo cuando cambia la ruta: cambiar de pestaña o escribir en la búsqueda (que cambian la consulta) no lo dispara. La cabecera, el reproductor y la barra de abajo no se mueven |
+| Muro | Las tarjetas entran subiendo y aclarándose, escalonadas 45 ms; al terminar no fijan nada, así que el hover (sube 6 px) sigue igual |
+| Imágenes | Aparecen con un fundido al cargar (`lib/fade-img.ts`). Las que ya están en caché, la principal de la pantalla (no retrasa el LCP) y las que fallan no se ocultan nunca: comprobado con 324 tarjetas y un 20 % de imágenes rotas |
+| Me gusta | Un latido corto con rebote, solo al pulsarlo (no al cargar los que ya tenían «me gusta») |
+| Diálogos y menús | Entran en 260 ms con escala y fundido y salen en 160 ms acelerando; antes, 100 ms lineales para todo |
+| Esqueletos | Un brillo que los recorre, en vez del parpadeo |
+| Otros | El reproductor sube al aparecer, la pestaña activa se subraya con una línea que crece, saltar a los comentarios se desplaza suave y el tutorial desliza el foco de un botón al siguiente |
+
+Se quitaron los `transition-all` que quedaban (5), como pide la guía de identidad.
+
+## Optimización
+
+- `/api/session` (se pide en cada carga de la app) hace una consulta en vez de dos.
+- `/api/genres` es pública y consultaba la BD en cada petición: ahora se guarda 10 minutos en memoria (los géneros solo cambian con una migración). 500 peticiones a la vez dan la misma respuesta.
+
+## Endurecimiento
+
+- **Tiempo máximo en cada petición de la web** (20 s; 2 min las subidas de fotos y vídeos): si la API se queda colgada, avisa «La conexión está tardando demasiado» en vez de esperar para siempre. Hecho a mano, sin `AbortSignal.any` ni `AbortSignal.timeout`, que no existen en iOS anteriores a 17.4 y habrían roto todas las peticiones allí.
+- Una página de error HTML de un proxy intermedio (502) ya no se toma por «sin conexión»: se muestra «El servidor no respondió bien».
+
+## Pruebas nuevas
+
+### API: [tests/stress/v311.stress.ts](../apps/api/tests/stress/v311.stress.ts) (8 pruebas)
+
+300 peticiones a la vez a `/api/session` y 500 anónimas a `/api/genres`; 8 orígenes parecidos al bueno (`null`, `localhost:3000.evil.com`, con `@`, en mayúsculas, con barra, otro puerto, https) rechazados por la protección CSRF; cookies enormes, repetidas o rotas (nunca 500); `X-HTTP-Method-Override` ignorado; consultas de 100 KB; la sesión de «Para ti» de otra persona no se puede leer; y 50 peticiones en vuelo mientras se desactiva la cuenta (200 o 401, nunca 500). Todas en verde.
+
+### Web: [tests/api-client.test.ts](../apps/web/tests/api-client.test.ts) (5 pruebas)
+
+Tiempo máximo de 20 s y de 2 min en las subidas, cancelar sigue siendo cancelar (sin aviso), página HTML de un proxy y errores con su código.
+
+### Front: [scripts/estres-front/movimiento.mjs](../scripts/estres-front/movimiento.mjs) (7 escenarios)
+
+| Escenario | Resultado |
+|---|---|
+| Bajar 200+ tarjetas con un 20 % de imágenes rotas, y volver con todo en caché | Ninguna imagen invisible |
+| «Reducir movimiento» | 0 animaciones, todo visible, scroll sin animar |
+| 30 cambios de pantalla seguidos | Ninguna transición colgada; responde al terminar |
+| Hover después de la entrada | Sigue subiendo 6 px |
+| 25 toques en «me gusta» | El corazón no se queda deformado y el estado cuadra |
+| Scroll de 200 tarjetas | Ningún fotograma de más de 200 ms |
+| 20 aperturas rápidas del diálogo de reportar | Nunca dos a la vez; la página queda libre |

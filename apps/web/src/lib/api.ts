@@ -35,16 +35,62 @@ export function webUrl(path: string): string {
  * Llama a la API de Sonora. Es otro origen: el navegador envía la cookie de
  * sesión (credentials: "include") y el Origin; la API solo acepta el de la web.
  */
+/** Tiempo máximo de una petición: sin él, una API colgada dejaba la ruedita girando para siempre. */
+const TIMEOUT_MS = 20_000;
+const UPLOAD_TIMEOUT_MS = 120_000; // fotos y vídeos de hasta 20 MB con conexiones lentas
+
+/**
+ * Señal que se cancela al pasar `ms` o cuando la cancela quien llama. Hecha a
+ * mano (sin AbortSignal.any ni .timeout): en iOS anteriores a 17.4 no existen y
+ * romperían todas las peticiones.
+ */
+function withTimeout(outer: AbortSignal | undefined, ms: number) {
+  const ctrl = new AbortController();
+  let expired = false;
+  const timer = setTimeout(() => {
+    expired = true;
+    ctrl.abort();
+  }, ms);
+  const forward = () => ctrl.abort();
+  if (outer?.aborted) ctrl.abort();
+  else outer?.addEventListener("abort", forward, { once: true });
+  return {
+    signal: ctrl.signal,
+    timedOut: () => expired && !outer?.aborted,
+    done: () => {
+      clearTimeout(timer);
+      outer?.removeEventListener("abort", forward);
+    },
+  };
+}
+
 export async function api<T = unknown>(path: string, opts: Options = {}): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    method: opts.method ?? "GET",
-    credentials: "include",
-    signal: opts.signal,
-    headers: opts.body !== undefined ? { "content-type": "application/json" } : undefined,
-    body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
-  });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  const { signal, timedOut, done } = withTimeout(opts.signal, opts.form ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
+  let res: Response;
+  let text: string;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: opts.method ?? "GET",
+      credentials: "include",
+      signal,
+      headers: opts.body !== undefined ? { "content-type": "application/json" } : undefined,
+      body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
+    });
+    text = await res.text();
+  } catch (e) {
+    // Se agotó el tiempo (y no lo canceló quien llamó): un aviso claro, no silencio
+    if (timedOut()) throw new ApiError(0, "TIMEOUT", "La conexión está tardando demasiado. Inténtalo de nuevo.");
+    throw e;
+  } finally {
+    done();
+  }
+  let data: { error?: string; message?: string } | null = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // Un proxy intermedio respondió con HTML (p. ej. una página de error 502)
+    throw new ApiError(res.status, "INTERNAL", "El servidor no respondió bien. Inténtalo de nuevo en un momento.");
+  }
   if (!res.ok) {
     throw new ApiError(res.status, data?.error ?? "INTERNAL", data?.message ?? "Algo salió mal. Inténtalo de nuevo.");
   }

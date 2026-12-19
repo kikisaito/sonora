@@ -2,6 +2,21 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.11.0] — 2026-12-19
+
+Movimiento más suave y cuarta ronda de estrés: [docs/RENDIMIENTO_Y_ESTRES.md](docs/RENDIMIENTO_Y_ESTRES.md#cuarta-ronda-v311-19-de-diciembre-de-2026).
+
+### Cambiado
+- Sistema de movimiento: transición suave al cambiar de pantalla, tarjetas que entran escalonadas, imágenes que aparecen con un fundido, latido al dar «me gusta», esqueletos con brillo, reproductor que sube al aparecer, diálogos y menús con curvas más elegantes, subrayado animado en «Para ti / Siguiendo», desplazamiento suave al saltar a los comentarios y el tutorial desliza el foco entre botones. Todo se apaga con «reducir movimiento».
+- Responder a reproducir pasa de 120 a 88 ms y abrir el menú de una tarjeta de 144 a 104 ms.
+- /api/session hace una consulta en vez de dos y la lista de géneros se guarda 10 minutos en memoria.
+
+### Corregido
+- Si la API se quedaba colgada, la app esperaba para siempre: ahora cada petición tiene un tiempo máximo (20 s, 2 min las subidas) y avisa. Una página de error HTML de un proxy ya no se confunde con «sin conexión».
+
+### Añadido
+- 8 pruebas de estrés de la API (ráfagas, cabeceras hostiles, cursores ajenos, cuenta borrada con peticiones en vuelo), 5 del cliente de la web y 7 escenarios de movimiento en el front.
+
 ## [3.10.0] — 2026-12-17
 
 Tercera ronda de estrés y endurecimiento, con foco en la BD: [docs/RENDIMIENTO_Y_ESTRES.md](docs/RENDIMIENTO_Y_ESTRES.md#tercera-ronda-v310-17-de-diciembre-de-2026).
