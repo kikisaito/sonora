@@ -368,3 +368,40 @@ Las 10 mejoras recomendadas, probadas con [scripts/estres-front/explorar.mjs](..
 - **Portadas repetidas cerca**: con muchas publicaciones del mismo álbum el lienzo parecía un eco. Primer intento (evitar el valor «crudo» de las vecinas): de 1 a 7 repetidas a los lados según la semilla, porque las vecinas también se habían movido. Ahora las columnas se deciden de izquierda a derecha (franjas de 16) y las filas de arriba abajo (franjas de 12) mirando el valor final, guardado por posición: 0 repetidas en la misma columna y de 0 a 1 a una o dos columnas por cada ~77 fichas, en tres semillas distintas.
 - **Modo sonido**: si la ficha del centro era un éxito de Deezer no sonaba nada; ahora suena la publicación más cercana al centro.
 - **Barra y reproductor**: hueco de 34 px en el escritorio y 18 px en el móvil (antes, en el móvil se solapaban).
+
+---
+
+# v3.14 (20 de diciembre de 2026): Explorar por color y botón de filtros
+
+| Batería | Resultado |
+|---|---|
+| API | 468 pruebas (7 nuevas en [tests/modules/post-colors.test.ts](../apps/api/tests/modules/post-colors.test.ts)) y 91 de estrés (10 nuevas en [tests/stress/v314.stress.ts](../apps/api/tests/stress/v314.stress.ts)) |
+| Web | 39 pruebas (6 nuevas: preferencias del botón con valores manipulados, color en la URL, contraste del icono) |
+| Front en el navegador | `explorar.mjs` 22 de 22 (9 nuevos) y `estres.mjs` 17 de 17 |
+
+**Estrés de la API ([v314.stress.ts](../apps/api/tests/stress/v314.stress.ts))**
+
+| Escenario | Resultado |
+|---|---|
+| Explorar por color con 10 000 publicaciones, cada color de la paleta (también uno raro, con 1 de cada 500, y los neutros) | p95 entre 3 y 31 ms: no necesita límite propio |
+| Paginar todo un color | Sin repetidas ni saltos; el total coincide con la BD |
+| 200 peticiones HTTP a la vez con colores válidos y hostiles (vacío, `'OR 1=1`, 5 000 caracteres, emoji, bytes nulos, parámetro repetido) | Solo 200, 422 o 429; nunca un 500 ni detalles internos |
+| Tres pasadas de `post-colors` a la vez | Una fila por publicación, sin errores |
+| Imágenes hostiles: bomba de descompresión de 12 000 × 12 000, tipo falso, HTML, archivo vacío, 5 MB y 404 | Ninguna rompe la pasada; se apuntan sin color (se reintentan en un día) |
+| Portadas de dominios ajenos o disfrazados (`dzcdn.net.evil`, `dzcdn.net@evil`, `http:`, IP de metadatos, `javascript:`) | Nunca se descargan |
+| Redirección a otro sitio | No se sigue |
+| Publicación borrada mientras se calcula su color | La pasada sigue; no queda fila huérfana |
+| Proveedor de portadas caído (503) | El cortacircuitos corta: 30 portadas en menos de 10 s |
+| Imágenes extremas (1 × 1, 1 × 4 000, transparente, escala de grises, WebP) | Siempre un color válido |
+
+**Escenarios no previstos en el navegador (`explorar.mjs`)**: 40 cambios de color seguidos sin esperar (gana el último), preferencias del botón manipuladas en el almacenamiento (se ignoran campo por campo y el botón queda dentro de la pantalla), la ventana que encoge con el botón en la esquina, una chapa que ya no existe (vuelve al logo) y los filtros solo con teclado (Escape devuelve el foco al botón).
+
+Fallos encontrados por las pruebas y corregidos antes de publicar:
+
+- **Imágenes en escala de grises o con transparencia**: llegaban con 1 o 4 canales y el color salía vacío. Ahora se aplanan y se pasan a sRGB, y la decodificación tiene un tiempo máximo de 5 s.
+- **Arrastrar el botón**: con un gesto rápido el puntero salía del botón antes de contar como arrastre y no se movía. Ahora se captura desde el primer toque.
+- **«Quitar filtros»** quitaba el color pero dejaba el género (dos cambios seguidos se pisaban): ahora es una sola acción.
+- **Explorar con la API caída** mostraba solo un círculo de carga (la barra de géneros escondía el problema en la prueba). Ahora dice «Cargando portadas…» y, si falla, avisa con «Reintentar».
+- **Panel de filtros**: sobre portadas muy claras costaba leerlo; ahora tiene un fondo más opaco y no pasa de la altura de la pantalla.
+
+Intermitente, sin relación con estos cambios: la prueba de la v3.10 «un post que se borra y se purga mientras 60 personas lo usan» falló 1 vez de 9 ejecuciones en la tanda completa de estrés (las otras 8, incluidas 6 seguidas, pasaron).
