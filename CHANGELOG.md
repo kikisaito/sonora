@@ -2,6 +2,11 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.13.0] — 2026-12-20
+
+### Añadido
+- Explorar renovado: géneros en píldoras; la barra de abajo sube cuando aparece el reproductor (ya no se tapan); sin la misma portada pegada a sí misma; con pocas publicaciones, éxitos de Deezer con su atribución y «Publicar esta canción»; título y artista al pasar el cursor o al mantener pulsado; la ficha que suena lleva una onda (y el modo sonido elige siempre una publicación); al volver estás en el mismo sitio y con el mismo zoom; portadas del tamaño justo según el zoom; inercia más natural; carga anticipada hacia donde te mueves; sin sombras mientras se mueve; teclado (Enter abre la ficha del centro) y vista de lista accesible.
+
 ## [3.12.0] — 2026-12-20
 
 ### Añadido
@@ -9,8 +14,6 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). V
 - Sonidos de la interfaz: un sonido corto y suave al tocar y al confirmar acciones (me gusta, guardar, compartir, publicar, enviar un comentario, errores). Se apagan en Ajustes, sección «Sonidos».
 - Búsqueda personalizable: elige qué te sugiere la barra (personas, canciones, artistas, #hashtags) y si recuerda tus búsquedas; también se borra el historial. Desde Ajustes o con «Personalizar búsqueda» en la propia barra.
 - Ajustes con índice: una barra pegada con cada sección que te lleva a ella con un toque y marca dónde estás (en el móvil se desliza de lado).
-
-- Explorar renovado: géneros en píldoras; la barra de abajo sube cuando aparece el reproductor (ya no se tapan); sin la misma portada pegada a sí misma; con pocas publicaciones, éxitos de Deezer con su atribución y «Publicar esta canción»; título y artista al pasar el cursor o al mantener pulsado; la ficha que suena lleva una onda (y el modo sonido elige siempre una publicación); al volver estás en el mismo sitio y con el mismo zoom; portadas del tamaño justo según el zoom; inercia más natural; carga anticipada hacia donde te mueves; sin sombras mientras se mueve; teclado (Enter abre la ficha del centro) y vista de lista accesible.
 
 ### Cambiado
 - Las publicaciones muestran la hora: «hoy, 2:32 p. m.», «ayer, 9:10 a. m.», «3 dic, 2:32 p. m.».
