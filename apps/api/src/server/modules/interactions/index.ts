@@ -1,6 +1,6 @@
 /**
- * Módulo interactions: me gusta, guardados, "quién dio me gusta" y nuevos descubrimientos.
- * Dueño de: likes, saves, discoveries. Los contadores los mantiene la BD (post_stats);
+ * Módulo interactions: me gusta, guardados, reposts, "quién dio me gusta" y nuevos descubrimientos.
+ * Dueño de: likes, saves, reposts, discoveries. Los contadores los mantiene la BD (post_stats);
  * los descubrimientos los crea la BD al dar me gusta (trigger likes_record_discovery).
  */
 import { db } from "../../core/db";
@@ -32,6 +32,24 @@ export async function save(viewer: Viewer, postId: string): Promise<void> {
 export async function unsave(viewer: Viewer, postId: string): Promise<void> {
   await rateLimit("interaction", viewer.id);
   await db().deleteFrom("saves").where("user_id", "=", viewer.id).where("post_id", "=", postId).execute();
+}
+
+/**
+ * Compartir en el perfil (pestaña «Reposts»). La BD exige que sea una
+ * publicación descubrible de otra persona (trigger reposts_rules): un repost no
+ * puede sacar a la luz algo de seguidores, de «Solo yo» o de una cuenta privada.
+ */
+export async function repost(viewer: Viewer, postId: string): Promise<void> {
+  await rateLimit("interaction", viewer.id);
+  await getVisiblePostRef(viewer, postId);
+  await db().insertInto("reposts").values({ user_id: viewer.id, post_id: postId }).onConflict((oc) => oc.doNothing()).execute();
+}
+
+/** Quitar un repost siempre está permitido, aunque el post ya no se pueda ver. */
+export async function unrepost(viewer: Viewer, postId: string): Promise<void> {
+  await rateLimit("interaction", viewer.id);
+  if (!UUID_RE.test(postId)) throw new AppError("NOT_FOUND", "Publicación no encontrada");
+  await db().deleteFrom("reposts").where("user_id", "=", viewer.id).where("post_id", "=", postId).execute();
 }
 
 /** Quién dio me gusta a un post (si puedo ver el post). */

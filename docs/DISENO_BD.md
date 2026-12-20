@@ -247,6 +247,8 @@ Triggers:
 
 **`likes`**, **`saves`**: `PK (user_id, post_id), created_at`
 
+**`reposts`** (v3.12): `PK (user_id, post_id), created_at`. Índices `(user_id, created_at DESC, post_id DESC)` para la pestaña del perfil y `(post_id)` para las cascadas. Trigger `reposts_rules`: solo posts `is_discoverable` y de otra persona; `assert_active_actor`; contador `post_stats.repost_count`; aviso `repost` (único por persona y post, `notifications_once_repost`).
+
 **`discoveries`** (migración 0017): "Nuevos descubrimientos", las canciones que me gustaron en posts de otras personas.
 `PK (user_id, song_id), from_post_id FK → posts ON DELETE SET NULL, from_user_id FK → users ON DELETE SET NULL, discovered_at`
 - La llena el trigger `likes_record_discovery` (AFTER INSERT en `likes`) si el autor no es quien da me gusta; `ON CONFLICT DO NOTHING` deja una fila por canción con el primer origen.
@@ -471,7 +473,7 @@ Dueño: módulo `privacy`. Detalle y justificación en [CUMPLIMIENTO.md](CUMPLIM
 | Tabla / columna | Reglas | Índices |
 |-----------------|--------|---------|
 | `comments` (`post_id`, `author_id`, `body` 1–500) | Trigger: solo quien puede ver el post y no en posts borrados u ocultos; `assert_active_actor` (ahora reconoce `author_id` de comments); contador en `post_stats.comment_count` | `(post_id, created_at, id)`, `(author_id, created_at DESC)` |
-| `notifications` (`user_id`, `actor_id`, `kind`, `post_id`, `comment_id`, `read_at`) | Las crean triggers de follows, likes, saves, comments y post_mentions; CHECKs de coherencia por tipo; nunca a uno mismo | Bandeja `(user_id, created_at DESC, id DESC)`, no leídas (parcial), únicos parciales anti-duplicados, FKs |
+| `notifications` (`user_id`, `actor_id`, `kind`, `post_id`, `comment_id`, `read_at`) | Las crean triggers de follows, likes, saves, reposts, comments y post_mentions; CHECKs de coherencia por tipo; nunca a uno mismo | Bandeja `(user_id, created_at DESC, id DESC)`, no leídas (parcial), únicos parciales anti-duplicados, FKs |
 | `posts.preview_start_ms` | 0–25 000 ms | — |
 
 ## 13. Vídeos y GIF (migración 0023)

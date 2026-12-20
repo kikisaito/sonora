@@ -130,7 +130,7 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
   await rateLimit("privacy.export", viewer.id);
   const uid = viewer.id;
   const q = db();
-  const [account, genres, posts, likes, saves, following, followers, groups, discoveries, plays, status, tiles, sessions, consents, arco, prefs, identities, comments, commentLikes, backdrop, spaceMedia, postMedia] = await Promise.all([
+  const [account, genres, posts, likes, saves, reposts, following, followers, groups, discoveries, plays, status, tiles, sessions, consents, arco, prefs, identities, comments, commentLikes, backdrop, spaceMedia, postMedia] = await Promise.all([
     q
       .selectFrom("users")
       .select(["email", "email_verified", "username", "display_name", "bio", "location", "accent_color", "name_font", "is_private", "role", "status", "created_at", "updated_at", "terms_version", "terms_accepted_at", "onboarding_completed_at", "two_factor_enabled", "avatar_path", "banner_path"])
@@ -146,6 +146,7 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
       .execute(),
     q.selectFrom("likes").select(["post_id", "created_at"]).where("user_id", "=", uid).orderBy("created_at", "desc").execute(),
     q.selectFrom("saves").select(["post_id", "created_at"]).where("user_id", "=", uid).orderBy("created_at", "desc").execute(),
+    q.selectFrom("reposts").select(["post_id", "created_at"]).where("user_id", "=", uid).orderBy("created_at", "desc").execute(),
     q.selectFrom("follows as f").innerJoin("users as u", "u.id", "f.followee_id").select(["u.username", "f.status", "f.created_at"]).where("f.follower_id", "=", uid).execute(),
     q.selectFrom("follows as f").innerJoin("users as u", "u.id", "f.follower_id").select(["u.username", "f.status", "f.created_at"]).where("f.followee_id", "=", uid).execute(),
     q
@@ -192,6 +193,7 @@ export async function exportMyData(viewer: Viewer, meta: RequestMeta): Promise<R
     posts,
     likes,
     saves,
+    reposts,
     comments,
     following,
     followers,

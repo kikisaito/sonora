@@ -306,8 +306,9 @@ export interface PostView {
   /** Quien publicó marcó dónde empieza la letra: GET /api/posts/:id/lyrics. */
   hasLyrics: boolean;
   lyricsOffsetMs: number | null;
-  stats: { likes: number; plays: number; saves: number | null; comments: number };
-  viewer: { liked: boolean; saved: boolean; isAuthor: boolean };
+  stats: { likes: number; plays: number; saves: number | null; comments: number; reposts: number };
+  /** canRepost: publicación pública de otra persona (se puede compartir en el perfil). */
+  viewer: { liked: boolean; saved: boolean; reposted: boolean; canRepost: boolean; isAuthor: boolean };
   /** Solo para el autor. */
   audience: { visibility: Visibility; groupId: string | null; mode: "include" | "exclude" | null } | null;
   createdAt: IsoDate;
@@ -558,7 +559,7 @@ export interface CommentView {
   likedByMe: boolean;
 }
 
-export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "comment_mention" | "comment_like" | "badge" | "staff_invite";
+export type NotificationKind = "follow" | "follow_request" | "follow_accepted" | "like" | "save" | "comment" | "reply" | "mention" | "comment_mention" | "comment_like" | "repost" | "badge" | "staff_invite";
 
 /** GET /api/me/notifications */
 export interface NotificationView {

@@ -60,8 +60,9 @@ export interface PostView {
   hasLyrics: boolean;
   /** Milisegundo de la canción que suena al inicio de la vista previa (para editarlo). */
   lyricsOffsetMs: number | null;
-  stats: { likes: number; plays: number; saves: number | null; comments: number };
-  viewer: { liked: boolean; saved: boolean; isAuthor: boolean };
+  stats: { likes: number; plays: number; saves: number | null; comments: number; reposts: number };
+  /** canRepost: publicación descubrible de otra persona (la regla real está en la BD, reposts_rules). */
+  viewer: { liked: boolean; saved: boolean; reposted: boolean; canRepost: boolean; isAuthor: boolean };
   /** Solo para el autor. */
   audience: { visibility: Visibility; groupId: string | null; mode: "include" | "exclude" | null } | null;
   createdAt: Date;
@@ -82,7 +83,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
     .leftJoin("provider_tracks as pt", "pt.id", "p.track_id")
     .select([
       "p.id", "p.author_id", "p.song_id", "p.image_path", "p.description", "p.visibility", "p.audience_group_id",
-      "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count", "s.comment_count", "p.preview_start_ms", "p.lyrics_offset_ms",
+      "p.audience_mode", "p.created_at", "p.edited_at", "s.like_count", "s.play_count", "s.save_count", "s.comment_count", "s.repost_count", "p.is_discoverable", "p.preview_start_ms", "p.lyrics_offset_ms",
       "so.title", "so.album_title", "so.cover_url", "pt.provider", "pt.provider_url", "pt.provider_track_id",
       "p.card_theme", "p.card_color", "p.card_layout", "p.text_style", "p.text_font", "p.sticker", "p.sticker_badge", "p.sticker_badge_art", "p.short_id",
       "p.video_path", "p.gif_id", "p.gif_url", "p.gif_width", "p.gif_height",
@@ -91,7 +92,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
     .execute();
   const songIds = [...new Set(posts.map((p) => p.song_id))];
 
-  const [cards, artists, genres, tags, mentions, liked, saved] = await Promise.all([
+  const [cards, artists, genres, tags, mentions, liked, saved, reposted] = await Promise.all([
     getUserCards(posts.map((p) => p.author_id)),
     db()
       .selectFrom("song_artists as sa")
@@ -122,6 +123,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
       .execute(),
     db().selectFrom("likes").select("post_id").where("user_id", "=", viewer.id).where("post_id", "in", ids).execute(),
     db().selectFrom("saves").select("post_id").where("user_id", "=", viewer.id).where("post_id", "in", ids).execute(),
+    db().selectFrom("reposts").select("post_id").where("user_id", "=", viewer.id).where("post_id", "in", ids).execute(),
   ]);
 
   const images = new Map(posts.map((p, i) => [p.id, i]));
@@ -148,6 +150,7 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
   });
   const likedSet = new Set(liked.map((l) => l.post_id));
   const savedSet = new Set(saved.map((s) => s.post_id));
+  const repostedSet = new Set(reposted.map((r) => r.post_id));
   const byId = new Map(posts.map((p) => [p.id, p]));
 
   return ids.flatMap((id) => {
@@ -185,8 +188,8 @@ export async function hydratePosts(viewer: Viewer, ids: string[]): Promise<PostV
         previewStartSec: Math.round(p.preview_start_ms / 1000),
         hasLyrics: p.lyrics_offset_ms !== null,
         lyricsOffsetMs: p.lyrics_offset_ms,
-        stats: { likes: p.like_count, plays: p.play_count, saves: isAuthor ? p.save_count : null, comments: p.comment_count },
-        viewer: { liked: likedSet.has(p.id), saved: savedSet.has(p.id), isAuthor },
+        stats: { likes: p.like_count, plays: p.play_count, saves: isAuthor ? p.save_count : null, comments: p.comment_count, reposts: p.repost_count },
+        viewer: { liked: likedSet.has(p.id), saved: savedSet.has(p.id), reposted: repostedSet.has(p.id), canRepost: p.is_discoverable && !isAuthor, isAuthor },
         audience: isAuthor ? { visibility: p.visibility, groupId: p.audience_group_id, mode: p.audience_mode } : null,
         createdAt: p.created_at,
         editedAt: p.edited_at,

@@ -19,6 +19,7 @@ export {
   purgeOrphanPostMedia,
   pageOfVisiblePosts,
   listByAuthor,
+  listRepostsByUser,
   listBySong,
   listByArtist,
   listByHashtag,

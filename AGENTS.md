@@ -93,7 +93,7 @@ Desde la raíz. Los de la API llevan `-w @sonora/api`.
 | `catalog` | Deezer/iTunes, canciones y artistas canónicos, previews | genres, *_aliases, artists, songs, provider_tracks, song_* |
 | `media` | Imágenes (sharp + S3), cola de borrado | storage_deletions |
 | `posts` | Publicar, editar, papelera, `hydratePosts`, listados | posts, post_audience, hashtags, post_hashtags, post_mentions |
-| `interactions` | Me gusta, guardados | likes, saves |
+| `interactions` | Me gusta, guardados, reposts | likes, saves, reposts |
 | `playback` | Preview de un post, reproducciones | plays |
 | `feed` | Explorar, Siguiendo, Para ti (sesiones) | feed_sessions, feed_session_items, post_impressions |
 | `reco` | Afinidades, similitud, ranking, sugerencias | user_*_affinity, user_similarity, pymk_*, reco_queue |

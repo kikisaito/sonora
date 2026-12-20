@@ -49,7 +49,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Contenido y actividad:</strong> publicaciones (canción, fotografía, vídeo o GIF elegido, texto, etiquetas, menciones y visibilidad elegida), comentarios (texto o GIF), seguidores y
-          seguidos, grupos de audiencia, «me gusta», guardados, descubrimientos, reproducciones, publicaciones mostradas y notificaciones.
+          seguidos, grupos de audiencia, «me gusta», guardados, reposts (publicaciones de otras personas que compartes en tu perfil), descubrimientos, reproducciones, publicaciones mostradas y notificaciones.
         </li>
         <li>
           <strong>Datos técnicos:</strong> dirección IP, tipo de navegador y sistema operativo, identificadores de sesión y registros de acceso y de seguridad.
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
         <li>Crear y administrar tu cuenta, verificar tu correo e identificarte al iniciar sesión.</li>
         <li>Publicar tu contenido y tus comentarios y mostrarlos a las personas que elijas mediante la configuración de privacidad y visibilidad.</li>
         <li>
-          Notificarte la actividad relacionada con tu cuenta. Cuando sigues a alguien, das «me gusta», guardas, comentas o respondes un comentario, o mencionas a alguien,
+          Notificarte la actividad relacionada con tu cuenta. Cuando sigues a alguien, das «me gusta», guardas, compartes en tu perfil, comentas o respondes un comentario, o mencionas a alguien,
           la persona correspondiente recibe una notificación con tu nombre de usuario.
         </li>
         <li>

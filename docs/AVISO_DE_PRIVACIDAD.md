@@ -17,7 +17,7 @@ Para las finalidades de este aviso se tratan las siguientes categorías de datos
 - Identificación y contacto: nombre, correo electrónico y nombre de usuario. Si eliges iniciar sesión con Google, también tu nombre, correo y foto de perfil de esa cuenta.
 - Autenticación: contraseña, que se almacena únicamente como valor cifrado mediante una función hash y nunca en texto legible; y, si los activas, los datos de verificación en dos pasos y de llaves de acceso (passkeys), almacenados cifrados.
 - Perfil (opcionales): foto, portada, biografía, ubicación declarada, géneros musicales favoritos, color del perfil, contenido de tu Space y tu estado.
-- Contenido y actividad: publicaciones (canción, fotografía, vídeo o GIF elegido, texto, etiquetas, menciones y visibilidad elegida), comentarios (texto o GIF), seguidores y seguidos, grupos de audiencia, «me gusta», guardados, descubrimientos, reproducciones, publicaciones mostradas y notificaciones.
+- Contenido y actividad: publicaciones (canción, fotografía, vídeo o GIF elegido, texto, etiquetas, menciones y visibilidad elegida), comentarios (texto o GIF), seguidores y seguidos, grupos de audiencia, «me gusta», guardados, reposts (publicaciones de otras personas que compartes en tu perfil), descubrimientos, reproducciones, publicaciones mostradas y notificaciones.
 - Datos técnicos: dirección IP, tipo de navegador y sistema operativo, identificadores de sesión y registros de acceso y de seguridad.
 - Datos de consentimiento: fecha, hora, dirección IP (almacenada cifrada), navegador y versión de este aviso cada vez que otorgas o retiras un consentimiento.
 
@@ -31,7 +31,7 @@ Finalidades primarias, necesarias para la relación que tienes con la Plataforma
 
 - Crear y administrar tu cuenta, verificar tu correo e identificarte al iniciar sesión.
 - Publicar tu contenido y tus comentarios y mostrarlos a las personas que elijas mediante la configuración de privacidad y visibilidad.
-- Notificarte la actividad relacionada con tu cuenta. Cuando sigues a alguien, das «me gusta», guardas, comentas o respondes un comentario, o mencionas a alguien, la persona correspondiente recibe una notificación con tu nombre de usuario.
+- Notificarte la actividad relacionada con tu cuenta. Cuando sigues a alguien, das «me gusta», guardas, compartes en tu perfil, comentas o respondes un comentario, o mencionas a alguien, la persona correspondiente recibe una notificación con tu nombre de usuario.
 - Mostrar insignias en tu perfil: las de rol del equipo, las que otorga el Responsable y las que se calculan a partir de cómo personalizas tu perfil y de tu actividad (por ejemplo, haber publicado diez canciones). En un perfil privado, quien no te sigue solo ve las de rol y las otorgadas.
 - Ordenar los muros y generar recomendaciones de música y de personas a partir de tus gustos y tu actividad, salvo que te opongas (apartado 6).
 - Enviarte comunicaciones necesarias: verificación de correo, bienvenida, restablecimiento de contraseña y avisos de seguridad o de cambios a este aviso.

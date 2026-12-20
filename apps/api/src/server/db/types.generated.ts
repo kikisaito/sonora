@@ -39,7 +39,7 @@ export type ModerationAction = "change_role" | "delete_post" | "dismiss_report" 
 
 export type MusicProvider = "deezer" | "itunes";
 
-export type NotificationKind = "badge" | "comment" | "comment_like" | "follow" | "follow_accepted" | "follow_request" | "like" | "mention" | "save" | "staff_invite";
+export type NotificationKind = "badge" | "comment" | "comment_like" | "follow" | "follow_accepted" | "follow_request" | "like" | "mention" | "repost" | "save" | "staff_invite";
 
 export type PgbossJobState = "active" | "cancelled" | "completed" | "created" | "failed" | "retry";
 
@@ -524,6 +524,7 @@ export interface PostStats {
   like_count: Generated<number>;
   play_count: Generated<number>;
   post_id: string;
+  repost_count: Generated<number>;
   save_count: Generated<number>;
 }
 
@@ -625,6 +626,12 @@ export interface Reports {
   status: Generated<ReportStatus>;
   target_post_id: string | null;
   target_user_id: string | null;
+}
+
+export interface Reposts {
+  created_at: Generated<Timestamp>;
+  post_id: string;
+  user_id: string;
 }
 
 export interface Saves {
@@ -874,6 +881,7 @@ export interface DB {
   rate_limits: RateLimits;
   reco_queue: RecoQueue;
   reports: Reports;
+  reposts: Reposts;
   saves: Saves;
   schema_migrations: SchemaMigrations;
   sessions: Sessions;

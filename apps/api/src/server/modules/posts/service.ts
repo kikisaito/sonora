@@ -318,6 +318,34 @@ export async function pageOfVisiblePosts(
   return { items: await hydratePosts(viewer, page.items.map((r) => r.id)), nextCursor: page.nextCursor };
 }
 
+/**
+ * Pestaña «Reposts» de un perfil, por fecha del repost. Solo los posts que
+ * quien mira PUEDE ver (can_view_post) y nada si no puede ver el perfil (una
+ * cuenta privada que no sigue): la privacidad se decide en la BD.
+ */
+export async function listRepostsByUser(viewer: Viewer, userId: string, cursor?: string | null, limit?: number): Promise<Page<PostView>> {
+  const size = pageSize(limit);
+  const c = decodeCursor(cursor);
+  const rows = await db()
+    .selectFrom("reposts as r")
+    .innerJoin("posts as p", "p.id", "r.post_id")
+    .select(["r.post_id as id", "r.created_at as createdAt"])
+    .where("r.user_id", "=", userId)
+    .where("p.deleted_at", "is", null)
+    .where((eb) => eb.fn<boolean>("can_view_profile", [eb.val(viewer.id), eb.val(userId)]), "=", true)
+    .where((eb) => eb.fn<boolean>("can_view_post", [eb.val(viewer.id), eb.ref("p.id")]), "=", true)
+    .$if(Boolean(c), (q) =>
+      q.where((eb) => eb.or([eb("r.created_at", "<", c!.createdAt), eb.and([eb("r.created_at", "=", c!.createdAt), eb("r.post_id", "<", c!.id)])])),
+    )
+    .orderBy("r.created_at", "desc")
+    .orderBy("r.post_id", "desc")
+    .limit(size + 1)
+    .execute();
+  const page = toPage(rows, size);
+  const posts = await hydratePosts(viewer, page.items.map((r) => r.id));
+  return { items: posts, nextCursor: page.nextCursor };
+}
+
 export const listByAuthor = (viewer: Viewer, authorId: string, cursor?: string | null, limit?: number) =>
   pageOfVisiblePosts(viewer, (q) => q.where("p.author_id", "=", authorId), cursor, limit);
 
