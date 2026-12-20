@@ -290,6 +290,7 @@ Niveles de acceso: `public` (sin sesión), `session` (con sesión, aunque falte 
 | `GET /api/feed/explore` (`?genre`, `?color=rrggbb`) · `/following` · `/for-you` (`?session`) | user | feed |
 | `GET /api/search?q&types` · `GET /api/catalog/search?q` | user | search, catalog |
 | `GET /api/catalog/discover` | user | catalog (éxitos de Deezer para rellenar Explorar; caché de 1 h compartida, límite `catalog.chart`, sin preview, con `providerUrl` para la atribución) |
+| `GET /api/catalog/discover/[trackId]/preview` | user | catalog (`discoverPreview`: vista previa de un éxito al abrir su ficha; solo para canciones de la lista actual y con id numérico; límite `catalog.preview`; caché de 10 min en la que no se guardan los fallos; `null` en modo `embed`) |
 | `POST /api/posts` (multipart: `data` JSON + `image`) | user | posts |
 | `GET` · `PATCH` · `DELETE /api/posts/[id]` · `POST …/restore` | user | posts |
 | `POST` · `DELETE /api/posts/[id]/like` · `/save` · `/repost` · `GET …/likers` | user | interactions |

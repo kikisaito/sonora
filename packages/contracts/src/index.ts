@@ -230,6 +230,11 @@ export interface DiscoverTrack extends TrackSearchResult {
   providerUrl: string | null;
 }
 
+/** GET /api/catalog/discover/:trackId/preview: vista previa de un éxito, al pulsar «Escuchar» (null en modo embed o si ya no hay). */
+export interface DiscoverPreview {
+  previewUrl: string | null;
+}
+
 /** GET /api/posts/:id/play */
 export interface Playable {
   url: string;

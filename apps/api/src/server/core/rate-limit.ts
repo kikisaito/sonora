@@ -21,6 +21,8 @@ export const LIMITS = {
   "catalog.search": { max: 60, windowSec: 60 },
   /** Éxitos del proveedor para Explorar (en caché: casi nunca llega al proveedor). */
   "catalog.chart": { max: 30, windowSec: 60 },
+  /** Vista previa de un éxito de Explorar (puede llegar al proveedor: en caché 10 min). */
+  "catalog.preview": { max: 30, windowSec: 60 },
   /** Buscar GIF en GIPHY (la clave gratuita admite pocas búsquedas por hora: además hay caché). */
   "gif.search": { max: 30, windowSec: 60 },
   /** Tope por hora: una sola persona no puede agotar la cuota de GIPHY de todo Sonora. */

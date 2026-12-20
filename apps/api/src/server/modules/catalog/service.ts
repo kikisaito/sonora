@@ -107,6 +107,10 @@ let chartCache: { at: number; value: Promise<DiscoverTrack[]> } | null = null;
  */
 export async function discoverTracks(viewer: Viewer): Promise<DiscoverTrack[]> {
   await rateLimit("catalog.chart", viewer.id);
+  return chartTracks();
+}
+
+async function chartTracks(): Promise<DiscoverTrack[]> {
   if (chartCache && Date.now() - chartCache.at < CHART_TTL_MS) return chartCache.value;
   const value = (async () => {
     const seen = new Set<string>();
@@ -124,9 +128,41 @@ export async function discoverTracks(viewer: Viewer): Promise<DiscoverTrack[]> {
   }
 }
 
+/** Vistas previas de los éxitos ya pedidas (las URLs firmadas duran más que esto). */
+const PREVIEW_TTL_MS = 10 * 60_000;
+const PREVIEW_CACHE_MAX = 200;
+const previewCache = new Map<string, { at: number; url: string | null }>();
+
 /** Solo para pruebas. */
 export function resetChartCache() {
+  previewCache.clear();
   chartCache = null;
+}
+
+/**
+ * Vista previa de un éxito de Explorar, pedida al pulsar «Escuchar» (la lista
+ * de éxitos va sin ella porque las URLs firmadas caducan). Solo sirve para las
+ * canciones de la lista actual: no se puede usar para pedir al proveedor
+ * cualquier pista. En modo embed no hay previews (suena el reproductor oficial).
+ */
+export async function discoverPreview(viewer: Viewer, providerTrackId: string): Promise<{ previewUrl: string | null }> {
+  await rateLimit("catalog.preview", viewer.id);
+  const id = String(providerTrackId ?? "");
+  if (!/^[0-9]{1,20}$/.test(id)) throw new AppError("VALIDATION", "Canción no válida");
+  if (playerMode() !== "preview") return { previewUrl: null };
+  const chart = await chartTracks();
+  if (!chart.some((t) => t.providerTrackId === id)) throw new AppError("NOT_FOUND", "Esa canción ya no está entre los éxitos");
+  const hit = previewCache.get(id);
+  if (hit && Date.now() - hit.at < PREVIEW_TTL_MS) return { previewUrl: hit.url };
+  let url: string | null;
+  try {
+    url = (await PROVIDERS.deezer.getTrack(id))?.previewUrl ?? null;
+  } catch {
+    return { previewUrl: null }; // un fallo del proveedor no se queda guardado
+  }
+  if (previewCache.size >= PREVIEW_CACHE_MAX) previewCache.delete(previewCache.keys().next().value!);
+  previewCache.set(id, { at: Date.now(), url });
+  return { previewUrl: url };
 }
 
 // ───────────────────────── Resolución canónica ─────────────────────────

@@ -7,6 +7,7 @@
 export {
   searchTracks,
   discoverTracks,
+  discoverPreview,
   resetChartCache,
   resolveTrack,
   getPlayable,

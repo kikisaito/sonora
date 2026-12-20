@@ -2,8 +2,8 @@
 
 import { play as playSound } from "@/lib/sounds";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { BookmarkIcon, HeartIcon, PauseIcon, PlayIcon, Repeat2Icon, Share2Icon, XIcon } from "lucide-react";
+import { useState } from "react";
+import { BookmarkIcon, HeartIcon, PauseIcon, PlayIcon, Repeat2Icon, Share2Icon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { usePlayerMode } from "@/lib/hooks";
@@ -13,7 +13,7 @@ import { usePlayer } from "@/stores/player";
 import { UserAvatar } from "@/components/app/user-avatar";
 import { EmbedPlayer } from "@/components/post/embed-player";
 import { PostText } from "@/components/post/post-text";
-import { cover } from "@/lib/cover";
+import { SheetFrame } from "./sheet-frame";
 
 /**
  * Detalle de un post sobre el lienzo: la portada ocupa el centro y, detrás,
@@ -26,12 +26,6 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
   const mode = usePlayerMode();
   const { current, playing, play } = usePlayer();
   const isPlaying = current?.id === post.id && playing;
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   async function toggle(kind: "like" | "save" | "repost") {
     const flag = kind === "like" ? "liked" : kind === "save" ? "saved" : "reposted";
@@ -71,123 +65,130 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
     }
   }
 
+  const hasVideo = !!post.videoUrl || post.media.some((m) => m.kind === "video");
+  const listen = () => void play(post, [post]);
+
   return (
-    <div role="dialog" aria-modal="true" aria-label={`${post.song.title}, de ${post.song.artists.map((a) => a.name).join(", ")}`} className="fixed inset-0 z-50 grid place-items-center p-3 sm:p-6">
-      {/* Fondo: la portada desenfocada, oscurecida */}
-      <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 cursor-default bg-black/70">
-        {post.imageUrl && <img src={cover(post.imageUrl, 250)} alt="" className="h-full w-full scale-125 object-cover opacity-60 blur-3xl" />}
-      </button>
-
-      <div className="relative grid grid-cols-1 max-h-full w-full max-w-4xl overflow-hidden rounded-[28px] glass-strong md:grid-cols-[1.1fr_1fr]">
-        <div className="relative bg-black/30">
-          {post.imageUrl || post.videoUrl || post.gif ? (
-            <PostMedia post={post} imageAlt={`Portada de ${post.song.title}`} className="h-full max-h-[52vh] w-full object-cover md:max-h-[78vh]" />
+    <SheetFrame
+      label={`${post.song.title}, de ${post.song.artists.map((a) => a.name).join(", ")}`}
+      backdrop={post.imageUrl}
+      onClose={onClose}
+      media={
+        <>
+          {post.imageUrl || post.videoUrl || post.gif || post.media.length > 0 ? (
+            <PostMedia post={post} imageAlt={`Portada de ${post.song.title}`} className="h-full max-h-[46vh] w-full object-cover md:max-h-[86vh]" />
           ) : (
-            <div className="aurora aspect-square" />
+            <div className="aurora aspect-square max-h-[46vh] w-full md:max-h-none" />
           )}
-        </div>
-
-        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <Link href={`/song/${post.song.id}`} className="font-display block text-3xl leading-[1.02] hover:underline">
-                {post.song.title}
+          {/* En el móvil, escuchar también desde la portada (en un vídeo estorbaría a sus controles) */}
+          {mode === "preview" && !hasVideo && (
+            <button
+              type="button"
+              onClick={listen}
+              aria-label={isPlaying ? "Pausar" : "Escuchar"}
+              className="absolute bottom-3 right-3 z-10 grid size-14 place-items-center rounded-full bg-white text-black md:hidden shadow-[0_10px_30px_rgba(0,0,0,.45)] active:scale-95"
+            >
+              {isPlaying ? <PauseIcon className="size-6 fill-current" /> : <PlayIcon className="ml-0.5 size-6 fill-current" />}
+            </button>
+          )}
+        </>
+      }
+      actions={
+        <>
+          {mode === "preview" && (
+            <button
+              type="button"
+              onClick={listen}
+              className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-white px-5 font-semibold text-black active:scale-95 md:flex-none"
+            >
+              {isPlaying ? <PauseIcon className="size-4 fill-current" /> : <PlayIcon className="size-4 fill-current" />}
+              {isPlaying ? "Pausar" : "Escuchar"}
+            </button>
+          )}
+          <button
+            type="button"
+            data-sound
+            onClick={() => void toggle("save")}
+            aria-pressed={post.viewer.saved}
+            aria-label={post.viewer.saved ? "Guardado" : "Guardar"}
+            className={`inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-full font-semibold active:scale-95 ${mode === "preview" ? "w-12 bg-white/10 hover:bg-white/15 sm:w-auto sm:px-5" : "flex-1 bg-white px-5 text-black md:flex-none"}`}
+          >
+            <BookmarkIcon className="size-4" fill={post.viewer.saved ? "currentColor" : "none"} />
+            <span className={mode === "preview" ? "hidden sm:inline" : ""}>{post.viewer.saved ? "Guardado" : "Guardar"}</span>
+          </button>
+          <button
+            type="button"
+            data-sound
+            onClick={() => void toggle("like")}
+            aria-pressed={post.viewer.liked}
+            aria-label="Me gusta"
+            className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3.5 tabular-nums hover:bg-white/15"
+          >
+            <HeartIcon className="size-4" fill={post.viewer.liked ? "currentColor" : "none"} />
+            {post.stats.likes}
+          </button>
+          {(post.viewer.canRepost || post.viewer.reposted) && (
+            <button
+              type="button"
+              data-sound
+              onClick={() => void toggle("repost")}
+              aria-pressed={post.viewer.reposted}
+              aria-label={post.viewer.reposted ? "Quitar de tus reposts" : "Compartir en tu perfil"}
+              title={post.viewer.reposted ? "Quitar de tus reposts" : "Compartir en tu perfil"}
+              className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3.5 tabular-nums hover:bg-white/15"
+            >
+              <Repeat2Icon className={`size-4 ${post.viewer.reposted ? "stroke-[2.6]" : ""}`} />
+              {post.stats.reposts}
+            </button>
+          )}
+          <button type="button" onClick={() => void share()} aria-label="Compartir" className="grid size-12 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/15">
+            <Share2Icon className="size-4" />
+          </button>
+        </>
+      }
+    >
+      <div className="min-w-0 pr-10 md:pr-0">
+        <Link href={`/song/${post.song.id}`} className="font-display block text-3xl leading-[1.02] hover:underline">
+          {post.song.title}
+        </Link>
+        <p className="mt-1 text-white/70">
+          {post.song.artists.map((a, i) => (
+            <span key={a.id}>
+              {i > 0 && ", "}
+              <Link href={`/artist/${a.id}`} className="hover:text-white">
+                {a.name}
               </Link>
-              <p className="mt-1 text-white/70">
-                {post.song.artists.map((a, i) => (
-                  <span key={a.id}>
-                    {i > 0 && ", "}
-                    <Link href={`/artist/${a.id}`} className="hover:text-white">
-                      {a.name}
-                    </Link>
-                  </span>
-                ))}
-              </p>
-            </div>
-            <button type="button" onClick={onClose} aria-label="Cerrar" className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20">
-              <XIcon className="size-4" />
-            </button>
-          </div>
-
-          {post.description && (
-            <div className="rounded-2xl bg-white/[0.07] p-4 leading-relaxed">
-              <PostText post={post} />
-            </div>
-          )}
-
-          {mode === "embed" && post.source?.embedUrl && <EmbedPlayer url={post.source.embedUrl} title={post.song.title} postId={post.id} compact />}
-
-          <Link href={`/@${post.author.username}`} className="flex items-center gap-3 text-sm text-white/70 hover:text-white">
-            <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} size={32} />
-            <span>
-              Lo compartió <span className="font-semibold text-white">{post.author.displayName}</span>
             </span>
-          </Link>
-
-          {post.source && (
-            <p className="text-xs text-white/55">
-              {mode === "embed" ? "Reproductor de " : "Vista previa de "}
-              {post.source.provider === "itunes" ? "Apple Music (cortesía de iTunes)" : "Deezer"}.{" "}
-              {post.source.url && (
-                <a href={post.source.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">
-                  Escúchala completa
-                </a>
-              )}
-            </p>
-          )}
-
-          <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
-            {mode === "preview" && (
-              <button
-                type="button"
-                onClick={() => void play(post, [post])}
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-black active:scale-95"
-              >
-                {isPlaying ? <PauseIcon className="size-4 fill-current" /> : <PlayIcon className="size-4 fill-current" />}
-                {isPlaying ? "Pausar" : "Escuchar"}
-              </button>
-            )}
-            <button
-              type="button"
-              data-sound
-              onClick={() => void toggle("save")}
-              aria-pressed={post.viewer.saved}
-              className={`inline-flex h-12 items-center gap-2 rounded-full px-6 font-semibold active:scale-95 ${mode === "preview" ? "bg-white/10 hover:bg-white/15" : "bg-white text-black"}`}
-            >
-              <BookmarkIcon className="size-4" fill={post.viewer.saved ? "currentColor" : "none"} />
-              {post.viewer.saved ? "Guardado" : "Guardar"}
-            </button>
-            <button
-              type="button"
-              data-sound
-              onClick={() => void toggle("like")}
-              aria-pressed={post.viewer.liked}
-              aria-label="Me gusta"
-              className="inline-flex h-12 items-center gap-1.5 rounded-full bg-white/10 px-4 tabular-nums hover:bg-white/15"
-            >
-              <HeartIcon className="size-4" fill={post.viewer.liked ? "currentColor" : "none"} />
-              {post.stats.likes}
-            </button>
-            {(post.viewer.canRepost || post.viewer.reposted) && (
-              <button
-                type="button"
-                data-sound
-                onClick={() => void toggle("repost")}
-                aria-pressed={post.viewer.reposted}
-                aria-label={post.viewer.reposted ? "Quitar de tus reposts" : "Compartir en tu perfil"}
-                title={post.viewer.reposted ? "Quitar de tus reposts" : "Compartir en tu perfil"}
-                className="inline-flex h-12 items-center gap-1.5 rounded-full bg-white/10 px-4 tabular-nums hover:bg-white/15"
-              >
-                <Repeat2Icon className={`size-4 ${post.viewer.reposted ? "stroke-[2.6]" : ""}`} />
-                {post.stats.reposts}
-              </button>
-            )}
-            <button type="button" onClick={() => void share()} aria-label="Compartir" className="grid size-12 place-items-center rounded-full bg-white/10 hover:bg-white/15">
-              <Share2Icon className="size-4" />
-            </button>
-          </div>
-        </div>
+          ))}
+        </p>
       </div>
-    </div>
+
+      {mode === "embed" && post.source?.embedUrl && <EmbedPlayer url={post.source.embedUrl} title={post.song.title} postId={post.id} compact />}
+
+      {post.description && (
+        <div className="rounded-2xl bg-white/[0.07] p-4 leading-relaxed">
+          <PostText post={post} />
+        </div>
+      )}
+
+      <Link href={`/@${post.author.username}`} className="flex items-center gap-3 text-sm text-white/70 hover:text-white">
+        <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} size={32} />
+        <span>
+          Lo compartió <span className="font-semibold text-white">{post.author.displayName}</span>
+        </span>
+      </Link>
+
+      {post.source && (
+        <p className="text-xs text-white/55">
+          {mode === "embed" ? "Reproductor de " : "Vista previa de "}
+          {post.source.provider === "itunes" ? "Apple Music (cortesía de iTunes)" : "Deezer"}.{" "}
+          {post.source.url && (
+            <a href={post.source.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">
+              Escúchala completa
+            </a>
+          )}
+        </p>
+      )}
+    </SheetFrame>
   );
 }
