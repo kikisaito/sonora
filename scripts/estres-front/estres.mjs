@@ -41,7 +41,8 @@ async function escenario(nombre, fn, opts = {}) {
   await ctx.close();
 }
 const cerrarAvisos = async (p) => { for (let i = 0; i < 2; i++) await p.getByRole("button", { name: "¡Genial!" }).click({ timeout: 800 }).catch(() => {}); };
-const metricas = async (p) => { const c = await p.context().newCDPSession(p); await c.send("Performance.enable"); const m = Object.fromEntries((await c.send("Performance.getMetrics")).metrics.map((x) => [x.name, x.value])); return { heapMB: Math.round(m.JSHeapUsedSize / 1048576), nodos: m.Nodes }; };
+// Antes de medir se recoge la basura: si no, cuenta nodos ya desmontados que el navegador aún no ha liberado (falsa fuga)
+const metricas = async (p) => { const c = await p.context().newCDPSession(p); await c.send("HeapProfiler.collectGarbage"); await p.waitForTimeout(300); await c.send("Performance.enable"); const m = Object.fromEntries((await c.send("Performance.getMetrics")).metrics.map((x) => [x.name, x.value])); return { heapMB: Math.round(m.JSHeapUsedSize / 1048576), nodos: m.Nodes }; };
 
 // 1. Me gusta pulsado 30 veces muy rápido: el estado final coincide con el servidor
 await escenario("30 toques seguidos en «me gusta»", async (p) => {

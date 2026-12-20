@@ -345,3 +345,18 @@ Tiempo máximo de 20 s y de 2 min en las subidas, cancelar sigue siendo cancelar
 | 25 toques en «me gusta» | El corazón no se queda deformado y el estado cuadra |
 | Scroll de 200 tarjetas | Ningún fotograma de más de 200 ms |
 | 20 aperturas rápidas del diálogo de reportar | Nunca dos a la vez; la página queda libre |
+
+---
+
+# v3.12 (20 de diciembre de 2026): reposts, sonidos y mejoras de interfaz
+
+| Batería | Resultado |
+|---|---|
+| API | 456 pruebas (9 nuevas de reposts: privacidad, cuenta suspendida, cascadas, avisos únicos, exportación y HTTP) y 81 de estrés |
+| Web | 33 pruebas (sonidos, preferencias del buscador con valores manipulados, hora de las publicaciones) |
+| Front en el navegador | `ux.mjs` 7 de 7, `reposts-sonidos.mjs` 6 de 6, `tutorial.mjs` 8 de 8, `movimiento.mjs` 7 de 7 y `estres.mjs` 17 de 17 |
+
+Fallos encontrados por las pruebas y corregidos antes de publicar:
+
+- **Índice de Ajustes**: para centrar la píldora activa se usaba `scrollIntoView`, que además movía la página entera hacia la barra pegada (la sección quedaba fuera de la vista). Ahora la barra se desplaza solo de lado. Además, las secciones de arriba que terminan de cargar empujaban la de destino: el salto la mantiene en su sitio un momento (y deja de corregir si la persona se mueve).
+- **Medición de memoria del estrés de Explorar**: contaba nodos ya desmontados que el navegador aún no había liberado (21 931, falsa fuga). Recogiendo la basura antes de medir quedan unos 1 000. El script ahora la recoge siempre.

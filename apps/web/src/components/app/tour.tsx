@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -22,6 +23,8 @@ type Step = {
   text: string | ((mobile: boolean) => string);
   /** Selectores del elemento que se ilumina; se usa el primero visible. Sin ninguno, el paso va centrado. */
   targets?: string[];
+  /** Pantalla a la que lleva el paso (p. ej. tu perfil, para enseñar tu Space de verdad). */
+  route?: (username: string) => string;
   Icon: LucideIcon;
 };
 
@@ -63,9 +66,9 @@ const STEPS: Step[] = [
   },
   {
     title: "Tu perfil y tu Space",
-    text: (mobile) =>
-      `${mobile ? "Tu perfil está aquí. " : ""}No es una lista: es tu Space, un mosaico que armas a tu gusto con canciones, discos, artistas, fotos, GIFs, vídeos y notas. También puedes dejar un estado de 24 horas que se puede escuchar.`,
-    targets: ['[data-tour="perfil"]'],
+    text: "Este es tu perfil. En la pestaña Space armas un mosaico a tu gusto con canciones, discos, artistas, fotos, GIFs, vídeos y notas: es lo primero que ve quien te visita. También puedes dejar un estado de 24 horas que se puede escuchar.",
+    targets: ['[data-tour="space-tab"]', '[data-tour="perfil"]'],
+    route: (u) => `/@${u}?pestana=space`,
     Icon: LayoutGridIcon,
   },
   {
@@ -139,7 +142,7 @@ function findTarget(selectors: string[] | undefined): HTMLElement | null {
  *
  * `onClose(true)` = se terminó o se saltó (no se vuelve a abrir solo).
  */
-export function Tour({ onClose }: { onClose: (seen?: boolean) => void }) {
+export function Tour({ onClose, username }: { onClose: (seen?: boolean) => void; username?: string | null }) {
   const [i, setI] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [mobile, setMobile] = useState(false);
@@ -149,12 +152,28 @@ export function Tour({ onClose }: { onClose: (seen?: boolean) => void }) {
   const step = STEPS[i]!;
   const last = i === STEPS.length - 1;
 
+  const router = useRouter();
+  const pathname = usePathname();
+  const scrolledFor = useRef(-1);
+  // Un paso con pantalla propia (el Space) te lleva a ella; el resto, donde estés
+  useEffect(() => {
+    if (!step.route || !username) return;
+    const to = step.route(username);
+    if (pathname !== to.split("?")[0]) router.push(to, { scroll: false });
+  }, [step, username, pathname, router]);
+
   const measure = useCallback(() => {
     setMobile(window.matchMedia("(max-width: 767px)").matches);
     setVh(window.innerHeight);
     const el = findTarget(step.targets);
+    // El elemento de otra pantalla aparece al cargar: se lleva a la vista una vez
+    if (el && step.route && scrolledFor.current !== i) {
+      const r = el.getBoundingClientRect();
+      scrolledFor.current = i;
+      if (r.top < 80 || r.bottom > window.innerHeight - 120) el.scrollIntoView({ block: "center" });
+    }
     setRect(el ? el.getBoundingClientRect() : null);
-  }, [step]);
+  }, [step, i]);
 
   useLayoutEffect(() => {
     // Medir el DOM antes de pintar es justo para lo que sirve useLayoutEffect
@@ -166,7 +185,10 @@ export function Tour({ onClose }: { onClose: (seen?: boolean) => void }) {
     };
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
+    // Lo que se ilumina puede aparecer o moverse después (otra pantalla que carga)
+    const poll = window.setInterval(schedule, 250);
     return () => {
+      window.clearInterval(poll);
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, true);

@@ -3,11 +3,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ClockIcon, HashIcon, Loader2Icon, MicIcon, SearchIcon, XIcon } from "lucide-react";
+import { ClockIcon, HashIcon, Loader2Icon, MicIcon, SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import type { SearchResults } from "@/lib/types";
 import { useMe } from "@/lib/hooks";
 import { addRecent, clearRecent, readRecent, removeRecent, type RecentSearch } from "@/lib/recent-searches";
+import { useSearchPrefs } from "@/lib/search-prefs";
+import Link from "next/link";
 import { UserAvatar } from "./user-avatar";
 import { cover } from "@/lib/cover";
 
@@ -105,9 +107,12 @@ export function SearchSuggest({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const term = useDebounced(q.trim(), 250);
+  // Qué buscar y si recordar: lo elige cada persona en Ajustes (lib/search-prefs.ts)
+  const prefs = useSearchPrefs();
+  const types = prefs.kinds.join(",");
   const r = useQuery({
-    queryKey: ["search-suggest", term],
-    queryFn: ({ signal }) => api<SearchResults>(`/api/search?q=${encodeURIComponent(term)}&types=users,songs,artists,hashtags&limit=4`, { signal }),
+    queryKey: ["search-suggest", term, types],
+    queryFn: ({ signal }) => api<SearchResults>(`/api/search?q=${encodeURIComponent(term)}&types=${types}&limit=4`, { signal }),
     enabled: enabled && term.length >= 2,
     staleTime: 60_000,
     placeholderData: (prev) => prev,
@@ -116,7 +121,7 @@ export function SearchSuggest({
   const all = { key: "all", href: `/search?q=${encodeURIComponent(q.trim())}` };
   const typing = q.trim().length >= 2;
   // Sin escribir nada: las búsquedas recientes de este dispositivo
-  const showRecent = open && !q.trim() && recent.length > 0;
+  const showRecent = open && !q.trim() && prefs.recent && recent.length > 0;
   // Escribiendo: la última opción siempre es «ver todos los resultados»
   const count = showRecent ? recent.length : items.length + 1;
   const show = (open && typing) || showRecent;
@@ -132,7 +137,7 @@ export function SearchSuggest({
   }, [open]);
 
   function go(href: string, remember?: RecentSearch) {
-    if (remember) addRecent(userId, remember);
+    if (remember && prefs.recent) addRecent(userId, remember);
     setOpen(false);
     setActive(-1);
     setQ("");
@@ -273,6 +278,15 @@ export function SearchSuggest({
               Ver todos los resultados de «{q.trim()}»
             </span>
           </li>}
+          <li role="presentation" className="mt-1 border-t border-white/10 px-1 pt-1">
+            <Link
+              href="/settings#busqueda"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-white/60 hover:bg-white/10 hover:text-white"
+            >
+              <SlidersHorizontalIcon className="size-3.5" /> Personalizar búsqueda
+            </Link>
+          </li>
         </ul>
       )}
     </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { play } from "@/lib/sounds";
 import { timeAgo } from "@/lib/time";
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -60,6 +61,7 @@ export function Comments({ postId }: { postId: string }) {
     setBusy(true);
     try {
       await api(`/api/posts/${postId}/comments`, { method: "POST", body: { body, gifId: gif?.id ?? null, parentId: replyTo?.id ?? null } });
+      play("send");
       setBody("");
       setGif(null);
       setReplyTo(null);

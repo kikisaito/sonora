@@ -1,8 +1,9 @@
 "use client";
 
+import { play as playSound } from "@/lib/sounds";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BookmarkIcon, HeartIcon, PauseIcon, PlayIcon, Share2Icon, XIcon } from "lucide-react";
+import { BookmarkIcon, HeartIcon, PauseIcon, PlayIcon, Repeat2Icon, Share2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { usePlayerMode } from "@/lib/hooks";
@@ -32,16 +33,25 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  async function toggle(kind: "like" | "save") {
-    const on = kind === "like" ? post.viewer.liked : post.viewer.saved;
+  async function toggle(kind: "like" | "save" | "repost") {
+    const flag = kind === "like" ? "liked" : kind === "save" ? "saved" : "reposted";
+    const on = post.viewer[flag];
+    // Guardar y compartir avisan con un toast (que ya suena); el me gusta suena aquí
+    if (kind === "like") playSound(on ? "undo" : "like");
     setPost((p) => ({
       ...p,
-      viewer: { ...p.viewer, [kind === "like" ? "liked" : "saved"]: !on },
-      stats: kind === "like" ? { ...p.stats, likes: p.stats.likes + (on ? -1 : 1) } : p.stats,
+      viewer: { ...p.viewer, [flag]: !on },
+      stats:
+        kind === "like"
+          ? { ...p.stats, likes: p.stats.likes + (on ? -1 : 1) }
+          : kind === "repost"
+            ? { ...p.stats, reposts: Math.max(0, p.stats.reposts + (on ? -1 : 1)) }
+            : p.stats,
     }));
     try {
       await api(`/api/posts/${post.id}/${kind}`, { method: on ? "DELETE" : "POST" });
       if (kind === "save") toast.success(on ? "Quitado de guardados" : "Guardado");
+      if (kind === "repost") toast.success(on ? "Quitado de tus reposts" : "Compartido en tu perfil");
     } catch (e) {
       setPost(initial);
       toast.error(errorMessage(e));
@@ -139,6 +149,7 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
             )}
             <button
               type="button"
+              data-sound
               onClick={() => void toggle("save")}
               aria-pressed={post.viewer.saved}
               className={`inline-flex h-12 items-center gap-2 rounded-full px-6 font-semibold active:scale-95 ${mode === "preview" ? "bg-white/10 hover:bg-white/15" : "bg-white text-black"}`}
@@ -148,6 +159,7 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
             </button>
             <button
               type="button"
+              data-sound
               onClick={() => void toggle("like")}
               aria-pressed={post.viewer.liked}
               aria-label="Me gusta"
@@ -156,6 +168,20 @@ export function PostSheet({ post: initial, onClose }: { post: PostView; onClose:
               <HeartIcon className="size-4" fill={post.viewer.liked ? "currentColor" : "none"} />
               {post.stats.likes}
             </button>
+            {(post.viewer.canRepost || post.viewer.reposted) && (
+              <button
+                type="button"
+                data-sound
+                onClick={() => void toggle("repost")}
+                aria-pressed={post.viewer.reposted}
+                aria-label={post.viewer.reposted ? "Quitar de tus reposts" : "Compartir en tu perfil"}
+                title={post.viewer.reposted ? "Quitar de tus reposts" : "Compartir en tu perfil"}
+                className="inline-flex h-12 items-center gap-1.5 rounded-full bg-white/10 px-4 tabular-nums hover:bg-white/15"
+              >
+                <Repeat2Icon className={`size-4 ${post.viewer.reposted ? "stroke-[2.6]" : ""}`} />
+                {post.stats.reposts}
+              </button>
+            )}
             <button type="button" onClick={() => void share()} aria-label="Compartir" className="grid size-12 place-items-center rounded-full bg-white/10 hover:bg-white/15">
               <Share2Icon className="size-4" />
             </button>

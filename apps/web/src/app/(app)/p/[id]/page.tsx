@@ -1,6 +1,6 @@
 "use client";
 
-import { fullDate, timeAgo } from "@/lib/time";
+import { fullDate, postTime } from "@/lib/time";
 import { Suspense } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -41,7 +41,7 @@ function PostPageContent() {
         <p className="text-xs text-muted-foreground">
           Publicado{" "}
           <time dateTime={p.createdAt} title={fullDate(p.createdAt)} suppressHydrationWarning>
-            {timeAgo(p.createdAt)}
+            {postTime(p.createdAt)}
           </time>{" "}
           ({new Date(p.createdAt).toLocaleDateString("es", {
             day: "numeric",

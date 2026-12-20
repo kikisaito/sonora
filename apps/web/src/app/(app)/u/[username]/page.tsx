@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { lazyPart } from "@/lib/lazy-part";
-import { useParams } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlagIcon, LockIcon, MapPinIcon, MoreHorizontalIcon, PlayIcon, PlusCircleIcon, Share2Icon, XIcon } from "lucide-react";
@@ -64,7 +64,19 @@ function ProfilePageContent() {
   const [statusOpen, setStatusOpen] = useState(false);
   const [songOpen, setSongOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [tab, setTab] = useState<"space" | "posts" | null>(null);
+  // La pestaña vive en la dirección (?pestana=): al abrir un post y volver
+  // atrás se queda en la que estabas, en vez de saltar otra vez al Space
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const PESTANAS = { space: "space", publicaciones: "posts", reposts: "reposts" } as const;
+  const fromUrl = search.get("pestana");
+  const tab = fromUrl && fromUrl in PESTANAS ? PESTANAS[fromUrl as keyof typeof PESTANAS] : null;
+  const setTab = (v: "space" | "posts" | "reposts") => {
+    const q = new URLSearchParams(search.toString());
+    q.set("pestana", v === "posts" ? "publicaciones" : v);
+    router.replace(`${pathname}?${q.toString()}`, { scroll: false });
+  };
   const profile = useQuery({ queryKey: ["profile", username], queryFn: () => api<Profile>(`/api/users/${username}`) });
   const space = useQuery({
     queryKey: ["space", username],
@@ -264,16 +276,18 @@ function ProfilePageContent() {
 
       {p.canViewFull ? (
         <>
-          <div role="tablist" aria-label="Contenido del perfil" className="mx-auto my-8 flex w-full max-w-sm gap-1 rounded-full p-1 glass">
+          <div role="tablist" aria-label="Contenido del perfil" className="mx-auto my-8 flex w-full max-w-md gap-1 rounded-full p-1 glass">
             {(
               [
                 ["space", "Space"],
                 ["posts", "Publicaciones"],
+                ["reposts", "Reposts"],
               ] as const
             ).map(([v, label]) => (
               <button
                 key={v}
                 role="tab"
+                data-tour={v === "space" ? "space-tab" : undefined}
                 aria-selected={shownTab === v}
                 onClick={() => setTab(v)}
                 className={`h-10 flex-1 rounded-full text-sm font-semibold ${shownTab === v ? "bg-white text-black" : "text-white/65 hover:text-white"}`}
@@ -295,6 +309,12 @@ function ProfilePageContent() {
             ) : (
               <p className="text-white/65">Cargando…</p>
             )
+          ) : shownTab === "reposts" ? (
+            <PostFeed
+              url={`/api/users/${username}/reposts`}
+              queryKey={["user-reposts", username]}
+              empty={p.isMe ? "Todavía no has compartido nada. Toca el botón de repost en una publicación y aparecerá aquí." : "Todavía no ha compartido nada."}
+            />
           ) : (
             <PostFeed url={`/api/users/${username}/posts`} queryKey={["user-posts", username]} empty="Todavía no hay publicaciones." />
           )}

@@ -91,7 +91,7 @@ export function PrivacySection() {
 
   const s = settings.data;
   return (
-    <section id="privacidad" className="scroll-mt-24 space-y-6 rounded-[28px] p-6 glass" aria-labelledby="privacidad-titulo">
+    <section id="privacidad" data-nav="Privacidad" className="scroll-mt-40 space-y-6 rounded-[28px] p-6 glass" aria-labelledby="privacidad-titulo">
       <h2 id="privacidad-titulo" className="font-display text-3xl">
         Privacidad y tus datos
       </h2>

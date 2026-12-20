@@ -1,12 +1,16 @@
 "use client";
 
+import { SettingsNav } from "@/components/app/settings-nav";
+import { SEARCH_KINDS, saveSearchPrefs, useSearchPrefs } from "@/lib/search-prefs";
+import { clearRecent } from "@/lib/recent-searches";
+import { setSoundsEnabled, soundsEnabled, SOUNDS_EVENT } from "@/lib/sounds";
 import { FontPicker } from "@/components/post/post-style";
 import { BackdropEditor } from "@/components/profile/backdrop-editor";
 import { lazyPart } from "@/lib/lazy-part";
 
 /** El recortador solo se descarga al elegir una foto. */
 const ImageCropper = lazyPart(() => import("@/components/profile/image-cropper").then((m) => m.ImageCropper));
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -27,9 +31,9 @@ import { Textarea } from "@/components/ui/textarea";
 /** Tono del aura de tu perfil (solo en tu perfil; la app es blanco y negro). */
 const ACCENTS = ["#ffffff", "#a3a3a3", "#8fa3bc", "#b59cdb", "#e07a8f", "#ff7a59", "#d9a441", "#6fc2b4"];
 
-function Card({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
+function Card({ id, nav, title, children }: { id?: string; nav?: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-24 space-y-4 rounded-[28px] p-6 glass">
+    <section id={id} data-nav={nav} className="scroll-mt-40 space-y-4 rounded-[28px] p-6 glass">
       <h2 className="font-display text-3xl">{title}</h2>
       {children}
     </section>
@@ -84,7 +88,7 @@ function ProfileForm({ p }: { p: Profile }) {
 
   return (
     <>
-    <Card title="Perfil">
+    <Card id="perfil" nav="Perfil" title="Perfil">
       <div className="flex flex-wrap items-center gap-3">
         {<UserAvatar name={p.displayName} url={p.avatarUrl} size={72} />}
         <label className="inline-flex h-9 cursor-pointer items-center rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/15 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white/50">
@@ -166,7 +170,7 @@ function AccountSection() {
   const [username, setUsername] = useState("");
   if (!me.data) return null;
   return (
-    <Card title="Cuenta y privacidad">
+    <Card id="cuenta" nav="Cuenta" title="Cuenta y privacidad">
       <div className="space-y-1.5">
         <Label htmlFor="un">@usuario</Label>
         <div className="flex gap-2">
@@ -219,7 +223,7 @@ function RequestsSection() {
       .then(() => qc.invalidateQueries({ queryKey: ["requests"] }))
       .catch((e) => toast.error(errorMessage(e)));
   return (
-    <Card title={`Solicitudes de seguimiento (${q.data.items.length})`}>
+    <Card id="solicitudes" nav="Solicitudes" title={`Solicitudes de seguimiento (${q.data.items.length})`}>
       <ul className="space-y-2">
         {q.data.items.map((r) => (
           <li key={r.id} className="flex items-center gap-3">
@@ -251,7 +255,7 @@ function GroupsSection({ username }: { username: string }) {
   const fail = (e: unknown) => toast.error(errorMessage(e));
 
   return (
-    <Card title="Grupos (Amigos cercanos y otros)">
+    <Card id="grupos" nav="Grupos" title="Grupos (Amigos cercanos y otros)">
       <p className="text-sm text-muted-foreground">
         Un grupo es una lista de personas para compartir publicaciones solo con ellas: al publicar, elige «Grupo» en la visibilidad. Solo puedes añadir a
         personas que te siguen y nadie sabe que está en un grupo.
@@ -368,7 +372,7 @@ function SecuritySection() {
   }
 
   return (
-    <Card id="seguridad" title="Seguridad">
+    <Card id="seguridad" nav="Seguridad" title="Seguridad">
       <div className="space-y-3">
         <h3 className="font-medium">Verificación en dos pasos {me.data.mfaEnabled ? "✅ activada" : "(desactivada)"}</h3>
         <p className="text-sm text-muted-foreground">
@@ -463,7 +467,7 @@ function PasskeysSection() {
   }
 
   return (
-    <Card title="Passkeys">
+    <Card id="passkeys" nav="Passkeys" title="Passkeys">
       <p className="text-sm text-muted-foreground">
         Entra sin contraseña con la huella, la cara o el PIN de tu dispositivo. No se pueden robar con una página falsa.
       </p>
@@ -492,7 +496,7 @@ function PasskeysSection() {
 function DangerSection() {
   const router = useRouter();
   return (
-    <Card title="Borrar cuenta">
+    <Card id="borrar" nav="Borrar cuenta" title="Borrar cuenta">
       <p className="text-sm text-muted-foreground">Tu perfil y tus publicaciones desaparecen al momento. Si cambias de idea, entra antes de 30 días para recuperarla; después se borra para siempre.</p>
       <Button
         variant="destructive"
@@ -506,6 +510,85 @@ function DangerSection() {
       >
         Borrar mi cuenta
       </Button>
+    </Card>
+  );
+}
+
+/** Buscador de la cabecera (lib/search-prefs.ts): qué aparece al escribir y si recuerda. */
+function SearchSection() {
+  const prefs = useSearchPrefs();
+  const me = useMe();
+  const toggleKind = (k: (typeof SEARCH_KINDS)[number]["kind"]) => {
+    const has = prefs.kinds.includes(k);
+    if (has && prefs.kinds.length === 1) return toast.error("Deja al menos un tipo de resultado");
+    saveSearchPrefs({ ...prefs, kinds: has ? prefs.kinds.filter((x) => x !== k) : [...prefs.kinds, k] });
+  };
+  return (
+    <Card id="busqueda" nav="Búsqueda" title="Búsqueda">
+      <div>
+        <p className="font-medium">Qué aparece mientras escribes</p>
+        <p className="text-sm text-muted-foreground">Elige qué te sugiere la barra de búsqueda. La página de resultados completa sigue buscando en todo.</p>
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Tipos de resultado">
+          {SEARCH_KINDS.map(({ kind, label }) => {
+            const on = prefs.kinds.includes(kind);
+            return (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleKind(kind)}
+                className={`h-9 rounded-full px-4 text-sm font-semibold ${on ? "bg-white text-black" : "bg-white/10 text-white/70 hover:bg-white/15"}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <label className="flex items-center justify-between gap-4">
+        <span>
+          <span className="block font-medium">Recordar mis búsquedas recientes</span>
+          <span className="text-sm text-muted-foreground">Se guardan solo en este dispositivo y nunca se envían a Sonora.</span>
+        </span>
+        <Switch checked={prefs.recent} onCheckedChange={(v) => saveSearchPrefs({ ...prefs, recent: v })} />
+      </label>
+      <Button
+        variant="secondary"
+        className="rounded-full"
+        onClick={() => {
+          clearRecent(me.data?.id);
+          toast.success("Historial de búsqueda borrado");
+        }}
+      >
+        Borrar historial de búsqueda
+      </Button>
+    </Card>
+  );
+}
+
+/** Sonidos de la interfaz (lib/sounds.ts): se guardan en este dispositivo. */
+function SoundsSection() {
+  const on = useSyncExternalStore(
+    (cb) => {
+      window.addEventListener(SOUNDS_EVENT, cb);
+      window.addEventListener("storage", cb);
+      return () => {
+        window.removeEventListener(SOUNDS_EVENT, cb);
+        window.removeEventListener("storage", cb);
+      };
+    },
+    soundsEnabled,
+    () => true,
+  );
+  return (
+    <Card id="sonidos" nav="Sonidos" title="Sonidos">
+      <label className="flex items-center justify-between gap-4">
+        <span>
+          <span className="block font-medium">Sonidos de la interfaz</span>
+          <span className="text-sm text-muted-foreground">Un sonido corto y suave al tocar y al confirmar acciones, como dar me gusta, guardar o compartir. Se recuerda en este dispositivo.</span>
+        </span>
+        <Switch checked={on} onCheckedChange={setSoundsEnabled} />
+      </label>
     </Card>
   );
 }
@@ -527,12 +610,15 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <h1 className="font-display text-5xl tracking-tight">Ajustes</h1>
+      <SettingsNav />
       <ProfileSection username={username} />
       <AccountSection />
       <RequestsSection />
       <GroupsSection username={username} />
       <SecuritySection />
       <PasskeysSection />
+      <SearchSection />
+      <SoundsSection />
       <PrivacySection />
       <DangerSection />
     </div>

@@ -1,11 +1,12 @@
 "use client";
 
+import { play as playSound } from "@/lib/sounds";
 import { fadeImg } from "@/lib/fade-img";
 import Link from "next/link";
 import { lazyPart } from "@/lib/lazy-part";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BookmarkIcon, HeartIcon, MessageCircleIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, Trash2Icon, FlagIcon, PencilIcon, Loader2Icon, LockIcon } from "lucide-react";
+import { BookmarkIcon, HeartIcon, Repeat2Icon, MessageCircleIcon, MoreHorizontalIcon, PauseIcon, PlayIcon, Trash2Icon, FlagIcon, PencilIcon, Loader2Icon, LockIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import type { PostView } from "@/lib/types";
@@ -15,7 +16,7 @@ import { EmbedPlayer } from "./embed-player";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "@/components/app/user-avatar";
-import { fullDate, timeAgo } from "@/lib/time";
+import { fullDate, postTime } from "@/lib/time";
 import { PostText } from "./post-text";
 import { PostMedia } from "./post-media";
 import { cardLook, DEFAULT_STYLE, TEXT_CLASS } from "./post-look";
@@ -32,6 +33,8 @@ const EditPostDialog = lazyPart(() => import("./edit-post-dialog").then((m) => m
  * Tarjeta de publicación del muro (masonry), con el estilo que eligió quien
  * publica. Con `preview` es solo una vista previa: no se puede interactuar.
  */
+type Kind = "like" | "save" | "repost";
+
 export function PostCard({
   post: initial,
   queue,
@@ -70,7 +73,7 @@ export function PostCard({
   const embedUrl = mode === "embed" ? (post.source?.embedUrl ?? null) : null;
 
   /**
-   * Me gusta y guardar: la pantalla cambia al instante, pero al servidor va una
+   * Me gusta, guardar y repost: la pantalla cambia al instante, pero al servidor va una
    * sola petición a la vez y al final se envía la ÚLTIMA intención. Antes cada
    * toque lanzaba su petición: con toques rápidos llegaban desordenadas y la
    * pantalla acababa distinta del servidor (estrés del front v3.6).
@@ -78,22 +81,30 @@ export function PostCard({
   const sync = useRef({
     like: { desired: initial.viewer.liked, confirmed: initial.viewer.liked, busy: false },
     save: { desired: initial.viewer.saved, confirmed: initial.viewer.saved, busy: false },
+    repost: { desired: initial.viewer.reposted, confirmed: initial.viewer.reposted, busy: false },
   });
-  const show = (kind: "like" | "save", on: boolean) =>
+  const FLAG = { like: "liked", save: "saved", repost: "reposted" } as const;
+  const show = (kind: Kind, on: boolean) =>
     setPost((p) => {
-      const was = kind === "like" ? p.viewer.liked : p.viewer.saved;
-      if (was === on) return p;
+      if (p.viewer[FLAG[kind]] === on) return p;
+      const d = on ? 1 : -1;
       return {
         ...p,
-        viewer: { ...p.viewer, [kind === "like" ? "liked" : "saved"]: on },
-        stats: kind === "like" ? { ...p.stats, likes: Math.max(0, p.stats.likes + (on ? 1 : -1)) } : p.stats,
+        viewer: { ...p.viewer, [FLAG[kind]]: on },
+        stats:
+          kind === "like"
+            ? { ...p.stats, likes: Math.max(0, p.stats.likes + d) }
+            : kind === "repost"
+              ? { ...p.stats, reposts: Math.max(0, p.stats.reposts + d) }
+              : p.stats,
       };
     });
 
-  async function toggle(kind: "like" | "save") {
+  async function toggle(kind: Kind) {
     const st = sync.current[kind];
     st.desired = !st.desired;
     show(kind, st.desired);
+    playSound(st.desired ? kind : "undo");
     if (st.busy) return; // la petición en curso enviará después la última intención
     st.busy = true;
     try {
@@ -101,6 +112,8 @@ export function PostCard({
         const want = st.desired;
         await api(`/api/posts/${post.id}/${kind}`, { method: want ? "POST" : "DELETE" });
         st.confirmed = want;
+        // La pestaña «Reposts» del perfil se pone al día
+        if (kind === "repost") void qc.invalidateQueries({ queryKey: ["user-reposts"] });
       }
     } catch (e) {
       st.desired = st.confirmed;
@@ -198,7 +211,7 @@ export function PostCard({
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           {!preview && (
             <time dateTime={post.createdAt} title={fullDate(post.createdAt)} suppressHydrationWarning className={`block text-xs ${onImage ? "text-white/55" : "text-[var(--card-muted)] opacity-80"}`}>
-              {timeAgo(post.createdAt)}
+              {postTime(post.createdAt)}
             </time>
           )}
           {onlyMe && (
@@ -324,6 +337,7 @@ export function PostCard({
             <span className="truncate">{post.author.displayName}</span>
           </Link>
           <button
+            data-sound
             onClick={() => {
               if (!post.viewer.liked) setPops((n) => n + 1);
               void toggle("like");
@@ -343,7 +357,21 @@ export function PostCard({
             <MessageCircleIcon className="size-4" />
             {post.stats.comments}
           </Link>
+          {(post.viewer.canRepost || post.viewer.reposted) && (
+            <button
+              data-sound
+              onClick={() => void toggle("repost")}
+              aria-pressed={post.viewer.reposted}
+              aria-label={post.viewer.reposted ? `Quitar de tus reposts (${post.stats.reposts})` : `Compartir en tu perfil (${post.stats.reposts})`}
+              title={post.viewer.reposted ? "Quitar de tus reposts" : "Compartir en tu perfil"}
+              className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.reposted ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
+            >
+              <Repeat2Icon className={`size-4 ${post.viewer.reposted ? "stroke-[2.6]" : ""}`} />
+              {post.stats.reposts > 0 && post.stats.reposts}
+            </button>
+          )}
           <button
+            data-sound
             onClick={() => void toggle("save")}
             aria-pressed={post.viewer.saved}
             aria-label="Guardar"

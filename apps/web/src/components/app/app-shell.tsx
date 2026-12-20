@@ -52,6 +52,7 @@ function TourLauncher() {
   if (!open || !me) return null;
   return (
     <Tour
+      username={me.username}
       onClose={(seen) => {
         setOpen(false);
         if (!seen || !me.tourPending) return;

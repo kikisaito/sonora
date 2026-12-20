@@ -2,6 +2,23 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.12.0] — 2026-12-20
+
+### Añadido
+- Reposts: comparte en tu perfil la publicación pública de otra persona con el botón de repost (en el muro, en la publicación y en Explorar). Aparece en la nueva pestaña «Reposts» del perfil y la autora recibe un aviso. Solo publicaciones públicas de otras personas; quien mira solo ve lo que puede ver y nada de una cuenta privada que no sigue. Entra en la exportación de datos.
+- Sonidos de la interfaz: un sonido corto y suave al tocar y al confirmar acciones (me gusta, guardar, compartir, publicar, enviar un comentario, errores). Se apagan en Ajustes, sección «Sonidos».
+- Búsqueda personalizable: elige qué te sugiere la barra (personas, canciones, artistas, #hashtags) y si recuerda tus búsquedas; también se borra el historial. Desde Ajustes o con «Personalizar búsqueda» en la propia barra.
+- Ajustes con índice: una barra pegada con cada sección que te lleva a ella con un toque y marca dónde estás (en el móvil se desliza de lado).
+
+### Cambiado
+- Las publicaciones muestran la hora: «hoy, 2:32 p. m.», «ayer, 9:10 a. m.», «3 dic, 2:32 p. m.».
+- Notificaciones renovadas (web y móvil): agrupadas por fecha (nuevas, hoy, ayer, esta semana…), filtros por tipo, un icono del tipo sobre cada foto, el comentario como cita y las nuevas marcadas.
+- Panel de moderación: confirmación propia con nota (en rojo lo que borra o suspende) en lugar del aviso del navegador, pestañas con cuántos reportes y solicitudes ARCO quedan (y en la dirección), filtro de reportes por motivo, registro de auditoría en palabras y legible en el móvil, y días que quedan para cada solicitud ARCO (resolver exige escribir la respuesta).
+- El tutorial lleva a tu perfil en el paso del Space y enfoca la pestaña «Space».
+
+### Corregido
+- Al abrir una publicación del perfil y volver, el perfil saltaba al Space: ahora se queda en la pestaña en la que estabas.
+
 ## [3.11.0] — 2026-12-19
 
 Movimiento más suave y cuarta ronda de estrés: [docs/RENDIMIENTO_Y_ESTRES.md](docs/RENDIMIENTO_Y_ESTRES.md#cuarta-ronda-v311-19-de-diciembre-de-2026).
