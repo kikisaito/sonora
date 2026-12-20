@@ -289,6 +289,7 @@ Niveles de acceso: `public` (sin sesión), `session` (con sesión, aunque falte 
 | `POST /api/account/reactivate` | sesión de Better Auth | users |
 | `GET /api/feed/explore` (`?genre`) · `/following` · `/for-you` (`?session`) | user | feed |
 | `GET /api/search?q&types` · `GET /api/catalog/search?q` | user | search, catalog |
+| `GET /api/catalog/discover` | user | catalog (éxitos de Deezer para rellenar Explorar; caché de 1 h compartida, límite `catalog.chart`, sin preview, con `providerUrl` para la atribución) |
 | `POST /api/posts` (multipart: `data` JSON + `image`) | user | posts |
 | `GET` · `PATCH` · `DELETE /api/posts/[id]` · `POST …/restore` | user | posts |
 | `POST` · `DELETE /api/posts/[id]/like` · `/save` · `/repost` · `GET …/likers` | user | interactions |

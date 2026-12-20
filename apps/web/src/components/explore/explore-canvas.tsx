@@ -2,20 +2,27 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MinusIcon, PlusIcon, LocateFixedIcon } from "lucide-react";
-import type { PostView } from "@/lib/types";
+import type { DiscoverTrack, PostView } from "@/lib/types";
 import { cover, isCover } from "@/lib/cover";
 
 /**
  * Lienzo infinito para explorar (referencia: apps de inspiración visual).
- * - Se arrastra en cualquier dirección, con inercia; rueda = moverse,
- *   Ctrl/pellizco = zoom. Flechas del teclado para moverse.
- * - Las fichas forman columnas de alturas al azar; el orden de los posts se
- *   baraja por columna con una semilla nueva en cada visita, así que no hay
- *   diagonales ni patrones. Dentro de una visita, cada posición del mundo
- *   muestra siempre el mismo post (al volver a pasar por ahí no cambia).
- * - Solo se dibujan las fichas visibles (virtualización).
- * - onSettle(post) se llama cuando el lienzo se queda quieto, con el post más
- *   cercano al centro: es lo que usa el «modo sonido».
+ * - Se arrastra en cualquier dirección, con inercia (independiente de los fps);
+ *   rueda = moverse, Ctrl/pellizco = zoom. Teclado: flechas para moverse, + y -
+ *   para el zoom, Inicio para volver al centro y Enter para abrir la ficha del
+ *   centro (que se marca al usar el teclado).
+ * - Las fichas forman columnas de alturas al azar; el orden se baraja por
+ *   columna con una semilla por visita. Cada posición del mundo muestra siempre
+ *   lo mismo. Una ficha evita repetir la portada de sus vecinas (arriba, abajo y
+ *   a la izquierda): con pocas publicaciones el lienzo ya no parece un eco.
+ * - Solo se dibujan las fichas visibles, más un margen extra hacia donde te
+ *   mueves (se cargan antes de llegar y no aparecen huecos).
+ * - Mientras se mueve, sin sombras ni transiciones (data-moving): más fluido en
+ *   móviles lentos.
+ * - Al pasar el cursor (o al mantener pulsado en el móvil) se ve título y
+ *   artista; la ficha que suena lleva una onda.
+ * - La cámara y la semilla se guardan en la sesión (`storageKey`): al volver a
+ *   Explorar estás en el mismo sitio, con el mismo zoom y el mismo reparto.
  */
 
 const TILE_W = 232;
@@ -27,6 +34,26 @@ const MIN_RATIO = 0.74;
 const MAX_RATIO = 1.36;
 const MIN_ZOOM = 0.42;
 const MAX_ZOOM = 2.2;
+/** Columnas que se deciden juntas para no repetir portadas (ver `pick`). */
+const BAND = 16;
+/** Filas de una columna que se deciden de arriba abajo juntas. */
+const ROW_BAND = 12;
+/** Mantener pulsado (sin moverse) en el móvil: se ve la información de la ficha. */
+const PEEK_MS = 420;
+
+/** Lo que puede ir en una ficha: una publicación o un éxito del proveedor. */
+export type ExploreItem = { kind: "post"; post: PostView } | { kind: "track"; track: DiscoverTrack };
+
+function itemImage(it: ExploreItem): string | null {
+  return it.kind === "post" ? it.post.imageUrl : it.track.coverUrl;
+}
+function itemKey(it: ExploreItem): string {
+  return it.kind === "post" ? it.post.id : `t:${it.track.provider}:${it.track.providerTrackId}`;
+}
+/** Dos fichas «se ven igual» si tienen la misma portada (o son lo mismo). */
+function lookKey(it: ExploreItem): string {
+  return itemImage(it) ?? itemKey(it);
+}
 
 interface Camera {
   x: number; // desplazamiento en píxeles de pantalla
@@ -45,7 +72,7 @@ interface Tile {
   x: number;
   y: number;
   h: number;
-  post: PostView;
+  item: ExploreItem;
 }
 
 /** Entero pseudoaleatorio estable a partir de dos enteros. */
@@ -55,11 +82,15 @@ function mix(a: number, b: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+interface Column {
+  heights: number[];
+  prefix: number[];
+  total: number;
+  offset: number;
+}
+
 /** Alturas de un ciclo de la columna c (al azar según la semilla) y su altura total. */
-function columnCycle(
-  c: number,
-  seed: number,
-): { heights: number[]; prefix: number[]; total: number; offset: number } {
+function columnCycle(c: number, seed: number): Column {
   const heights: number[] = [];
   const prefix: number[] = [];
   let acc = 0;
@@ -84,18 +115,11 @@ function shuffled(n: number, seed: number): number[] {
 }
 
 /**
- * Post de la fila `row` de la columna `c`: cada columna recorre los posts en
- * bloques de n, cada bloque barajado por separado. Así un post no se repite en
- * su columna hasta pasar por todos, y al unir dos bloques se evita que el mismo
- * quede pegado.
+ * Elemento «crudo» de la fila `row` de la columna `c`: cada columna recorre la
+ * lista en bloques de n, cada bloque barajado por separado (no se repite en su
+ * columna hasta pasar por todos).
  */
-function postIndex(
-  c: number,
-  row: number,
-  n: number,
-  seed: number,
-  cache: Map<string, number[]>,
-): number {
+function rawIndex(c: number, row: number, n: number, seed: number, cache: Map<string, number[]>): number {
   if (n === 1) return 0;
   const block = Math.floor(row / n);
   const perm = (b: number) => {
@@ -117,46 +141,78 @@ function postIndex(
   return cur[pos]!;
 }
 
+/** Filas de la columna c que tocan el tramo vertical [y0, y1] del mundo. */
+function rowsIn(col: Column, y0: number, y1: number): { row: number; y: number; h: number }[] {
+  const out: { row: number; y: number; h: number }[] = [];
+  for (let cy = Math.floor((y0 - col.offset) / col.total); ; cy++) {
+    const base = col.offset + cy * col.total;
+    if (base > y1) break;
+    for (let k = 0; k < CYCLE; k++) {
+      const ty = base + col.prefix[k]!;
+      const th = col.heights[k]!;
+      if (ty + th < y0 || ty > y1) continue;
+      out.push({ row: cy * CYCLE + k, y: ty, h: th });
+    }
+  }
+  return out;
+}
+
+/** Lo ya decidido por posición, por lista y semilla (no se recalcula al arrastrar). */
+const PICKS = new WeakMap<ExploreItem[], Map<number, Map<string, number>>>();
+function pickCache(items: ExploreItem[], seed: number): Map<string, number> {
+  let bySeed = PICKS.get(items);
+  if (!bySeed) PICKS.set(items, (bySeed = new Map()));
+  let m = bySeed.get(seed);
+  if (!m) bySeed.set(seed, (m = new Map()));
+  // Un tope por si alguien recorre kilómetros de lienzo
+  if (m.size > 50_000) m.clear();
+  return m;
+}
+
 export function ExploreCanvas({
-  posts,
-  activeId,
+  items,
+  activeKey,
+  playing,
+  storageKey,
   onOpen,
   onSettle,
 }: {
-  posts: PostView[];
-  activeId: string | null;
-  onOpen: (post: PostView) => void;
-  onSettle?: (post: PostView) => void;
+  items: ExploreItem[];
+  /** La ficha que suena (modo sonido). */
+  activeKey: string | null;
+  playing: boolean;
+  /** Dónde se guarda la cámara en la sesión (cambia con el filtro de género). */
+  storageKey: string;
+  onOpen: (item: ExploreItem) => void;
+  onSettle?: (item: ExploreItem) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  // Semilla nueva en cada visita: el reparto cambia cada vez que entras a Explorar
-  const [seed] = useState(
-    () => crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1,
-  );
+  const saved = useMemo(() => readSaved(storageKey), [storageKey]);
+  // Semilla por visita (o la guardada: al volver, el mismo reparto)
+  const [seed] = useState(() => saved?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]! >>> 1);
   const [size, setSize] = useState({ w: 1200, h: 800 });
-  const [cam, setCam] = useState<Camera>({ x: 0, y: 0, z: 1 });
+  const [cam, setCam] = useState<Camera>(() => saved?.cam ?? { x: 0, y: 0, z: 1 });
   const camRef = useRef(cam);
   useEffect(() => {
     camRef.current = cam;
   }, [cam]);
-  const drag = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    moved: number;
-    t: number;
-    vx: number;
-    vy: number;
-  } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; moved: number; t: number; vx: number; vy: number; touch: boolean } | null>(null);
   const pinch = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchDist = useRef<number | null>(null);
   const inertia = useRef<number | null>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [hint, setHint] = useState(true);
-  /** Ficha que quedó en el centro al pararse (la que suena en modo sonido). */
+  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hint, setHint] = useState(!saved);
+  const [moving, setMoving] = useState(false);
+  /** Dirección del último movimiento (para cargar antes hacia allí). */
+  const [dir, setDir] = useState({ x: 0, y: 0 });
+  /** Ficha mantenida pulsada en el móvil (muestra su información). */
+  const [peek, setPeek] = useState<string | null>(null);
+  /** Ficha del centro marcada al moverse con el teclado (Enter la abre). */
+  const [kbdKey, setKbdKey] = useState<string | null>(null);
   const [settledKey, setSettledKey] = useState<string | null>(null);
 
-  // Tamaño del lienzo y cámara inicial centrada
+  // Tamaño del lienzo; la cámara inicial se centra (salvo que se restaure la guardada)
   useEffect(() => {
     const el = host.current;
     if (!el) return;
@@ -165,53 +221,96 @@ export function ExploreCanvas({
       setSize({ w: r.width, h: r.height });
     });
     ro.observe(el);
-    const r = el.getBoundingClientRect();
-    setCam(home(r.width, r.height));
+    if (!saved) {
+      const r = el.getBoundingClientRect();
+      setCam(home(r.width, r.height));
+    }
     return () => ro.disconnect();
-  }, []);
+  }, [saved]);
+
+  // Guardar cámara y semilla en la sesión (al moverse, con calma, y al salir)
+  useEffect(() => {
+    const t = setTimeout(() => writeSaved(storageKey, { cam, seed }), 250);
+    return () => clearTimeout(t);
+  }, [cam, seed, storageKey]);
 
   const tiles = useMemo<Tile[]>(() => {
-    if (!posts.length) return [];
+    const n = items.length;
+    if (!n) return [];
     const perms = new Map<string, number[]>();
+    const cols = new Map<number, Column>();
+    const col = (c: number) => {
+      let v = cols.get(c);
+      if (!v) cols.set(c, (v = columnCycle(c, seed)));
+      return v;
+    };
     const { x, y, z, w, h } = { ...cam, ...size };
-    const left = -x / z - PITCH;
-    const right = (w - x) / z + PITCH;
-    const top = -y / z - 400;
-    const bottom = (h - y) / z + 400;
+    // Margen: media pantalla siempre y una pantalla más hacia donde te mueves
+    const mx = w / z;
+    const my = h / z;
+    const left = -x / z - PITCH - (dir.x > 0 ? mx : mx * 0.15);
+    const right = (w - x) / z + PITCH + (dir.x < 0 ? mx : mx * 0.15);
+    const top = -y / z - 300 - (dir.y > 0 ? my : my * 0.2);
+    const bottom = (h - y) / z + 300 + (dir.y < 0 ? my : my * 0.2);
+    /**
+     * Elemento de una posición, evitando repetir la portada de las vecinas:
+     * ±2 filas en su columna y las dos columnas de la izquierda. Las columnas se
+     * deciden de izquierda a derecha en franjas de BAND columnas, mirando el valor
+     * FINAL de las de la izquierda (exacto dentro de la franja). Depende solo de
+     * la posición en el mundo, así que es estable al moverse, y se guarda entre
+     * pintados (no se recalcula al arrastrar).
+     */
+    const cache = pickCache(items, seed);
+    const pick = (c: number, row: number, y: number, h: number): number => {
+      const mk = `${c}:${row}`;
+      const hit = cache.get(mk);
+      if (hit !== undefined) return hit;
+      let idx = rawIndex(c, row, n, seed, perms);
+      if (n > 3) {
+        const near = new Set<string>();
+        // En su columna: las de arriba ya decididas (de arriba abajo, en tramos de
+        // ROW_BAND filas) y las de abajo «crudas» (cuando les toque, mirarán esta)
+        const cc = col(c);
+        for (const dr of [-2, -1]) {
+          const rr = row + dr;
+          if (Math.floor(rr / ROW_BAND) !== Math.floor(row / ROW_BAND)) {
+            near.add(lookKey(items[rawIndex(c, rr, n, seed, perms)]!));
+            continue;
+          }
+          const cy = Math.floor(rr / CYCLE);
+          const k = rr - cy * CYCLE;
+          near.add(lookKey(items[pick(c, rr, cc.offset + cy * cc.total + cc.prefix[k]!, cc.heights[k]!)]!));
+        }
+        for (const dr of [1, 2]) near.add(lookKey(items[rawIndex(c, row + dr, n, seed, perms)]!));
+        const band = Math.floor(c / BAND) * BAND;
+        for (const dc of [1, 2]) {
+          const lc = c - dc;
+          for (const l of rowsIn(col(lc), y - 260, y + h + 260))
+            near.add(lookKey(items[lc >= band ? pick(lc, l.row, l.y, l.h) : rawIndex(lc, l.row, n, seed, perms)]!));
+        }
+        for (let k = 0; k < Math.min(n, 12) && near.has(lookKey(items[idx]!)); k++) idx = (idx + 1 + (mix(c, row) % 3)) % n;
+      }
+      cache.set(mk, idx);
+      return idx;
+    };
     const out: Tile[] = [];
     for (let c = Math.floor(left / PITCH); c <= Math.ceil(right / PITCH); c++) {
-      const col = columnCycle(c, seed);
-      const startCycle = Math.floor((top - col.offset) / col.total);
-      for (let cy = startCycle; ; cy++) {
-        const base = col.offset + cy * col.total;
-        if (base > bottom) break;
-        for (let k = 0; k < CYCLE; k++) {
-          const ty = base + col.prefix[k]!;
-          const th = col.heights[k]!;
-          if (ty + th < top || ty > bottom) continue;
-          const row = cy * CYCLE + k;
-          const idx = postIndex(c, row, posts.length, seed, perms);
-          out.push({
-            key: `${c}:${cy}:${k}`,
-            x: c * PITCH,
-            y: ty,
-            h: th,
-            post: posts[idx]!,
-          });
-        }
+      for (const r of rowsIn(col(c), top, bottom)) {
+        out.push({ key: `${c}:${r.row}`, x: c * PITCH, y: r.y, h: r.h, item: items[pick(c, r.row, r.y, r.h)]! });
       }
     }
     return out;
-  }, [cam, size, posts, seed]);
+  }, [cam, size, items, seed, dir]);
 
-  /** Ficha más cercana al centro de la pantalla. */
-  const centerTile = useCallback((): Tile | null => {
+  /** Ficha más cercana al centro de la pantalla (si `onlyPosts`, solo publicaciones: las que pueden sonar). */
+  const centerTile = useCallback((onlyPosts = false): Tile | null => {
     const { x, y, z } = camRef.current;
     const cx = (size.w / 2 - x) / z;
     const cy = (size.h / 2 - y) / z;
     let best: Tile | null = null;
     let bestD = Infinity;
     for (const t of tiles) {
+      if (onlyPosts && t.item.kind !== "post") continue;
       const d = Math.hypot(t.x + TILE_W / 2 - cx, t.y + t.h / 2 - cy);
       if (d < bestD) {
         bestD = d;
@@ -223,13 +322,15 @@ export function ExploreCanvas({
 
   // «Quieto» = 450 ms sin movimiento
   useEffect(() => {
-    if (!onSettle) return;
     if (settleTimer.current) clearTimeout(settleTimer.current);
     settleTimer.current = setTimeout(() => {
-      const t = centerTile();
+      setMoving(false);
+      if (!onSettle) return;
+      // Modo sonido: suena la publicación más cercana (los éxitos del proveedor no suenan en el lienzo)
+      const t = centerTile(true);
       if (t) {
         setSettledKey(t.key);
-        onSettle(t.post);
+        onSettle(t.item);
       }
     }, 450);
     return () => {
@@ -242,6 +343,12 @@ export function ExploreCanvas({
     inertia.current = null;
   };
 
+  const move = useCallback((dx: number, dy: number) => {
+    setMoving(true);
+    if (Math.abs(dx) + Math.abs(dy) > 2) setDir({ x: Math.sign(Math.round(dx)), y: Math.sign(Math.round(dy)) });
+    setCam((c) => ({ ...c, x: c.x + dx, y: c.y + dy }));
+  }, []);
+
   const zoomAt = useCallback((factor: number, px: number, py: number) => {
     setCam((c) => {
       const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, c.z * factor));
@@ -250,19 +357,20 @@ export function ExploreCanvas({
     });
   }, []);
 
+  const tileUnder = (cx: number, cy: number) =>
+    (document.elementFromPoint(cx, cy) as HTMLElement | null)?.closest<HTMLElement>("[data-tile]")?.dataset.tile ?? null;
+
   function onPointerDown(e: React.PointerEvent) {
     stopInertia();
+    setKbdKey(null);
     pinch.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch.current.size === 1) {
-      drag.current = {
-        id: e.pointerId,
-        x: e.clientX,
-        y: e.clientY,
-        moved: 0,
-        t: performance.now(),
-        vx: 0,
-        vy: 0,
-      };
+      drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, t: performance.now(), vx: 0, vy: 0, touch: e.pointerType !== "mouse" };
+      // Mantener pulsado sin moverse (móvil): ver título y artista
+      if (e.pointerType !== "mouse") {
+        const key = tileUnder(e.clientX, e.clientY);
+        peekTimer.current = setTimeout(() => key && setPeek(key), PEEK_MS);
+      }
     } else {
       drag.current = null;
       pinchDist.current = null;
@@ -271,18 +379,14 @@ export function ExploreCanvas({
   }
 
   function onPointerMove(e: React.PointerEvent) {
-    if (pinch.current.has(e.pointerId))
-      pinch.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.current.has(e.pointerId)) pinch.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch.current.size === 2) {
       const [a, b] = [...pinch.current.values()];
       const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
       if (pinchDist.current) {
         const rect = host.current!.getBoundingClientRect();
-        zoomAt(
-          d / pinchDist.current,
-          (a!.x + b!.x) / 2 - rect.left,
-          (a!.y + b!.y) / 2 - rect.top,
-        );
+        setMoving(true);
+        zoomAt(d / pinchDist.current, (a!.x + b!.x) / 2 - rect.left, (a!.y + b!.y) / 2 - rect.top);
       }
       pinchDist.current = d;
       return;
@@ -293,39 +397,56 @@ export function ExploreCanvas({
     const dy = e.clientY - d.y;
     const now = performance.now();
     const dt = Math.max(1, now - d.t);
-    d.vx = dx / dt;
-    d.vy = dy / dt;
+    // Velocidad suavizada: un evento suelto no decide la inercia
+    d.vx = d.vx * 0.6 + (dx / dt) * 0.4;
+    d.vy = d.vy * 0.6 + (dy / dt) * 0.4;
     d.x = e.clientX;
     d.y = e.clientY;
     d.t = now;
     d.moved += Math.abs(dx) + Math.abs(dy);
+    if (d.moved > 6 && peekTimer.current) {
+      clearTimeout(peekTimer.current);
+      peekTimer.current = null;
+      setPeek(null);
+    }
     if (d.moved > 4 && hint) setHint(false);
-    setCam((c) => ({ ...c, x: c.x + dx, y: c.y + dy }));
+    move(dx, dy);
   }
 
   function onPointerUp(e: React.PointerEvent) {
     pinch.current.delete(e.pointerId);
     if (pinch.current.size < 2) pinchDist.current = null;
+    if (peekTimer.current) clearTimeout(peekTimer.current);
+    peekTimer.current = null;
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
-    if (d.moved < 6) {
-      // Fue un toque: abrir la ficha bajo el dedo
-      const id = (
-        document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
-      )?.closest<HTMLElement>("[data-tile]")?.dataset.tile;
-      const t = tiles.find((x) => x.key === id);
-      if (t) onOpen(t.post);
+    if (peek) {
+      // Fue «mantener pulsado»: solo mirar, no abrir
+      setPeek(null);
       return;
     }
-    // Inercia
-    let vx = d.vx * 16;
-    let vy = d.vy * 16;
-    const step = () => {
-      vx *= 0.93;
-      vy *= 0.93;
-      if (Math.abs(vx) < 0.3 && Math.abs(vy) < 0.3) return stopInertia();
-      setCam((c) => ({ ...c, x: c.x + vx, y: c.y + vy }));
+    if (d.moved < 6) {
+      // Fue un toque: abrir la ficha bajo el dedo
+      const id = tileUnder(e.clientX, e.clientY);
+      const t = tiles.find((x) => x.key === id);
+      if (t) onOpen(t.item);
+      return;
+    }
+    // Si el dedo se paró antes de soltar, no hay inercia
+    if (performance.now() - d.t > 90) return;
+    // Inercia que frena igual a 60 o a 120 fps
+    let vx = Math.max(-4, Math.min(4, d.vx));
+    let vy = Math.max(-4, Math.min(4, d.vy));
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(48, now - last);
+      last = now;
+      const decay = Math.pow(0.94, dt / 16.67);
+      vx *= decay;
+      vy *= decay;
+      if (Math.abs(vx) < 0.02 && Math.abs(vy) < 0.02) return stopInertia();
+      move(vx * dt, vy * dt);
       inertia.current = requestAnimationFrame(step);
     };
     inertia.current = requestAnimationFrame(step);
@@ -341,21 +462,18 @@ export function ExploreCanvas({
       setHint(false);
       if (e.ctrlKey || e.metaKey) {
         const rect = el.getBoundingClientRect();
-        zoomAt(
-          Math.exp(-e.deltaY * 0.0025),
-          e.clientX - rect.left,
-          e.clientY - rect.top,
-        );
+        setMoving(true);
+        zoomAt(Math.exp(-e.deltaY * 0.0025), e.clientX - rect.left, e.clientY - rect.top);
       } else {
-        setCam((c) => ({ ...c, x: c.x - e.deltaX, y: c.y - e.deltaY }));
+        move(-e.deltaX, -e.deltaY);
       }
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [zoomAt]);
+  }, [zoomAt, move]);
 
   function onKeyDown(e: React.KeyboardEvent) {
-    const step = 120;
+    const step = 160;
     const moves: Record<string, [number, number]> = {
       ArrowLeft: [step, 0],
       ArrowRight: [-step, 0],
@@ -365,101 +483,146 @@ export function ExploreCanvas({
     const m = moves[e.key];
     if (m) {
       e.preventDefault();
-      setCam((c) => ({ ...c, x: c.x + m[0], y: c.y + m[1] }));
-    } else if (e.key === "+" || e.key === "=")
-      zoomAt(1.2, size.w / 2, size.h / 2);
+      setHint(false);
+      move(m[0], m[1]);
+      // Tras moverse, se marca la ficha del centro (Enter la abre)
+      requestAnimationFrame(() => setKbdKey(centerTile()?.key ?? null));
+    } else if (e.key === "Enter" || e.key === " ") {
+      const t = tiles.find((x) => x.key === kbdKey) ?? centerTile();
+      if (t) {
+        e.preventDefault();
+        onOpen(t.item);
+      }
+    } else if (e.key === "+" || e.key === "=") zoomAt(1.2, size.w / 2, size.h / 2);
     else if (e.key === "-") zoomAt(1 / 1.2, size.w / 2, size.h / 2);
+    else if (e.key === "Home") {
+      e.preventDefault();
+      setCam(home(size.w, size.h));
+    }
   }
+
+  const kbdTile = kbdKey ? tiles.find((t) => t.key === kbdKey) : null;
 
   return (
     <div
       ref={host}
       role="application"
-      aria-label="Lienzo para explorar música. Arrastra o usa las flechas para moverte."
+      aria-label="Lienzo para explorar música. Flechas para moverte, Enter para abrir la ficha del centro, más y menos para el zoom. Para recorrerlo con lector de pantalla, usa la vista de lista."
+      aria-describedby={kbdTile ? "explorar-centro" : undefined}
       tabIndex={0}
+      data-moving={moving || undefined}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      className="relative h-full w-full cursor-grab touch-none select-none overflow-hidden outline-none active:cursor-grabbing"
+      onContextMenu={(e) => peek && e.preventDefault()}
+      className="explore-canvas relative h-full w-full cursor-grab touch-none select-none overflow-hidden outline-none active:cursor-grabbing"
     >
-      <div
-        className="absolute left-0 top-0 origin-top-left will-change-transform"
-        style={{
-          transform: `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.z})`,
-        }}
-      >
+      {kbdTile && (
+        <p id="explorar-centro" className="sr-only" aria-live="polite">
+          En el centro: {kbdTile.item.kind === "post" ? kbdTile.item.post.song.title : kbdTile.item.track.title}. Pulsa Enter para abrir.
+        </p>
+      )}
+      <div className="absolute left-0 top-0 origin-top-left will-change-transform" style={{ transform: `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.z})` }}>
         {tiles.map((t, i) => {
-          const active = t.post.id === activeId && t.key === settledKey;
+          const it = t.item;
+          const img = itemImage(it);
+          const title = it.kind === "post" ? it.post.song.title : it.track.title;
+          const artists = it.kind === "post" ? it.post.song.artists.map((a) => a.name).join(", ") : it.track.artistNames.join(", ");
+          const sounding = it.kind === "post" && itemKey(it) === activeKey && t.key === settledKey;
+          const focused = t.key === kbdKey;
+          const peeking = t.key === peek;
           return (
             <div
               key={t.key}
               data-tile={t.key}
-              className={`group absolute overflow-hidden rounded-[22px] bg-white/[0.04] ring-1 transition-[box-shadow] ${active ? "ring-2 ring-white shadow-[0_0_60px_-10px_rgb(255_255_255/0.45)]" : "ring-white/10"}`}
+              data-peek={peeking || undefined}
+              className={`explore-tile group absolute overflow-hidden rounded-[22px] bg-white/[0.04] ring-1 ${sounding || focused ? "ring-2 ring-white shadow-[0_0_60px_-10px_rgb(255_255_255/0.45)]" : "ring-white/10"}`}
               style={{ left: t.x, top: t.y, width: TILE_W, height: t.h }}
             >
-              {t.post.imageUrl ? (
+              {img ? (
                 <img
-                  src={cover(t.post.imageUrl, 500)}
-                  // El navegador elige según el tamaño real en pantalla (zoom incluido)
-                  srcSet={isCover(t.post.imageUrl) ? [160, 320, 500].map((w) => `${cover(t.post.imageUrl, w)} ${w}w`).join(", ") : undefined}
+                  src={cover(img, 500)}
+                  // Según el tamaño real en pantalla (zoom y densidad incluidos):
+                  // alejado se piden portadas pequeñas, acercado las grandes
+                  srcSet={isCover(img) ? [160, 320, 500, 1000].map((w) => `${cover(img, w)} ${w}w`).join(", ") : undefined}
                   sizes={`${Math.round(TILE_W * cam.z)}px`}
                   alt=""
                   draggable={false}
                   // Las primeras fichas son lo que se ve al abrir: sin esperar
                   loading={i < 8 ? "eager" : "lazy"}
+                  decoding="async"
                   fetchPriority={i < 4 ? "high" : undefined}
                   className="pointer-events-none h-full w-full object-cover"
                 />
               ) : (
                 <div className="aurora h-full w-full" />
               )}
-              <div className="pointer-events-none absolute inset-x-2 bottom-2 rounded-xl px-3 py-2 opacity-0 transition-opacity group-hover:opacity-100 glass-strong">
-                <div className="truncate text-sm font-semibold">
-                  {t.post.song.title}
-                </div>
-                <div className="truncate text-xs text-white/65">
-                  {t.post.song.artists.map((a) => a.name).join(", ")}
-                </div>
+              {it.kind === "track" && (
+                <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white/90 backdrop-blur-sm">Éxito en Deezer</span>
+              )}
+              {sounding && playing && (
+                <span aria-hidden className="explore-wave pointer-events-none absolute right-2 top-2 flex h-7 items-end gap-[3px] rounded-full bg-black/55 px-2.5 py-1.5 backdrop-blur-sm">
+                  {[0, 1, 2, 3].map((k) => (
+                    <span key={k} className="w-[3px] rounded-full bg-white" style={{ animationDelay: `${k * 120}ms` }} />
+                  ))}
+                </span>
+              )}
+              <div className="explore-info pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3 pb-3 pt-10">
+                <div className="truncate text-sm font-semibold">{title}</div>
+                <div className="truncate text-xs text-white/70">{artists}</div>
               </div>
             </div>
           );
         })}
       </div>
 
-      {hint && posts.length > 0 && (
-        <div className="pointer-events-none absolute left-1/2 top-6 -translate-x-1/2 rounded-full px-5 py-2.5 text-sm text-white/85 glass-strong">
+      {hint && items.length > 0 && (
+        <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 rounded-full px-5 py-2.5 text-sm text-white/85 glass-strong">
           Arrastra para moverte. Toca una portada para verla.
         </div>
       )}
 
-      <div className="absolute right-4 top-4 flex flex-col gap-1 rounded-2xl p-1 glass-strong">
-        <button
-          type="button"
-          aria-label="Acercar"
-          onClick={() => zoomAt(1.25, size.w / 2, size.h / 2)}
-          className="grid size-9 place-items-center rounded-xl hover:bg-white/10"
-        >
+      <div className="absolute right-4 top-20 flex flex-col gap-1 rounded-2xl p-1 glass-strong">
+        <button type="button" aria-label="Acercar" onClick={() => zoomAt(1.25, size.w / 2, size.h / 2)} className="grid size-9 place-items-center rounded-xl hover:bg-white/10">
           <PlusIcon className="size-4" />
         </button>
-        <button
-          type="button"
-          aria-label="Alejar"
-          onClick={() => zoomAt(1 / 1.25, size.w / 2, size.h / 2)}
-          className="grid size-9 place-items-center rounded-xl hover:bg-white/10"
-        >
+        <button type="button" aria-label="Alejar" onClick={() => zoomAt(1 / 1.25, size.w / 2, size.h / 2)} className="grid size-9 place-items-center rounded-xl hover:bg-white/10">
           <MinusIcon className="size-4" />
         </button>
-        <button
-          type="button"
-          aria-label="Volver al centro"
-          onClick={() => setCam(home(size.w, size.h))}
-          className="grid size-9 place-items-center rounded-xl hover:bg-white/10"
-        >
+        <button type="button" aria-label="Volver al centro" onClick={() => setCam(home(size.w, size.h))} className="grid size-9 place-items-center rounded-xl hover:bg-white/10">
           <LocateFixedIcon className="size-4" />
         </button>
       </div>
     </div>
   );
+}
+
+// ───────────── Cámara guardada en la sesión ─────────────
+
+interface Saved {
+  cam: Camera;
+  seed: number;
+}
+
+function readSaved(key: string): Saved | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const v = JSON.parse(window.sessionStorage.getItem(key) ?? "null") as Saved | null;
+    const ok = (n: unknown) => typeof n === "number" && Number.isFinite(n);
+    // Un valor manipulado o viejo no rompe el lienzo: se descarta
+    if (!v || !ok(v.seed) || !ok(v.cam?.x) || !ok(v.cam?.y) || !ok(v.cam?.z)) return null;
+    return { seed: v.seed >>> 0, cam: { x: v.cam.x, y: v.cam.y, z: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, v.cam.z)) } };
+  } catch {
+    return null;
+  }
+}
+
+function writeSaved(key: string, s: Saved) {
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(s));
+  } catch {
+    // sin almacenamiento: no se recuerda, sin más
+  }
 }

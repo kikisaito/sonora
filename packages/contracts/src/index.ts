@@ -225,6 +225,11 @@ export interface TrackSearchResult {
   embedUrl: string | null;
 }
 
+/** GET /api/catalog/discover: éxitos del proveedor que rellenan Explorar. */
+export interface DiscoverTrack extends TrackSearchResult {
+  providerUrl: string | null;
+}
+
 /** GET /api/posts/:id/play */
 export interface Playable {
   url: string;

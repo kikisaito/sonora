@@ -37,6 +37,8 @@ export interface MusicProvider {
   search(query: string, limit: number): Promise<ProviderTrack[]>;
   /** Detalle completo. `null` si la pista no existe o ya no está disponible. */
   getTrack(providerTrackId: string): Promise<ProviderTrack | null>;
+  /** Lo más escuchado ahora en el proveedor (opcional: no todos lo ofrecen). */
+  chart?(limit: number): Promise<ProviderTrack[]>;
 }
 
 export { fetchJson, resetBreakers } from "../../../core/http-client";

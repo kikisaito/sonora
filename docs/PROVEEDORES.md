@@ -20,6 +20,7 @@ Fuentes: <https://developers.deezer.com/termsofuse> (actualizado el 27/10/2026),
 
 ## Lo que ya hace el código para reducir el riesgo
 
+- **Éxitos para Explorar** (v3.12): cuando hay pocas publicaciones, el lienzo muestra la lista pública de éxitos de Deezer (`/chart/0/tracks`, sin clave) con la etiqueta «Éxito en Deezer», sin reproducir su audio, y la ficha enlaza a la canción completa en Deezer. Se pide como mucho una vez por hora para todo Sonora.
 - **Atribución y enlace** en cada post: "Vista previa de Deezer · Escuchar en Deezer" o "Vista previa cortesía de iTunes · Escuchar en Apple Music" (Apple exige el texto "provided courtesy of iTunes").
 - **No se guarda audio**, solo la URL de la preview, que se vuelve a pedir al proveedor cuando caduca.
 - Las previews se reproducen en *streaming* desde el CDN del proveedor; nunca pasan por nuestros servidores.

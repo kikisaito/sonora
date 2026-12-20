@@ -1,19 +1,39 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2Icon, Volume2Icon, VolumeXIcon } from "lucide-react";
+import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { LayoutGridIcon, ListIcon, Loader2Icon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { useGenres, usePlayerMode } from "@/lib/hooks";
-import type { FeedPage, PostView } from "@/lib/types";
+import type { DiscoverTrack, FeedPage, PostView } from "@/lib/types";
 import { usePlayer } from "@/stores/player";
-import { ExploreCanvas } from "@/components/explore/explore-canvas";
+import { ExploreCanvas, type ExploreItem } from "@/components/explore/explore-canvas";
 import { PostSheet } from "@/components/explore/post-sheet";
+import { CatalogSheet } from "@/components/explore/catalog-sheet";
 import { SearchSuggest } from "@/components/app/search-suggest";
+import { PostCard } from "@/components/post/post-card";
+import { cover } from "@/lib/cover";
 
 /** Cuántos posts distintos se cargan para tejer el lienzo. */
 const TARGET = 150;
+/** Con menos publicaciones que esto (y sin filtro de género) se rellena con éxitos del proveedor. */
+const FILL_BELOW = 60;
+
+/** Vista elegida (lienzo o lista), en la sesión. */
+const VISTA = "sonora:explorar:vista";
+const VISTA_EVENT = "sonora:explorar:vista";
+function readVista(): "lienzo" | "lista" {
+  try {
+    return window.sessionStorage.getItem(VISTA) === "lista" ? "lista" : "lienzo";
+  } catch {
+    return "lienzo";
+  }
+}
+function subscribeVista(cb: () => void) {
+  window.addEventListener(VISTA_EVENT, cb);
+  return () => window.removeEventListener(VISTA_EVENT, cb);
+}
 
 function Explore() {
   const params = useSearchParams();
@@ -21,14 +41,27 @@ function Explore() {
   const genre = params.get("genero");
   const genres = useGenres();
   const mode = usePlayerMode();
-  const { current, play } = usePlayer();
-  const [open, setOpen] = useState<PostView | null>(null);
+  const current = usePlayer((s) => s.current);
+  const playing = usePlayer((s) => s.playing);
+  const play = usePlayer((s) => s.play);
+  const [open, setOpen] = useState<ExploreItem | null>(null);
   const [sound, setSound] = useState(false);
+  const vista = useSyncExternalStore(subscribeVista, readVista, () => "lienzo" as const);
+  const setVista = (v: "lienzo" | "lista") => {
+    try {
+      window.sessionStorage.setItem(VISTA, v);
+    } catch {
+      // sin almacenamiento: dura hasta recargar
+    }
+    window.dispatchEvent(new Event(VISTA_EVENT));
+  };
 
   const feed = useInfiniteQuery({
     queryKey: ["explore-canvas", genre],
-    // No se reordena al volver a la pestaña (al volver a entrar sí se actualiza)
+    // No se reordena al volver a la pestaña; y al volver a Explorar se reutiliza
+    // un rato, para que el lienzo guardado (posición y reparto) siga cuadrando
     refetchOnWindowFocus: false,
+    staleTime: 5 * 60_000,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) => {
       const u = new URLSearchParams({ limit: "50" });
@@ -48,10 +81,28 @@ function Explore() {
     if (feed.hasNextPage && !feed.isFetchingNextPage && posts.length < TARGET) void feed.fetchNextPage();
   }, [feed, posts.length]);
 
-  // Modo sonido: suena lo que queda en el centro al dejar de moverse
+  // Pocas publicaciones (y sin filtro): se rellena con éxitos del proveedor
+  const settled = feed.isSuccess && !feed.hasNextPage;
+  const fill = useQuery({
+    queryKey: ["explore-discover"],
+    queryFn: () => api<{ tracks: DiscoverTrack[] }>("/api/catalog/discover"),
+    enabled: settled && !genre && posts.length < FILL_BELOW,
+    staleTime: 30 * 60_000,
+  });
+  const items = useMemo<ExploreItem[]>(() => {
+    const own: ExploreItem[] = posts.map((post) => ({ kind: "post", post }));
+    if (genre || posts.length >= FILL_BELOW) return own;
+    // Las canciones que ya están publicadas no se repiten como éxito
+    const titles = new Set(posts.map((p) => p.song.title.toLowerCase()));
+    const extra: ExploreItem[] = (fill.data?.tracks ?? []).filter((t) => !titles.has(t.title.toLowerCase())).slice(0, FILL_BELOW - posts.length).map((track) => ({ kind: "track", track }));
+    return [...own, ...extra];
+  }, [posts, fill.data, genre]);
+
+  // Modo sonido: suena la publicación que queda en el centro al dejar de moverse
   const onSettle = useCallback(
-    (p: PostView) => {
-      if (sound && !open && usePlayer.getState().current?.id !== p.id) void play(p, posts);
+    (it: ExploreItem) => {
+      if (it.kind !== "post") return;
+      if (sound && !open && usePlayer.getState().current?.id !== it.post.id) void play(it.post, posts);
     },
     [sound, open, play, posts],
   );
@@ -62,22 +113,54 @@ function Explore() {
     if (!next) usePlayer.getState().audio?.pause();
   }
 
+  const setGenre = (slug: string | null) => router.replace(slug ? `/explorar?genero=${slug}` : "/explorar", { scroll: false });
+
   return (
     <div className="fixed inset-x-0 bottom-0 top-[61px] z-10">
       {feed.isPending ? (
         <div className="grid h-full place-items-center text-white/65">
           <Loader2Icon className="size-6 animate-spin" />
         </div>
-      ) : posts.length === 0 ? (
+      ) : items.length === 0 ? (
         <div className="grid h-full place-items-center p-6 text-center text-white/70">
           {genre ? "Todavía no hay publicaciones de este género. Prueba con otro." : "Todavía no hay nada que explorar. Comparte la primera canción."}
         </div>
+      ) : vista === "lista" ? (
+        <ListView posts={posts} tracks={items.flatMap((i) => (i.kind === "track" ? [i.track] : []))} onOpenTrack={(track) => setOpen({ kind: "track", track })} />
       ) : (
-        <ExploreCanvas posts={posts} activeId={sound ? (current?.id ?? null) : null} onOpen={setOpen} onSettle={sound && mode === "preview" ? onSettle : undefined} />
+        <ExploreCanvas
+          key={genre ?? "todo"}
+          items={items}
+          activeKey={sound ? (current?.id ?? null) : null}
+          playing={playing}
+          storageKey={`sonora:explorar:${genre ?? "todo"}`}
+          onOpen={setOpen}
+          onSettle={sound && mode === "preview" ? onSettle : undefined}
+        />
       )}
 
-      {/* Barra flotante: buscar, género y modo sonido */}
-      <div className="absolute inset-x-0 bottom-24 z-20 flex justify-center px-3 sm:bottom-28">
+      {/* Géneros: píldoras que se deslizan, arriba */}
+      <div className="pointer-events-none absolute inset-x-0 top-3 z-20 px-3">
+        <div role="group" aria-label="Filtrar por género" className="pointer-events-auto mx-auto flex max-w-4xl gap-1.5 overflow-x-auto rounded-full p-1.5 glass-strong [scrollbar-width:none]">
+          {[{ slug: null as string | null, name: "Todo" }, ...(genres.data ?? [])].map((g) => {
+            const on = (genre ?? null) === g.slug;
+            return (
+              <button
+                key={g.slug ?? "todo"}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setGenre(g.slug)}
+                className={`h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors duration-(--dur-base) ${on ? "bg-white text-black" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
+              >
+                {g.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Barra flotante: buscar, vista y modo sonido. Sube cuando aparece el reproductor */}
+      <div data-player={current ? "" : undefined} className="explore-bar absolute inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-3 md:bottom-6">
         <div className="flex w-full max-w-2xl items-center gap-2 rounded-full p-1.5 glass-strong">
           <SearchSuggest
             enabled
@@ -86,20 +169,16 @@ function Explore() {
             inputClassName="h-11 w-full rounded-full bg-white/[0.07] pl-10 pr-9 text-[15px] outline-none placeholder:text-white/55 focus-visible:ring-2 focus-visible:ring-white/50"
             placeholder="Busca canciones, artistas o personas"
           />
-          <select
-            aria-label="Género"
-            value={genre ?? ""}
-            onChange={(e) => router.replace(e.target.value ? `/explorar?genero=${e.target.value}` : "/explorar")}
-            className="h-11 max-w-24 rounded-full sm:max-w-36 bg-white/[0.07] px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-white/50 [&>option]:bg-neutral-900"
+          <button
+            type="button"
+            onClick={() => setVista(vista === "lista" ? "lienzo" : "lista")}
+            aria-label={vista === "lista" ? "Ver como lienzo" : "Ver como lista"}
+            title={vista === "lista" ? "Ver como lienzo" : "Ver como lista"}
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-white/[0.07] hover:bg-white/15"
           >
-            <option value="">Todo</option>
-            {genres.data?.map((g) => (
-              <option key={g.id} value={g.slug}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-          {mode === "preview" && (
+            {vista === "lista" ? <LayoutGridIcon className="size-4" /> : <ListIcon className="size-4" />}
+          </button>
+          {mode === "preview" && vista === "lienzo" && (
             <button
               type="button"
               onClick={toggleSound}
@@ -113,7 +192,48 @@ function Explore() {
         </div>
       </div>
 
-      {open && <PostSheet post={open} onClose={() => setOpen(null)} />}
+      {open?.kind === "post" && <PostSheet post={open.post} onClose={() => setOpen(null)} />}
+      {open?.kind === "track" && <CatalogSheet track={open.track} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+/**
+ * Vista de lista (accesible): las mismas publicaciones como tarjetas normales,
+ * que se recorren con el teclado y los lectores de pantalla, y los éxitos del
+ * proveedor como botones.
+ */
+function ListView({ posts, tracks, onOpenTrack }: { posts: PostView[]; tracks: DiscoverTrack[]; onOpenTrack: (t: DiscoverTrack) => void }) {
+  return (
+    <div className="h-full overflow-y-auto px-4 pb-56 pt-20">
+      <div className="mx-auto max-w-6xl">
+        <h1 className="sr-only">Explorar en lista</h1>
+        <div className="columns-[250px] gap-5">
+          {posts.map((p, i) => (
+            <PostCard key={p.id} post={p} queue={posts} priority={i < 2} appear={Math.min(i % 12, 8) * 45} />
+          ))}
+        </div>
+        {tracks.length > 0 && (
+          <section aria-labelledby="exitos" className="mt-10">
+            <h2 id="exitos" className="mb-4 font-display text-3xl">
+              Éxitos en Deezer
+            </h2>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {tracks.map((t) => (
+                <li key={t.providerTrackId}>
+                  <button type="button" onClick={() => onOpenTrack(t)} className="card-lift w-full overflow-hidden rounded-[22px] text-left ring-1 ring-white/10">
+                    {t.coverUrl ? <img src={cover(t.coverUrl, 500)} alt="" loading="lazy" className="aspect-square w-full object-cover" /> : <div className="aurora aspect-square" />}
+                    <span className="block px-3 py-2.5">
+                      <span className="block truncate text-sm font-semibold">{t.title}</span>
+                      <span className="block truncate text-xs text-white/65">{t.artistNames.join(", ")}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

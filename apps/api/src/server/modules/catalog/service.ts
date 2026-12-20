@@ -87,6 +87,48 @@ export async function searchTracks(query: string, limit = 20, viewer?: Viewer): 
   return [];
 }
 
+// ───────────────────────── Éxitos para Explorar ─────────────────────────
+
+/** Una canción de la lista de éxitos del proveedor (no está en Sonora todavía). */
+export interface DiscoverTrack extends TrackSearchResult {
+  /** La canción completa en el proveedor (atribución obligatoria, docs/PROVEEDORES.md). */
+  providerUrl: string | null;
+}
+
+const CHART_TTL_MS = 60 * 60_000;
+let chartCache: { at: number; value: Promise<DiscoverTrack[]> } | null = null;
+
+/**
+ * Éxitos del momento en Deezer para rellenar Explorar cuando hay pocas
+ * publicaciones. La lista es la misma para todo el mundo: se pide al proveedor
+ * como mucho una vez por hora y se comparte (una consulta en curso también).
+ * Sin preview (en el lienzo no suenan y las URLs firmadas caducan). Si el
+ * proveedor falla, el lienzo simplemente no se rellena.
+ */
+export async function discoverTracks(viewer: Viewer): Promise<DiscoverTrack[]> {
+  await rateLimit("catalog.chart", viewer.id);
+  if (chartCache && Date.now() - chartCache.at < CHART_TTL_MS) return chartCache.value;
+  const value = (async () => {
+    const seen = new Set<string>();
+    const tracks = (await PROVIDERS.deezer.chart?.(60)) ?? [];
+    return tracks
+      .filter((t) => t.coverUrl && !seen.has(t.providerTrackId) && seen.add(t.providerTrackId))
+      .map((t) => ({ ...toResult(t), previewUrl: null, providerUrl: t.providerUrl }));
+  })();
+  chartCache = { at: Date.now(), value };
+  try {
+    return await value;
+  } catch {
+    chartCache = null; // un fallo no se queda guardado
+    return [];
+  }
+}
+
+/** Solo para pruebas. */
+export function resetChartCache() {
+  chartCache = null;
+}
+
 // ───────────────────────── Resolución canónica ─────────────────────────
 
 export interface ResolvedTrack {

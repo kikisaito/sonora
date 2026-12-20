@@ -360,3 +360,11 @@ Fallos encontrados por las pruebas y corregidos antes de publicar:
 
 - **Índice de Ajustes**: para centrar la píldora activa se usaba `scrollIntoView`, que además movía la página entera hacia la barra pegada (la sección quedaba fuera de la vista). Ahora la barra se desplaza solo de lado. Además, las secciones de arriba que terminan de cargar empujaban la de destino: el salto la mantiene en su sitio un momento (y deja de corregir si la persona se mueve).
 - **Medición de memoria del estrés de Explorar**: contaba nodos ya desmontados que el navegador aún no había liberado (21 931, falsa fuga). Recogiendo la basura antes de medir quedan unos 1 000. El script ahora la recoge siempre.
+
+## Explorar (v3.12)
+
+Las 10 mejoras recomendadas, probadas con [scripts/estres-front/explorar.mjs](../scripts/estres-front/explorar.mjs) (13 de 13) y con el estrés de siempre (300 arrastres y 40 zooms: unas 110 fichas montadas, memoria estable). API: [tests/modules/catalog-discover.test.ts](../apps/api/tests/modules/catalog-discover.test.ts) (5 pruebas: caché compartida, URLs ajenas descartadas, proveedor caído y límite).
+
+- **Portadas repetidas cerca**: con muchas publicaciones del mismo álbum el lienzo parecía un eco. Primer intento (evitar el valor «crudo» de las vecinas): de 1 a 7 repetidas a los lados según la semilla, porque las vecinas también se habían movido. Ahora las columnas se deciden de izquierda a derecha (franjas de 16) y las filas de arriba abajo (franjas de 12) mirando el valor final, guardado por posición: 0 repetidas en la misma columna y de 0 a 1 a una o dos columnas por cada ~77 fichas, en tres semillas distintas.
+- **Modo sonido**: si la ficha del centro era un éxito de Deezer no sonaba nada; ahora suena la publicación más cercana al centro.
+- **Barra y reproductor**: hueco de 34 px en el escritorio y 18 px en el móvil (antes, en el móvil se solapaban).

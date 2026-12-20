@@ -55,6 +55,12 @@ export const deezer: MusicProvider = {
     return (body.data ?? []).filter((t) => t.readable !== false).map((t) => sanitizeTrack(toTrack(t)));
   },
 
+  /** Lista pública de éxitos de Deezer (sin clave): rellena Explorar cuando hay poco publicado. */
+  async chart(limit) {
+    const body = await fetchJson<{ data?: DzTrack[] } & DzError>(`${API}/chart/0/tracks?limit=${Math.min(Math.max(limit, 1), 100)}`, "deezer");
+    return (body.data ?? []).filter((t) => t.readable !== false).map((t) => sanitizeTrack(toTrack(t)));
+  },
+
   async getTrack(id) {
     const t = await fetchJson<DzTrack & DzError>(`${API}/track/${encodeURIComponent(id)}`, "deezer");
     if (t.error || t.readable === false || !t.preview) return null;

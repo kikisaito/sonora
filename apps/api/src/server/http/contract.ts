@@ -11,7 +11,7 @@ import type { LyricsView } from "@/server/modules/lyrics";
 import type { NewMember, StaffMetrics } from "@/server/modules/metrics";
 import type { Badge, BadgeProgress, MyBadges } from "@/server/modules/badges";
 import type * as C from "@sonora/contracts";
-import type { ArtistInfo, Playable, SongInfo, TrackSearchResult } from "../modules/catalog";
+import type { ArtistInfo, DiscoverTrack, Playable, SongInfo, TrackSearchResult } from "../modules/catalog";
 import type { CollectionItem, Discovery } from "../modules/interactions";
 import type { LogEntry, ReportItem, StaffTeam } from "../modules/moderation";
 import type { CommentView } from "../modules/comments";
@@ -47,6 +47,7 @@ export const contractChecks = [
   ok<Conforms<Jsonify<SongInfo>, C.SongInfo>>(),
   ok<Conforms<Jsonify<ArtistInfo>, C.ArtistInfo>>(),
   ok<Conforms<Jsonify<TrackSearchResult>, C.TrackSearchResult>>(),
+  ok<Conforms<Jsonify<DiscoverTrack>, C.DiscoverTrack>>(),
   ok<Conforms<Jsonify<Playable>, C.Playable>>(),
   ok<Conforms<Jsonify<CollectionItem>, C.CollectionItem>>(),
   ok<Conforms<Jsonify<Discovery>, C.Discovery>>(),

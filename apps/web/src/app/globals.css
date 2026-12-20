@@ -683,3 +683,69 @@ img[data-fade="lista"] {
     animation: none !important;
   }
 }
+
+/*
+ * Explorar (v3.12): información de la ficha al pasar el cursor o al mantener
+ * pulsado; mientras el lienzo se mueve, sin sombras ni información (más
+ * fluido en móviles lentos); la onda de la ficha que suena; y la barra de
+ * abajo, que sube para no chocar con el reproductor.
+ */
+.explore-canvas .explore-info {
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-out);
+}
+@media (hover: hover) {
+  .explore-canvas .explore-tile:hover .explore-info {
+    opacity: 1;
+    transform: none;
+  }
+}
+.explore-canvas .explore-tile[data-peek] .explore-info {
+  opacity: 1;
+  transform: none;
+}
+.explore-canvas[data-moving] .explore-tile {
+  box-shadow: none !important;
+}
+.explore-canvas[data-moving] .explore-info {
+  opacity: 0 !important;
+  transition: none;
+}
+@keyframes explore-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.explore-wave > span {
+  height: 100%;
+  transform-origin: bottom;
+  animation: explore-eq 900ms var(--ease-in-out) infinite;
+}
+.explore-bar {
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+.explore-bar[data-player] {
+  transform: translateY(-76px);
+}
+@media (min-width: 768px) {
+  .explore-bar[data-player] {
+    transform: translateY(-92px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .explore-wave > span {
+    animation: none;
+    transform: scaleY(0.7);
+  }
+  .explore-bar,
+  .explore-canvas .explore-info {
+    transition: none;
+  }
+}

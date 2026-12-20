@@ -6,6 +6,7 @@ Scripts de Playwright para repetir la auditoría de rendimiento y el estrés del
 |---|---|
 | `medir.mjs` | Carga 8 pantallas en un móvil simulado (390×844, 4G de 9 Mb/s con 60 ms y CPU 4× más lenta), 5 veces cada una, y guarda la mediana de FCP, LCP, bloqueo del hilo (TBT), saltos (CLS), JS, imágenes y peticiones |
 | `interacciones.mjs` | Con un muro de unas 100 tarjetas y la CPU 4× más lenta, mide la respuesta a reproducir, pausar, me gusta, abrir el menú «⋯» y cambiar de pestaña (la mayor duración de cada interacción, como el INP de Chrome), mediana de 3 |
+| `explorar.mjs` | 13 escenarios de Explorar (v3.12): barra y reproductor sin solaparse (escritorio y móvil), géneros, portadas repetidas cerca, éxitos de Deezer, información al pasar el cursor y al mantener pulsado, posición al volver, portadas según el zoom, inercia y sombras, teclado, vista de lista y onda del modo sonido |
 | `ux.mjs` | 7 escenarios de la v3.12: pestaña del perfil al volver de un post, hora en las publicaciones, índice de Ajustes (y el enlace `#busqueda`), buscador personalizado, notificaciones, panel de moderación (con `SOLO=moderación` y `ESPERA_MS`: el staff se marca en la BD tras entrar) y el paso del Space del tutorial |
 | `reposts-sonidos.mjs` | 6 escenarios: compartir y verlo en «Reposts», 15 toques seguidos, sin botón en lo propio, pestaña vacía, sonidos encendidos y apagados, y sin Web Audio |
 | `movimiento.mjs` | 7 escenarios del sistema de movimiento (v3.11): ninguna imagen se queda invisible (200 tarjetas, 20 % rotas, caché), «reducir movimiento», 30 cambios de pantalla seguidos, el hover tras la entrada, 25 «me gusta» con latido, fotogramas largos al bajar 200 tarjetas y 20 aperturas rápidas de un diálogo |
@@ -28,6 +29,7 @@ node scripts/estres-front/estres.mjs <carpeta-temporal>
 node scripts/estres-front/tutorial.mjs <carpeta-temporal>
 node scripts/estres-front/movimiento.mjs <carpeta-temporal>
 node scripts/estres-front/ux.mjs <carpeta-temporal>
+node scripts/estres-front/explorar.mjs <carpeta-temporal>
 node scripts/estres-front/reposts-sonidos.mjs <carpeta-temporal>
 ```
 

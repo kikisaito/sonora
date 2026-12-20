@@ -6,6 +6,8 @@
  */
 export {
   searchTracks,
+  discoverTracks,
+  resetChartCache,
   resolveTrack,
   getPlayable,
   checkAvailability,
@@ -16,6 +18,7 @@ export {
   mergeSongs,
   mergeArtists,
   type TrackSearchResult,
+  type DiscoverTrack,
   type ResolvedTrack,
   type Playable,
   type SongInfo,
