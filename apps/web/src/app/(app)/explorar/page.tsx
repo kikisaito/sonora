@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LayoutGridIcon, ListIcon, Loader2Icon, Volume2Icon, VolumeXIcon } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useGenres, usePlayerMode } from "@/lib/hooks";
@@ -120,10 +120,18 @@ function Explore() {
     if (!next) usePlayer.getState().audio?.pause();
   }
 
-  const go = (g: string | null, c: string | null) => {
+  // Lo último que se pidió: dos toques seguidos (un color y enseguida un género)
+  // no se pisan aunque la URL todavía no haya cambiado
+  const want = useRef({ genero: genre, color: color?.key ?? null });
+  useEffect(() => {
+    want.current = { genero: genre, color: color?.key ?? null };
+  }, [genre, color?.key]);
+  const go = (patch: Partial<{ genero: string | null; color: string | null }>) => {
+    const next = { ...want.current, ...patch };
+    want.current = next;
     const u = new URLSearchParams();
-    if (g) u.set("genero", g);
-    if (c) u.set("color", c);
+    if (next.genero) u.set("genero", next.genero);
+    if (next.color) u.set("color", next.color);
     const qs = u.toString();
     router.replace(qs ? `/explorar?${qs}` : "/explorar", { scroll: false });
   };
@@ -165,9 +173,9 @@ function Explore() {
         genres={genres.data ?? []}
         genre={genre}
         color={color}
-        onGenre={(g) => go(g, color?.key ?? null)}
-        onColor={(c) => go(genre, c)}
-        onClear={() => go(null, null)}
+        onGenre={(g) => go({ genero: g })}
+        onColor={(c) => go({ color: c })}
+        onClear={() => go({ genero: null, color: null })}
       />
 
       {/* Barra flotante: buscar, vista y modo sonido. Sube cuando aparece el reproductor */}

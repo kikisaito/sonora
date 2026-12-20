@@ -193,12 +193,20 @@ await escenario("móvil: botón pequeño y panel que cabe", MOVIL, async (p) => 
   await boton.tap();
   const panel = p.getByRole("dialog", { name: "Filtros de Explorar" });
   await panel.waitFor();
+  await p.waitForTimeout(600); // que termine de subir
   const c = await panel.boundingBox();
-  if (c.x < 0 || c.x + c.width > 390 || c.y + c.height > 844) throw new Error(`no cabe: ${JSON.stringify(c)}`);
-  // Tocar fuera lo cierra
-  await p.touchscreen.tap(195, 780);
+  if (c.x < 0 || c.x + c.width > 390.5 || c.y + c.height > 844.5) throw new Error(`no cabe: ${JSON.stringify(c)}`);
+  // Es una hoja que sube desde abajo, por encima de la barra de navegación
+  const encima = await p.evaluate(() => document.elementFromPoint(195, 830)?.closest("[role=dialog]")?.getAttribute("aria-label"));
+  if (encima !== "Filtros de Explorar") throw new Error("la barra de navegación tapa el panel");
+  // Los colores llevan su nombre y las acciones se ven sin desplazarse
+  await panel.getByRole("button", { name: "Turquesa", exact: true }).waitFor();
+  const ver = await panel.getByRole("button", { name: "Ver portadas" }).boundingBox();
+  if (ver.y + ver.height > 844) throw new Error("«Ver portadas» queda fuera");
+  // Tocar fuera (arriba) lo cierra
+  await p.touchscreen.tap(195, 40);
   await panel.waitFor({ state: "detached" });
-  return `panel ${Math.round(c.width)}×${Math.round(c.height)}`;
+  return `hoja de ${Math.round(c.width)}×${Math.round(c.height)} sobre la barra`;
 });
 
 // 2f) Estrés: 40 cambios de filtro seguidos sin esperar; gana el último y nada se rompe
@@ -311,10 +319,86 @@ await escenario("éxitos del proveedor: se ven, se abren y llevan a publicar", D
   await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   const hoja = p.getByRole("dialog");
   await hoja.getByText("Éxito ahora en Deezer").waitFor({ timeout: 8000 });
-  const enlace = await hoja.getByRole("link", { name: /Completa en Deezer/ }).getAttribute("href");
-  const publicar = await hoja.getByRole("link", { name: /Publicar esta canción/ }).getAttribute("href");
+  const enlace = await hoja.getByRole("link", { name: /Escúchala completa/ }).getAttribute("href");
+  const publicar = await hoja.getByRole("link", { name: /^Publicar$/ }).getAttribute("href");
   if (!/^https:\/\/(www\.)?deezer\.com\//.test(enlace) || !publicar.startsWith("/publish?q=")) throw new Error(`${enlace} ${publicar}`);
-  return `${n} éxitos visibles; atribución y «Publicar» correctos`;
+  // Y se puede escuchar: la vista previa se pide al abrir la ficha
+  const escuchar = hoja.getByRole("button", { name: "Escuchar", exact: true }).last();
+  await escuchar.click();
+  await hoja.getByRole("button", { name: "Pausar", exact: true }).last().waitFor({ timeout: 10_000 });
+  const suena = await hoja.locator("audio").evaluate((a) => !a.paused && a.src.startsWith("https://"));
+  if (!suena) throw new Error("no suena");
+  await p.keyboard.press("Escape");
+  await hoja.waitFor({ state: "detached" });
+  return `${n} éxitos visibles; suenan, con atribución y «Publicar»`;
+});
+
+// 4b) Móvil: al abrir una ficha, «Escuchar» siempre se ve (antes la barra de navegación lo tapaba)
+await escenario("móvil: «Escuchar» siempre a la vista en la ficha", { viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true }, async (p) => {
+  await abrirExplorar(p);
+  const vistos = [];
+  for (let k = 0; k < 4; k++) {
+    // Una ficha (publicación o éxito, alternando) con el centro en zona libre
+    const i = await p.evaluate((exito) => {
+      const els = [...document.querySelectorAll("[data-tile]")];
+      return els.findIndex((el) => {
+        if (exito !== el.textContent.includes("Éxito en Deezer")) return false;
+        const r = el.getBoundingClientRect();
+        const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+        return x > 40 && x < innerWidth - 90 && y > 160 && y < innerHeight - 200;
+      });
+    }, k % 2 === 1);
+    if (i < 0) {
+      await arrastrar(p, -150, -200);
+      await p.waitForTimeout(1800);
+      continue;
+    }
+    const box = await p.locator("[data-tile]").nth(i).boundingBox();
+    await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    const hoja = p.getByRole("dialog");
+    await hoja.waitFor({ timeout: 8000 });
+    await p.waitForTimeout(500);
+    const btn = hoja.getByRole("button", { name: /^(Escuchar|Pausar)$/ }).last();
+    const b = await btn.boundingBox();
+    if (!b || b.y + b.height > 667) throw new Error(`«Escuchar» fuera de la pantalla: ${JSON.stringify(b)}`);
+    const arriba = await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent ?? "", [b.x + b.width / 2, b.y + b.height / 2]);
+    if (!/Escuchar|Pausar/.test(arriba)) throw new Error(`algo tapa «Escuchar»: ${arriba}`);
+    vistos.push(Math.round(b.y + b.height));
+    await hoja.getByRole("button", { name: "Cerrar" }).tap();
+    await hoja.waitFor({ state: "detached" });
+  }
+  if (!vistos.length) throw new Error("no se pudo abrir ninguna ficha");
+  return `${vistos.length} fichas, «Escuchar» acaba en y=${vistos.join(", ")} de 667`;
+});
+
+// 4c) Chips de lo filtrado: se ven arriba y se quitan con un toque; el aviso de la primera vez sale una vez
+await escenario("chips de filtros y aviso de la primera vez", MOVIL, async (p) => {
+  // Como si fuera la primera vez (solo en la primera carga; la recarga del final debe recordarlo)
+  await p.addInitScript(() => {
+    if (window.sessionStorage.getItem("prueba-pista")) return;
+    window.sessionStorage.setItem("prueba-pista", "1");
+    window.localStorage.removeItem("sonora:explorar:pista");
+  });
+  await abrirExplorar(p);
+  const aviso = p.getByRole("note").filter({ hasText: "filtrar por color o género" });
+  await aviso.waitFor({ timeout: 6000 });
+  await p.getByRole("button", { name: /^Filtros de Explorar/ }).tap();
+  await aviso.waitFor({ state: "detached" });
+  const panel = p.getByRole("dialog", { name: "Filtros de Explorar" });
+  await panel.getByRole("button", { name: "Azul", exact: true }).tap();
+  await panel.getByRole("group", { name: "Género" }).getByRole("button").nth(1).tap();
+  await panel.getByRole("button", { name: "Ver portadas" }).tap();
+  await p.waitForURL(/color=azul/);
+  const chips = p.getByRole("group", { name: "Filtros activos" });
+  await chips.getByRole("button", { name: "Quitar el color Azul" }).tap();
+  await p.waitForURL((u) => !u.search.includes("color="));
+  if (!/genero=/.test(p.url())) throw new Error("quitar el color también quitó el género");
+  await chips.getByRole("button", { name: /^Quitar el género/ }).tap();
+  await p.waitForURL((u) => !u.search.includes("genero="));
+  await p.reload();
+  await p.waitForTimeout(3500);
+  if (await aviso.count()) throw new Error("el aviso volvió a salir");
+  return "color y género quitados por separado; el aviso no vuelve";
 });
 
 // 5) Información al pasar el cursor

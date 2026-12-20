@@ -2,6 +2,22 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.14.1] — 2026-12-20
+
+### Añadido
+- Los éxitos de Deezer de Explorar se pueden escuchar desde su ficha. La vista previa se pide al abrirla, con la ruta nueva `GET /api/catalog/discover/:trackId/preview`. La ruta solo sirve para las canciones de la lista de éxitos y tiene su propio límite (`catalog.preview`). Los resultados se guardan 10 minutos. En el modo `embed` suena el reproductor oficial.
+- Los filtros de Explorar se ven arriba en chips («Rojo ✕», «Rock ✕») y cada uno se quita con un toque.
+- La primera vez, un aviso junto al botón explica que sirve para filtrar por color o género.
+
+### Cambiado
+- El botón de filtros lleva una marca de filtros para que se entienda para qué sirve.
+- En el móvil, los filtros se abren en una hoja que sube desde abajo, con el nombre de cada color, géneros sin una caja que se corta y «Quitar filtros» y «Ver portadas» siempre a la vista.
+- Ficha de una publicación o un éxito en Explorar: en el móvil la barra de acciones se queda fija abajo y la portada lleva su propio botón de escuchar.
+
+### Corregido
+- En el móvil, la barra de navegación tapaba la parte de abajo de la ficha que se abre en Explorar, y con ella el botón «Escuchar».
+- Al elegir un color y enseguida un género en el filtro de Explorar, el segundo cambio borraba el primero.
+
 ## [3.14.0] — 2026-12-20
 
 ### Añadido
