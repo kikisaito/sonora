@@ -9,17 +9,28 @@ import { AppError } from "../../core/errors";
 import { rateLimit } from "../../core/rate-limit";
 import { decodeCursor, pageSize, toPage, UUID_RE, type Page } from "../../core/pagination";
 import type { Viewer } from "../../core/viewer";
+import { rgbToHsl } from "../media";
 import { hydratePosts, pageOfVisiblePosts, type PostView } from "../posts";
 import { rankForYou } from "../reco";
 
 // ───────────────────────── Explorar ─────────────────────────
 
+/** Color pedido (6 cifras hexadecimales, con o sin #) a HSL; null si no es válido. */
+export function parseColor(raw: string | null | undefined): { hue: number; sat: number; lum: number } | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(raw ?? "").trim());
+  if (!m) return null;
+  const n = parseInt(m[1]!, 16);
+  return rgbToHsl((n >> 16) & 255, (n >> 8) & 255, n & 255);
+}
+
 /**
- * Todo lo público y descubrible, por fecha, con filtro opcional de género.
+ * Todo lo público y descubrible, por fecha, con filtros opcionales de género y
+ * de color (portadas de un color parecido, ver post_colors). Un color que no
+ * es válido se rechaza: nunca «quita el filtro».
  * `is_discoverable` ya garantiza que cualquier usuario puede verlo, así que
  * no hace falta evaluar can_view_post fila por fila (índice posts_discoverable).
  */
-export async function explore(viewer: Viewer, opts: { genre?: string | null; cursor?: string | null; limit?: number } = {}): Promise<Page<PostView>> {
+export async function explore(viewer: Viewer, opts: { genre?: string | null; color?: string | null; cursor?: string | null; limit?: number } = {}): Promise<Page<PostView>> {
   const size = pageSize(opts.limit);
   const c = decodeCursor(opts.cursor);
   await rateLimit("feed", viewer.id);
@@ -32,10 +43,30 @@ export async function explore(viewer: Viewer, opts: { genre?: string | null; cur
       eb.selectFrom("song_genres as sg").innerJoin("genres as g", "g.id", "sg.genre_id").select("sg.song_id").where("g.slug", "=", String(opts.genre).slice(0, 60)),
     );
   }
+  if (opts.color) {
+    const t = parseColor(opts.color);
+    if (!t) throw new AppError("VALIDATION", "Color no válido");
+    q = q.where((eb) => eb.exists(eb.selectFrom("post_colors as pc").select("pc.post_id").whereRef("pc.post_id", "=", "p.id").where(colorMatch(t))));
+  }
   if (c) q = q.where((eb) => eb.or([eb("p.created_at", "<", c.createdAt), eb.and([eb("p.created_at", "=", c.createdAt), eb("p.id", "<", c.id)])]));
   const rows = await q.orderBy("p.created_at", "desc").orderBy("p.id", "desc").limit(size + 1).execute();
   const page = toPage(rows, size);
   return { items: await hydratePosts(viewer, page.items.map((r) => r.id)), nextCursor: page.nextCursor };
+}
+
+/**
+ * ¿La portada es «de ese color»? Si el color pedido casi no tiene saturación
+ * (negro, gris, blanco) se compara la luminosidad; si tiene color, el tono
+ * (a 24° como mucho, dando la vuelta al círculo) y una luminosidad parecida.
+ */
+function colorMatch(t: { hue: number; sat: number; lum: number }) {
+  if (t.sat < 15) {
+    if (t.lum < 25) return sql<boolean>`pc.lum <= 22`;
+    if (t.lum > 80) return sql<boolean>`pc.lum >= 78 AND (pc.sat < 35 OR pc.lum >= 90)`;
+    return sql<boolean>`pc.sat < 22 AND pc.lum BETWEEN ${t.lum - 20} AND ${t.lum + 20}`;
+  }
+  return sql<boolean>`pc.sat >= 22 AND pc.lum BETWEEN ${Math.max(12, t.lum - 35)} AND ${Math.min(90, t.lum + 35)}
+    AND least(abs(pc.hue - ${t.hue}), 360 - abs(pc.hue - ${t.hue})) <= 24`;
 }
 
 // ───────────────────────── Siguiendo ─────────────────────────

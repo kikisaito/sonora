@@ -630,3 +630,95 @@ export async function deleteBackup(key: string): Promise<void> {
   if (!BACKUP_KEY_RE.test(key)) throw new Error(`Nombre de copia no válido: ${key}`);
   await s3().send(new DeleteObjectCommand({ Bucket: env().S3_BUCKET, Key: key }));
 }
+
+// ───────────────────────── Color dominante ─────────────────────────
+
+export interface DominantColor {
+  hex: string;
+  /** Tono 0–359, saturación y luminosidad 0–100 (HSL). */
+  hue: number;
+  sat: number;
+  lum: number;
+}
+
+/** RGB (0–255) a HSL (tono 0–359, saturación y luminosidad 0–100). */
+export function rgbToHsl(r: number, g: number, b: number): { hue: number; sat: number; lum: number } {
+  const R = r / 255;
+  const G = g / 255;
+  const B = b / 255;
+  const max = Math.max(R, G, B);
+  const min = Math.min(R, G, B);
+  const l = (max + min) / 2;
+  const d = max - min;
+  let h = 0;
+  let s = 0;
+  if (d > 0) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    if (max === R) h = ((G - B) / d) % 6;
+    else if (max === G) h = (B - R) / d + 2;
+    else h = (R - G) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return { hue: Math.round(h) % 360, sat: Math.round(Math.min(1, s) * 100), lum: Math.round(l * 100) };
+}
+
+/**
+ * El color que una persona diría que «tiene» la portada. Se reduce a 48 × 48 y
+ * se reparten los píxeles en 12 familias de tono (los de color) y 3 sin color
+ * (oscuro, gris y claro). Gana la familia más grande, pero una de color le gana
+ * a las neutras si ocupa al menos un 22 % (un disco negro con letras rojas «es
+ * rojo»). El color es la media de los píxeles de la familia ganadora.
+ */
+export async function dominantColor(input: Buffer): Promise<DominantColor | null> {
+  if (input.length > MAX_INPUT_BYTES) return null;
+  // Tiempo límite por si una imagen rara atasca la decodificación; las de
+  // un solo canal (grises) o con paleta pasan a sRGB para leer siempre RGB
+  const { data, info } = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, pages: 1 })
+    .timeout({ seconds: 5 })
+    .resize(48, 48, { fit: "cover" })
+    .flatten({ background: "#000000" })
+    .toColourspace("srgb")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  if (info.channels !== 3) return null;
+  // 0–11: familias de tono (30° cada una); 12 oscuro, 13 gris, 14 claro
+  const sums = Array.from({ length: 15 }, () => [0, 0, 0, 0]);
+  for (let i = 0; i < data.length; i += 3) {
+    const r = data[i]!;
+    const g = data[i + 1]!;
+    const b = data[i + 2]!;
+    const { hue, sat, lum } = rgbToHsl(r, g, b);
+    const bin = lum < 14 ? 12 : lum > 90 ? 14 : sat < 22 ? 13 : Math.floor(((hue + 15) % 360) / 30);
+    const s = sums[bin]!;
+    s[0]! += r;
+    s[1]! += g;
+    s[2]! += b;
+    s[3]! += 1;
+  }
+  const total = data.length / 3;
+  const count = (i: number) => sums[i]![3]!;
+  let best = 0;
+  for (let i = 1; i < 15; i++) if (count(i) > count(best)) best = i;
+  let chroma = 0;
+  for (let i = 1; i < 12; i++) if (count(i) > count(chroma)) chroma = i;
+  if (best >= 12 && count(chroma) >= total * 0.22) best = chroma;
+  const [r, g, b, n] = sums[best]!;
+  if (!n) return null;
+  const avg = [r! / n, g! / n, b! / n].map((v) => Math.round(v));
+  const hex = `#${avg.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  return { hex, ...rgbToHsl(avg[0]!, avg[1]!, avg[2]!) };
+}
+
+/**
+ * Lee una imagen de publicación guardada (posts/… o space/…, WebP, máximo
+ * 8 MB) para calcular su color. Nunca sale del servidor.
+ */
+export async function readPostImage(path: string): Promise<Buffer | null> {
+  if (!/^(posts|space)\/[0-9a-f-]+\/[0-9a-f-]+\.webp$/i.test(path)) return null;
+  const MAX = 8 * 1024 * 1024;
+  const res = await s3().send(new GetObjectCommand({ Bucket: env().S3_BUCKET, Key: path }));
+  if (!res.Body || (res.ContentLength ?? 0) > MAX) return null;
+  const bytes = Buffer.from(await res.Body.transformToByteArray());
+  return bytes.length <= MAX ? bytes : null;
+}

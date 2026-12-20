@@ -215,7 +215,7 @@ La base que usan todos: configuración validada (`env`), cliente de BD con tipos
 - Envío: en producción por la API HTTP de Resend (`RESEND_API_KEY`; Railway bloquea el SMTP en su plan); en local, SMTP a Mailpit (`localhost:8025`).
 
 ### `worker` ✅: tareas en segundo plano
-Proceso aparte (`npm run worker`) con pg-boss (esquema `pgboss` en la misma Postgres). Las tareas están en `src/worker/jobs.ts` como funciones normales; `npm run worker -- --once <tarea>` ejecuta una sola vez. Nombres: `reco-recompute`, `badges-award`, `daily-purge`, `storage-cleanup`, `plays-partitions`, `catalog-availability`. Antes de arrancar (pre-deploy en Railway) aplica las migraciones, ajusta el rol de mínimo privilegio y asigna el staff. Programa:
+Proceso aparte (`npm run worker`) con pg-boss (esquema `pgboss` en la misma Postgres). Las tareas están en `src/worker/jobs.ts` como funciones normales; `npm run worker -- --once <tarea>` ejecuta una sola vez. Nombres: `reco-recompute`, `badges-award`, `daily-purge`, `storage-cleanup`, `plays-partitions`, `catalog-availability`, `post-colors`. Antes de arrancar (pre-deploy en Railway) aplica las migraciones, ajusta el rol de mínimo privilegio y asigna el staff. Programa:
 
 | Tarea | Frecuencia | Módulo |
 |-------|-----------|--------|
@@ -287,7 +287,7 @@ Niveles de acceso: `public` (sin sesión), `session` (con sesión, aunque falte 
 | `GET` · `POST /api/me/groups` · `PATCH` · `DELETE /api/me/groups/[groupId]` | user | social |
 | `GET` · `POST /api/me/groups/[groupId]/members` · `DELETE …/members/[userId]` | user | social |
 | `POST /api/account/reactivate` | sesión de Better Auth | users |
-| `GET /api/feed/explore` (`?genre`) · `/following` · `/for-you` (`?session`) | user | feed |
+| `GET /api/feed/explore` (`?genre`, `?color=rrggbb`) · `/following` · `/for-you` (`?session`) | user | feed |
 | `GET /api/search?q&types` · `GET /api/catalog/search?q` | user | search, catalog |
 | `GET /api/catalog/discover` | user | catalog (éxitos de Deezer para rellenar Explorar; caché de 1 h compartida, límite `catalog.chart`, sin preview, con `providerUrl` para la atribución) |
 | `POST /api/posts` (multipart: `data` JSON + `image`) | user | posts |
@@ -339,6 +339,8 @@ Pruebas: `tests/api/api.test.ts`, con sesiones reales, CSRF, multipart y formato
 `createPost(viewer, input, image, video)`: un vídeo de hasta 60 s y 20 MB (`uploadVideo`, como en el Space; se borran los metadatos de ubicación). Foto, vídeo o GIF: como mucho uno. `PostView.videoUrl` es una URL firmada; la web lo reproduce sin sonido y solo mientras se ve (lo que suena es la canción).
 
 **Carrusel (v3.3):** cada foto o vídeo se sube antes con `POST /api/posts/media` (`uploadPostMedia`, límite `post.media` y como mucho 30 subidas sin publicar) y queda en `post_media` sin `post_id`. `createPost` recibe `media: [{type:"upload", id} | {type:"gif", gifId}]` (hasta 10, en orden) y, dentro de la transacción, asigna las subidas propias y libres e inserta los GIF. Los límites (10 en total, 8 fotos o GIF, 2 vídeos) los exige el trigger `post_media_check`. `PostView.media` trae el carrusel con URLs firmadas e `imageUrl` es su primera foto o GIF (portada, OG). Las subidas sin publicar se borran a las 24 h (`purgeOrphanPostMedia`, tarea diaria) y sus archivos pasan a la cola de borrado. Las publicaciones de antes siguen con `image_path`/`video_path`/`gif_*` y `media` vacío.
+
+**Color de las portadas (v3.14):** la tarea `post-colors` (`computePostColors`, cada 5 min, hasta 200 por pasada) calcula el color dominante de la imagen con que se ve cada publicación descubrible (su foto, la primera foto o GIF del carrusel o la portada del álbum a 250 px) con `dominantColor` del módulo `media` y lo guarda en `post_colors` (hex y HSL). Si la imagen falla se apunta sin color y se reintenta pasado un día. `explore` acepta `color` (6 cifras hex, con o sin #; otro valor es un 400, nunca quita el filtro): con un color neutro compara la luminosidad y con uno con color, el tono (±24°) y una luminosidad parecida.
 
 ### 19. `metrics` ✅: panel de la cuenta dueña
 **Sin tablas.** **API:** `getMetrics`, `listNewMembers`. Solo rol `dev` con MFA (API y BD: `is_staff` + rol). Conteos, altas y publicaciones por día (30 días, hora de CDMX), canciones más compartidas en publicaciones **públicas** y la lista de quién se unió (nombre, @usuario, avatar, fecha, publicaciones). Nunca correos, IP ni contenido privado. Cada consulta: `securityLog("staff_metrics_viewed")`; límite `staff.metrics`.

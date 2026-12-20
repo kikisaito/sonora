@@ -7,6 +7,9 @@ import { setSoundsEnabled, soundsEnabled, SOUNDS_EVENT } from "@/lib/sounds";
 import { FontPicker } from "@/components/post/post-style";
 import { BackdropEditor } from "@/components/profile/backdrop-editor";
 import { lazyPart } from "@/lib/lazy-part";
+import { DEFAULT_BUTTON, resetButtonPrefs, saveButtonPrefs, useButtonPrefs } from "@/lib/explore-button";
+import { ExploreButtonFace } from "@/components/explore/explore-filter";
+import { Chapa, useMyBadges } from "@/components/app/badges";
 
 /** El recortador solo se descarga al elegir una foto. */
 const ImageCropper = lazyPart(() => import("@/components/profile/image-cropper").then((m) => m.ImageCropper));
@@ -566,6 +569,102 @@ function SearchSection() {
   );
 }
 
+/** Colores para el botón de Explorar (además de vidrio y el que elijas). */
+const BUTTON_COLORS = ["#ffffff", "#000000", "#8fa3bc", "#b59cdb", "#e07a8f", "#ff7a59", "#d9a441", "#6fc2b4"];
+
+/** Botón flotante de Explorar (lib/explore-button.ts): opacidad, color o insignia. En este dispositivo. */
+function ExploreSection() {
+  const prefs = useButtonPrefs();
+  const badges = useMyBadges(true);
+  const earned = (badges.data?.badges ?? []).filter((b) => b.earned);
+  const ring = (on: boolean) => (on ? "ring-2 ring-white ring-offset-2 ring-offset-black" : "ring-1 ring-white/20");
+  const customColor = !!prefs.color && !BUTTON_COLORS.includes(prefs.color);
+  return (
+    <Card id="explorar" nav="Explorar" title="Explorar">
+      <p className="text-sm text-muted-foreground">
+        Los filtros de Explorar (género y color) viven en un botón pequeño que flota sobre las portadas. Puedes arrastrarlo a donde te estorbe menos y cambiar cómo se ve. Se recuerda en este dispositivo.
+      </p>
+      <div className="aurora grid h-28 place-items-center rounded-[22px]" aria-hidden>
+        <span style={{ opacity: prefs.opacity }}>
+          <ExploreButtonFace prefs={prefs} />
+        </span>
+      </div>
+
+      <label className="block">
+        <span className="flex items-center justify-between font-medium">
+          Opacidad <span className="text-sm tabular-nums text-muted-foreground">{Math.round(prefs.opacity * 100)} %</span>
+        </span>
+        <span className="text-sm text-muted-foreground">Mientras no lo tocas. Al tocarlo o arrastrarlo se ve entero.</span>
+        <input
+          type="range"
+          min={35}
+          max={100}
+          step={5}
+          value={Math.round(prefs.opacity * 100)}
+          onChange={(e) => saveButtonPrefs({ opacity: Number(e.target.value) / 100 })}
+          className="mt-3 w-full accent-white"
+        />
+      </label>
+
+      <div>
+        <p className="font-medium">Color</p>
+        <div role="group" aria-label="Color del botón" className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" aria-pressed={!prefs.color} onClick={() => saveButtonPrefs({ color: null })} className={`h-9 rounded-full px-4 text-sm font-semibold glass-strong ${ring(!prefs.color)}`}>
+            Vidrio
+          </button>
+          {BUTTON_COLORS.map((c) => (
+            <button key={c} type="button" aria-pressed={prefs.color === c} aria-label={`Color ${c}`} onClick={() => saveButtonPrefs({ color: c })} className={`size-9 rounded-full ${ring(prefs.color === c)}`} style={{ background: c }} />
+          ))}
+          <label title="Otro color" className={`relative size-9 cursor-pointer overflow-hidden rounded-full ${ring(customColor)}`} style={{ background: customColor ? prefs.color! : "conic-gradient(#e5383b, #ffd60a, #2dc653, #3a86ff, #8338ec, #e5383b)" }}>
+            <span className="sr-only">Otro color</span>
+            <input type="color" value={prefs.color ?? "#ffffff"} onChange={(e) => saveButtonPrefs({ color: e.target.value.toLowerCase() })} className="absolute inset-0 cursor-pointer opacity-0" />
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <p className="font-medium">Icono</p>
+        <p className="text-sm text-muted-foreground">El logo de Sonora o la chapa de una de tus insignias.</p>
+        <div role="group" aria-label="Icono del botón" className="mt-3 flex flex-wrap gap-2">
+          <button type="button" aria-pressed={!prefs.badge} onClick={() => saveButtonPrefs({ badge: null })} className={`h-10 rounded-full px-4 text-sm font-semibold ${!prefs.badge ? "bg-white text-black" : "bg-white/10 text-white/75 hover:bg-white/15"}`}>
+            Logo de Sonora
+          </button>
+          {earned.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              aria-pressed={prefs.badge === b.art}
+              onClick={() => saveButtonPrefs({ badge: b.art })}
+              className={`inline-flex h-10 items-center gap-2 rounded-full py-1 pl-1 pr-4 text-sm font-semibold ${prefs.badge === b.art ? "bg-white text-black" : "bg-white/10 text-white/75 hover:bg-white/15"}`}
+            >
+              <Chapa art={b.art} size={30} />
+              {b.label}
+            </button>
+          ))}
+        </div>
+        {badges.isSuccess && earned.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Cuando ganes insignias podrás usar sus chapas aquí.</p>}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" className="rounded-full" disabled={!prefs.pos} onClick={() => saveButtonPrefs({ pos: null })}>
+          Volver a ponerlo arriba a la izquierda
+        </Button>
+        <Button
+          variant="secondary"
+          className="rounded-full"
+          disabled={JSON.stringify(prefs) === JSON.stringify(DEFAULT_BUTTON)}
+          onClick={() => {
+            resetButtonPrefs();
+            toast.success("Botón de Explorar como al principio");
+          }}
+        >
+          Restablecer
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 /** Sonidos de la interfaz (lib/sounds.ts): se guardan en este dispositivo. */
 function SoundsSection() {
   const on = useSyncExternalStore(
@@ -618,6 +717,7 @@ export default function SettingsPage() {
       <SecuritySection />
       <PasskeysSection />
       <SearchSection />
+      <ExploreSection />
       <SoundsSection />
       <PrivacySection />
       <DangerSection />

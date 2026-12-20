@@ -451,6 +451,15 @@ export interface PostAudience {
   user_id: string;
 }
 
+export interface PostColors {
+  checked_at: Generated<Timestamp>;
+  hex: string | null;
+  hue: number | null;
+  lum: number | null;
+  post_id: string;
+  sat: number | null;
+}
+
 export interface PostHashtags {
   hashtag_id: Int8;
   post_id: string;
@@ -865,6 +874,7 @@ export interface DB {
   "pgboss.warning": PgbossWarning;
   plays: Plays;
   post_audience: PostAudience;
+  post_colors: PostColors;
   post_hashtags: PostHashtags;
   post_impressions: PostImpressions;
   post_media: PostMedia;

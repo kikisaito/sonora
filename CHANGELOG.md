@@ -2,6 +2,18 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.14.0] — 2026-12-20
+
+### Añadido
+- Explorar por color: elige un color (o el tuyo con «Otro color») y Explorar muestra las portadas de ese color o de uno parecido. Se combina con el género. El color de cada portada lo calcula el worker (tarea `post-colors`, cada 5 minutos) a partir de la imagen con que se ve la publicación, y se guarda en la tabla `post_colors`.
+
+### Cambiado
+- Los filtros de Explorar (género y color) pasan de una barra ancha a un botón pequeño con el logo de Sonora que flota sobre las portadas. Se arrastra a donde estorbe menos (se recuerda) y en Ajustes, sección «Explorar», se cambian su opacidad, su color o se usa la chapa de una de tus insignias.
+- Explorar avisa si no puede cargar (con «Reintentar») en lugar de quedarse en un círculo de carga.
+
+### Seguridad
+- Quinta ronda de estrés y endurecimiento (Explorar por color con 10 000 publicaciones, imágenes hostiles, dominios disfrazados, tareas en paralelo y escenarios no previstos en el navegador): [docs/RENDIMIENTO_Y_ESTRES.md](docs/RENDIMIENTO_Y_ESTRES.md).
+
 ## [3.13.0] — 2026-12-20
 
 ### Añadido

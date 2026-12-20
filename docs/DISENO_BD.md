@@ -535,6 +535,10 @@ Las insignias no dan permisos: revisar reportes y solicitudes ARCO es del rol `a
 - `comment_likes_check`: además exige `posts.deleted_at IS NULL`.
 - `profile_backdrop_check`: vacía los campos que no son del tipo elegido y deja que `ON DELETE SET NULL` del archivo no bloquee su borrado.
 
+## Color de las portadas (`post_colors`, v3.14)
+
+Una fila por publicación con el color dominante de la imagen con que se ve en Explorar: `hex` y `hue`/`sat`/`lum` (HSL; los cuatro nulos si no se pudo calcular, y entonces se reintenta pasado un día por `checked_at`, índice parcial `post_colors_retry`). Dueño: `posts`; la escribe solo el worker. Va aparte de `posts` para no reescribir su fila ni disparar sus triggers. Se borra en cascada con la publicación.
+
 ## Carrusel de publicaciones (`post_media`, v3.3)
 
 Hasta 10 fotos, vídeos o GIF por publicación, en orden (`position` 0–9): como máximo 8 fotos o GIF y 2 vídeos, para no cargar de más el servidor. Dueño: `posts`.

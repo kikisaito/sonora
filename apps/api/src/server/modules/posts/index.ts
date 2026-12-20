@@ -25,5 +25,6 @@ export {
   listByHashtag,
 } from "./service";
 export { hydratePosts, type PostView, type Visibility } from "./hydrate";
+export { computePostColors } from "./colors";
 export { extractHashtags, extractMentions } from "./text";
 export type { CreatePostInput, EditPostInput } from "./schemas";

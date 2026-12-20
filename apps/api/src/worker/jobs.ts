@@ -9,7 +9,7 @@ import { checkAvailability } from "../server/modules/catalog";
 import { purgeFeedData } from "../server/modules/feed";
 import { processStorageDeletions } from "../server/modules/media";
 import { maintainPlayPartitions } from "../server/modules/playback";
-import { purgeDeletedPosts, purgeOrphanPostMedia } from "../server/modules/posts";
+import { computePostColors, purgeDeletedPosts, purgeOrphanPostMedia } from "../server/modules/posts";
 import { processRecoQueue } from "../server/modules/reco";
 import { purgeDeactivatedAccounts, purgeExpiredUsernameReservations } from "../server/modules/users";
 import { purgeExpiredStatuses, purgeOrphanMedia } from "../server/modules/space";
@@ -36,6 +36,20 @@ export const JOBS: JobDefinition[] = [
         const n = await processRecoQueue(100);
         processed += n;
         if (n < 100) break;
+      }
+      return { processed };
+    },
+  },
+  {
+    name: "post-colors",
+    cron: "*/5 * * * *",
+    description: "Calcula el color de las portadas nuevas (filtro por color de Explorar) y reintenta las que fallaron hace más de un día",
+    run: async () => {
+      let processed = 0;
+      for (let i = 0; i < 5; i++) {
+        const n = await computePostColors(40);
+        processed += n;
+        if (n < 40) break;
       }
       return { processed };
     },

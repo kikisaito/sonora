@@ -1,6 +1,7 @@
 /**
  * Mejoras de Explorar (v3.12) en el navegador: barra que no choca con el
- * reproductor, géneros en píldoras, sin portadas repetidas juntas, relleno con
+ * reproductor, filtros (género y color) en un botón flotante que se arrastra y se
+ * personaliza, sin portadas repetidas juntas, relleno con
  * éxitos del proveedor, información al pasar el cursor y al mantener pulsado,
  * onda en lo que suena, posición guardada al volver, imágenes según el zoom,
  * inercia, sin sombras al moverse, teclado y vista de lista.
@@ -101,16 +102,170 @@ for (const [modo, opts] of [["escritorio", DESKTOP], ["móvil", MOVIL]]) {
   });
 }
 
-// 2) Géneros en píldoras
-await escenario("géneros en píldoras", DESKTOP, async (p) => {
+// 2) Filtros en un botón flotante pequeño (género y color)
+await escenario("filtros en un botón pequeño: género y color", DESKTOP, async (p) => {
   await abrirExplorar(p);
-  const grupo = p.getByRole("group", { name: "Filtrar por género" });
-  const n = await grupo.getByRole("button").count();
-  await grupo.getByRole("button").nth(2).click();
+  const boton = p.getByRole("button", { name: /^Filtros de Explorar/ });
+  const caja = await boton.boundingBox();
+  if (caja.width > 48 || caja.height > 48) throw new Error(`el botón mide ${caja.width}×${caja.height}`);
+  if (await p.getByRole("group", { name: "Filtrar por género" }).count()) throw new Error("sigue la barra de géneros");
+  await boton.click();
+  const panel = p.getByRole("dialog", { name: "Filtros de Explorar" });
+  await panel.waitFor();
+  const generos = await panel.getByRole("group", { name: "Género" }).getByRole("button").count();
+  await panel.getByRole("group", { name: "Género" }).getByRole("button").nth(1).click();
   await p.waitForURL(/genero=/);
-  await grupo.getByRole("button", { name: "Todo" }).click();
-  await p.waitForURL((u) => !u.search.includes("genero"));
-  return `${n} píldoras`;
+  await panel.getByRole("button", { name: "Rojo" }).click();
+  await p.waitForURL(/color=rojo/);
+  if (!/genero=/.test(p.url())) throw new Error("el color quitó el género");
+  const etiqueta = await boton.getAttribute("aria-label");
+  if (!/Rojo/.test(etiqueta)) throw new Error(`etiqueta sin el filtro: ${etiqueta}`);
+  await panel.getByRole("button", { name: "Quitar filtros" }).click();
+  await p.waitForURL((u) => !u.search.includes("genero") && !u.search.includes("color"));
+  await p.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  return `${Math.round(caja.width)} px, ${generos} géneros en el panel`;
+});
+
+// 2b) Filtrar por color trae portadas de ese color (necesita post_colors calculados)
+await escenario("filtrar por color", DESKTOP, async (p) => {
+  const todos = await (await p.request.get(`${API}/api/feed/explore?limit=50`, { headers: { origin: WEB } })).json();
+  const resumen = [];
+  for (const c of ["e5383b", "3a86ff", "000000", "ffffff"]) {
+    const r = await p.request.get(`${API}/api/feed/explore?limit=50&color=${c}`, { headers: { origin: WEB } });
+    if (!r.ok()) throw new Error(`color ${c}: ${r.status()}`);
+    resumen.push(`${c}: ${(await r.json()).items.length}`);
+  }
+  const malo = await p.request.get(`${API}/api/feed/explore?color=zzz`, { headers: { origin: WEB } });
+  if (malo.status() !== 422) throw new Error(`color inválido respondió ${malo.status()}`);
+  await p.goto(`${WEB}/explorar?color=negro`, { waitUntil: "load" });
+  await p.locator("[data-tile], :text('Todavía no hay portadas')").first().waitFor({ timeout: 20_000 });
+  return `de ${todos.items.length}: ${resumen.join(", ")}`;
+});
+
+// 2c) El botón se arrastra y se queda donde lo dejas; un toque sin mover lo abre
+await escenario("arrastrar el botón y se recuerda", DESKTOP, async (p) => {
+  await abrirExplorar(p);
+  const boton = p.getByRole("button", { name: /^Filtros de Explorar/ });
+  const a = await boton.boundingBox();
+  await p.mouse.move(a.x + 22, a.y + 22);
+  await p.mouse.down();
+  await p.mouse.move(a.x + 422, a.y + 222, { steps: 10 });
+  await p.mouse.up();
+  await p.waitForTimeout(300);
+  if (await p.getByRole("dialog", { name: "Filtros de Explorar" }).count()) throw new Error("arrastrar abrió el panel");
+  await p.reload({ waitUntil: "load" });
+  await p.locator("[data-tile]").first().waitFor({ timeout: 20_000 });
+  await p.waitForTimeout(500);
+  const b2 = await boton.boundingBox();
+  if (Math.abs(b2.x - (a.x + 400)) > 6 || Math.abs(b2.y - (a.y + 200)) > 6) throw new Error(`no se recordó: ${Math.round(b2.x)},${Math.round(b2.y)}`);
+  await boton.click();
+  await p.getByRole("dialog", { name: "Filtros de Explorar" }).waitFor();
+  return `movido a ${Math.round(b2.x)},${Math.round(b2.y)} y recordado al recargar`;
+});
+
+// 2d) Ajustes: opacidad, color e icono
+await escenario("ajustes del botón (opacidad, color, insignia)", DESKTOP, async (p) => {
+  await p.goto(`${WEB}/settings#explorar`, { waitUntil: "load" });
+  const sec = p.locator("section#explorar");
+  await sec.waitFor({ timeout: 20_000 });
+  await sec.locator("input[type=range]").fill("50");
+  await sec.getByRole("button", { name: "Color #ff7a59" }).click();
+  const chapas = await sec.getByRole("group", { name: "Icono del botón" }).getByRole("button").count();
+  if (chapas > 1) await sec.getByRole("group", { name: "Icono del botón" }).getByRole("button").nth(1).click();
+  await abrirExplorar(p);
+  const boton = p.getByRole("button", { name: /^Filtros de Explorar/ });
+  await p.mouse.move(5, 500);
+  await p.waitForTimeout(400);
+  const st = await boton.evaluate((el) => ({ op: getComputedStyle(el).opacity, bg: getComputedStyle(el.firstElementChild).backgroundColor, img: !!el.querySelector("img") }));
+  if (Math.abs(Number(st.op) - 0.5) > 0.02) throw new Error(`opacidad ${st.op}`);
+  if (st.bg !== "rgb(255, 122, 89)") throw new Error(`color ${st.bg}`);
+  if (chapas > 1 && !st.img) throw new Error("no se ve la chapa");
+  await p.goto(`${WEB}/settings#explorar`, { waitUntil: "load" });
+  await sec.getByRole("button", { name: "Restablecer" }).click();
+  return `opacidad ${st.op}, ${st.bg}, ${chapas - 1} insignias disponibles`;
+});
+
+// 2e) En el móvil el botón es pequeño y el panel cabe
+await escenario("móvil: botón pequeño y panel que cabe", MOVIL, async (p) => {
+  await abrirExplorar(p);
+  const boton = p.getByRole("button", { name: /^Filtros de Explorar/ });
+  await boton.tap();
+  const panel = p.getByRole("dialog", { name: "Filtros de Explorar" });
+  await panel.waitFor();
+  const c = await panel.boundingBox();
+  if (c.x < 0 || c.x + c.width > 390 || c.y + c.height > 844) throw new Error(`no cabe: ${JSON.stringify(c)}`);
+  // Tocar fuera lo cierra
+  await p.touchscreen.tap(195, 780);
+  await panel.waitFor({ state: "detached" });
+  return `panel ${Math.round(c.width)}×${Math.round(c.height)}`;
+});
+
+// 2f) Estrés: 40 cambios de filtro seguidos sin esperar; gana el último y nada se rompe
+await escenario("40 cambios de filtro seguidos", DESKTOP, async (p) => {
+  await abrirExplorar(p);
+  await p.getByRole("button", { name: /^Filtros de Explorar/ }).click();
+  const panel = p.getByRole("dialog", { name: "Filtros de Explorar" });
+  const nombres = ["Rojo", "Azul", "Verde", "Negro", "Blanco", "Morado", "Rosa", "Amarillo"];
+  for (let i = 0; i < 40; i++) await panel.getByRole("button", { name: nombres[i % nombres.length], exact: true }).click({ delay: 0 });
+  await p.waitForTimeout(2500);
+  const ultimo = nombres[39 % nombres.length].toLowerCase();
+  const url = new URL(p.url());
+  if (url.searchParams.get("color") !== ultimo) throw new Error(`URL final ${url.search}`);
+  const fichas = await p.locator("[data-tile]").count();
+  const vacio = await p.getByText("Todavía no hay portadas").count();
+  if (!fichas && !vacio) throw new Error("ni fichas ni mensaje");
+  return `color final ${ultimo}, ${fichas} fichas`;
+});
+
+// 2g) Preferencias manipuladas en el almacenamiento: la página carga igual
+await escenario("preferencias del botón manipuladas", DESKTOP, async (p) => {
+  await p.addInitScript(() => {
+    localStorage.setItem("sonora:explorar:boton", JSON.stringify({ opacity: -5, color: "red;background:url(//evil)", badge: "../../x", pos: { x: 1e9, y: -1e9 } }));
+  });
+  await abrirExplorar(p);
+  const boton = p.getByRole("button", { name: /^Filtros de Explorar/ });
+  const c = await boton.boundingBox();
+  const st = await boton.evaluate((el) => ({ op: el.style.opacity, img: !!el.querySelector("img") }));
+  if (c.x < 0 || c.y < 0 || c.x + c.width > 1280 || c.y + c.height > 860) throw new Error(`fuera de la pantalla: ${JSON.stringify(c)}`);
+  if (st.img) throw new Error("usó la chapa manipulada");
+  if (Number(st.op) < 0.35) throw new Error(`opacidad ${st.op}`);
+  return `en ${Math.round(c.x)},${Math.round(c.y)}, opacidad ${st.op}`;
+});
+
+// 2h) La ventana se encoge con el botón en la esquina: no se sale
+await escenario("ventana más pequeña: el botón no se sale", DESKTOP, async (p) => {
+  await p.addInitScript(() => localStorage.setItem("sonora:explorar:boton", JSON.stringify({ opacity: 1, color: null, badge: null, pos: { x: 0.99, y: 0.99 } })));
+  await abrirExplorar(p);
+  await p.setViewportSize({ width: 390, height: 600 });
+  await p.waitForTimeout(600);
+  const c = await p.getByRole("button", { name: /^Filtros de Explorar/ }).boundingBox();
+  if (c.x + c.width > 390 || c.y + c.height > 600) throw new Error(`se sale: ${JSON.stringify(c)}`);
+  return `en ${Math.round(c.x)},${Math.round(c.y)} de 390×600`;
+});
+
+// 2i) Una chapa que ya no existe: vuelve al logo
+await escenario("chapa que no existe: se ve el logo", DESKTOP, async (p) => {
+  await p.addInitScript(() => localStorage.setItem("sonora:explorar:boton", JSON.stringify({ opacity: 1, color: null, badge: "chapa-que-no-existe", pos: null })));
+  await abrirExplorar(p);
+  await p.waitForTimeout(800);
+  const st = await p.getByRole("button", { name: /^Filtros de Explorar/ }).evaluate((el) => ({ img: !!el.querySelector("img"), svg: !!el.querySelector("svg") }));
+  if (st.img || !st.svg) throw new Error(JSON.stringify(st));
+});
+
+// 2j) Solo teclado: Tab llega al botón, Enter abre, Escape cierra y devuelve el foco
+await escenario("filtros solo con teclado", DESKTOP, async (p) => {
+  await abrirExplorar(p);
+  const boton = p.getByRole("button", { name: /^Filtros de Explorar/ });
+  await boton.focus();
+  await p.keyboard.press("Enter");
+  const panel = p.getByRole("dialog", { name: "Filtros de Explorar" });
+  await panel.waitFor();
+  await p.keyboard.press("Tab");
+  await p.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  const foco = await p.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+  if (!foco.startsWith("Filtros de Explorar")) throw new Error(`el foco quedó en «${foco}»`);
 });
 
 // 3) Sin la misma portada pegada (arriba/abajo ni al lado)

@@ -749,3 +749,24 @@ img[data-fade="lista"] {
     transition: none;
   }
 }
+
+/* Botón flotante de filtros de Explorar: se ve entero al pasar por encima o con el teclado */
+.explore-fab {
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.explore-fab:hover,
+.explore-fab:focus-visible {
+  opacity: 1 !important;
+}
+.explore-fab[data-dragging] > span {
+  transform: scale(1.08);
+}
+.explore-fab > span {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .explore-fab,
+  .explore-fab > span {
+    transition: none;
+  }
+}
