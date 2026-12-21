@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { postTime, timeAgo } from "@/lib/time";
+import { fullDate, postTime, timeAgo } from "@/lib/time";
 
 const NOW = new Date("2026-12-15T18:00:00Z").getTime();
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
@@ -30,5 +30,27 @@ describe("cuándo se publicó (con hora)", () => {
     expect(postTime(iso(at(2026, 11, 19, 23, 40)), ahora)).toMatch(/^ayer, 11:40/);
     expect(postTime(iso(at(2026, 11, 3, 14, 32)), ahora)).toMatch(/^3 dic.*, 2:32/);
     expect(postTime(iso(at(2025, 4, 1, 8, 0)), ahora)).toMatch(/2025, 8:00/);
+  });
+});
+
+describe("formateadores reutilizados (v3.14.2)", () => {
+  // Antes cada llamada creaba un Intl.DateTimeFormat con toLocale…String; el
+  // texto tiene que ser exactamente el mismo con los formateadores guardados
+  const at = (y: number, m: number, d: number, h: number, min: number) => new Date(y, m, d, h, min);
+  const ahora = at(2026, 11, 20, 18, 30).getTime();
+  it("mismo texto que toLocaleString y toLocaleDateString", () => {
+    const d = at(2026, 2, 7, 14, 5);
+    expect(fullDate(d.toISOString())).toBe(d.toLocaleString("es-MX", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }));
+    const hora = d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+    expect(postTime(d.toISOString(), ahora)).toBe(`${d.toLocaleDateString("es-MX", { day: "numeric", month: "short" })}, ${hora}`);
+    const viejo = at(2024, 6, 1, 9, 0);
+    expect(timeAgo(viejo.toISOString(), ahora)).toBe(viejo.toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }));
+  });
+  it("muchas llamadas seguidas no se estorban entre formatos", () => {
+    const fechas = Array.from({ length: 200 }, (_, i) => at(2026, i % 12, 1 + (i % 27), i % 24, i % 60).toISOString());
+    for (const f of fechas) {
+      const d = new Date(f);
+      expect(fullDate(f)).toBe(d.toLocaleString("es-MX", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }));
+    }
   });
 });

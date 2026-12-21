@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { BellIcon, CompassIcon, HomeIcon, PlusIcon } from "lucide-react";
 import { useMe } from "@/lib/hooks";
@@ -30,8 +30,7 @@ export function MobileNav() {
       aria-current={active ? "page" : undefined}
       className="relative flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold"
     >
-      <span className={`grid h-8 w-12 place-items-center rounded-full ${active ? "bg-white text-black" : "text-white/75"}`}>{icon}</span>
-      <span className={active ? "text-white" : "text-white/65"}>{label}</span>
+      <NavFace active={active} icon={icon} label={label} />
       {extra}
     </Link>
   );
@@ -61,5 +60,20 @@ export function MobileNav() {
         {item(profile, "Perfil", "perfil", isProfile, <UserAvatar name={me.displayName} url={me.avatarUrl} size={24} />)}
       </div>
     </nav>
+  );
+}
+
+/**
+ * Cara de un botón de la barra. Se marca activo en cuanto se toca
+ * (useLinkStatus), sin esperar a que el servidor mande la pantalla.
+ */
+function NavFace({ active, icon, label }: { active: boolean; icon: React.ReactNode; label: string }) {
+  const { pending } = useLinkStatus();
+  const on = active || pending;
+  return (
+    <>
+      <span className={`grid h-8 w-12 place-items-center rounded-full ${on ? "bg-white text-black" : "text-white/75"}`}>{icon}</span>
+      <span className={on ? "text-white" : "text-white/65"}>{label}</span>
+    </>
   );
 }

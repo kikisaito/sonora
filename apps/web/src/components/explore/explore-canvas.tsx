@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MinusIcon, PlusIcon, LocateFixedIcon } from "lucide-react";
 import type { DiscoverTrack, PostView } from "@/lib/types";
 import { cover, isCover } from "@/lib/cover";
@@ -212,8 +212,16 @@ export function ExploreCanvas({
   const [kbdKey, setKbdKey] = useState<string | null>(null);
   const [settledKey, setSettledKey] = useState<string | null>(null);
 
+  /**
+   * Las fichas no se pintan hasta conocer el tamaño real: el primer render
+   * suponía 1200×800 y zoom 1, así que el móvil pedía las portadas de 500 px y,
+   * al ajustar el zoom (0,62), otra vez las de 320 px (el doble de imágenes).
+   * useLayoutEffect: el segundo render ocurre antes de pintar, sin parpadeo.
+   */
+  const [measured, setMeasured] = useState(false);
+
   // Tamaño del lienzo; la cámara inicial se centra (salvo que se restaure la guardada)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
     const ro = new ResizeObserver(([e]) => {
@@ -221,10 +229,10 @@ export function ExploreCanvas({
       setSize({ w: r.width, h: r.height });
     });
     ro.observe(el);
-    if (!saved) {
-      const r = el.getBoundingClientRect();
-      setCam(home(r.width, r.height));
-    }
+    const r = el.getBoundingClientRect();
+    setSize({ w: r.width, h: r.height });
+    if (!saved) setCam(home(r.width, r.height));
+    setMeasured(true);
     return () => ro.disconnect();
   }, [saved]);
 
@@ -525,7 +533,7 @@ export function ExploreCanvas({
         </p>
       )}
       <div className="absolute left-0 top-0 origin-top-left will-change-transform" style={{ transform: `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.z})` }}>
-        {tiles.map((t, i) => {
+        {measured && tiles.map((t, i) => {
           const it = t.item;
           const img = itemImage(it);
           const title = it.kind === "post" ? it.post.song.title : it.track.title;

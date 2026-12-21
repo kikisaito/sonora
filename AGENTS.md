@@ -148,6 +148,9 @@ El detalle de la API de cada módulo está en `docs/BACKEND.md`. Las tareas prog
 - **Claves foráneas nuevas llevan índice** en la columna que referencia (o una justificación en `tests/modules/indices.test.ts`, que falla si no).
 - **Movimiento**: usa los tokens de `globals.css` (`--ease-out`, `--ease-in`, `--dur-*`) y anima solo `transform` y `opacity`; nada de `transition-all`. Lo que entra con `animation` lleva `backwards` (no `both`) para no pisar el hover. Todo se apaga con `prefers-reduced-motion`. La transición entre pantallas está en `app-shell.tsx` (`<ViewTransition key={pathname}>`): no la pongas por consulta (la búsqueda cambia la URL al escribir).
 - **APIs del navegador recientes** (`AbortSignal.any`, `AbortSignal.timeout`…): no existen en iOS anteriores a 17.4 y romperían la app; haz el equivalente a mano como `withTimeout` en `lib/api.ts`.
+- **Fechas en listas**: nunca `toLocaleString(locale, opciones)` por elemento (crea un `Intl.DateTimeFormat` en cada llamada, ~5 ms en un móvil lento); usa los de `lib/time.ts`, que se guardan.
+- **Navegar siempre espera al servidor**: con la CSP por nonce todas las pantallas son dinámicas y Next no tiene App Shell que pintar. Ni `<Link prefetch>` completo ni `loading.tsx` lo evitan (probado en la v3.14.2). La señal inmediata la dan `useLinkStatus` en los botones de navegación y `NavProgress`; no los quites.
+- **Lienzos que dependen del tamaño** (Explorar): no pintes imágenes con un tamaño supuesto; mide en `useLayoutEffect` y pinta después, o el `srcset` pedirá dos tamaños.
 - **Better Auth 1.7** ya impide unir Google a una cuenta sin verificar (`requireLocalEmailVerified`); la limpieza de esa cuenta se hace en `mapProfileToUser` de Google (`auth/auth.ts`).
 
 ## Pruebas

@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlagIcon, LockIcon, MapPinIcon, MoreHorizontalIcon, PlayIcon, PlusCircleIcon, Share2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
+import { fadeImg } from "@/lib/fade-img";
 import { fontClass } from "@/lib/fonts";
 import type { Page, Profile, ProfileSpace, UserCard } from "@/lib/types";
 import { PostFeed } from "@/components/post/post-feed";
@@ -18,12 +19,52 @@ import { BadgeRow } from "@/components/app/badges";
 import { ProfileBackdropLayer } from "@/components/profile/backdrop";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 
 // Diálogos que solo se abren a veces: se descargan al abrirlos
 const ReportDialog = lazyPart(() => import("@/components/post/report-dialog").then((m) => m.ReportDialog));
 const StatusDialog = lazyPart(() => import("@/components/space/status-dialog").then((m) => m.StatusDialog));
 const StatusSongDialog = lazyPart(() => import("@/components/space/status-song").then((m) => m.StatusSongDialog));
 const ShareProfileDialog = lazyPart(() => import("@/components/profile/share-profile").then((m) => m.ShareProfileDialog));
+
+/**
+ * Esqueleto con la forma de la tarjeta del perfil: al llegar los datos, la
+ * tarjeta ocupa el mismo sitio y aparece con un fundido (antes era un
+ * «Cargando…» y luego todo de golpe).
+ */
+function ProfileSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Cargando el perfil">
+      <div className="glass flex flex-col items-center rounded-[28px] px-5 pb-8 pt-12">
+        <Skeleton className="size-[120px] rounded-full" />
+        <Skeleton className="mt-6 h-12 w-56 max-w-full rounded-2xl" />
+        <Skeleton className="mt-3 h-4 w-28 rounded-full" />
+        <div className="mt-6 flex gap-8">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex flex-col items-center gap-2">
+              <Skeleton className="h-7 w-10 rounded-lg" />
+              <Skeleton className="h-3 w-16 rounded-full" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="mt-6 h-11 w-44 rounded-full" />
+      </div>
+      <Skeleton className="mx-auto my-8 h-12 w-full max-w-md rounded-full" />
+      <SpaceSkeleton />
+    </div>
+  );
+}
+
+/** Mosaico vacío mientras llega el Space. */
+function SpaceSkeleton() {
+  return (
+    <div aria-hidden className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <Skeleton key={i} className={`rounded-[22px] ${i % 3 === 0 ? "aspect-[4/5]" : "aspect-square"}`} />
+      ))}
+    </div>
+  );
+}
 
 function PeopleDialog({ username, kind, onClose }: { username: string; kind: "followers" | "following" | null; onClose: () => void }) {
   const q = useQuery({
@@ -81,10 +122,12 @@ function ProfilePageContent() {
   const space = useQuery({
     queryKey: ["space", username],
     queryFn: () => api<ProfileSpace>(`/api/users/${username}/space`),
-    enabled: !!profile.data?.canViewFull,
+    // A la vez que el perfil (antes esperaba a tenerlo: dos viajes seguidos).
+    // Si no se puede ver, la API responde un Space vacío (sin datos ni error).
+    enabled: profile.data ? profile.data.canViewFull : true,
   });
 
-  if (profile.isPending) return <p className="text-muted-foreground">Cargando…</p>;
+  if (profile.isPending) return <ProfileSkeleton />;
   if (profile.isError) return <p className="py-16 text-center text-muted-foreground">{errorMessage(profile.error)}</p>;
   const p = profile.data;
   const following = p.relation?.following ?? "none";
@@ -106,7 +149,8 @@ function ProfilePageContent() {
       } else {
         await api(`/api/users/${username}/follow`, { method: "DELETE" });
       }
-      await qc.invalidateQueries({ queryKey: ["profile", username] });
+      // El Space se pidió a la vez que el perfil: si ahora se puede ver, se vuelve a pedir
+      await Promise.all([qc.invalidateQueries({ queryKey: ["profile", username] }), qc.invalidateQueries({ queryKey: ["space", username] })]);
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -124,22 +168,22 @@ function ProfilePageContent() {
   const STICKER_POS = ["-left-12 -top-4 -rotate-12", "-right-12 -top-2 rotate-[9deg]", "-right-9 bottom-0 -rotate-6"];
 
   return (
-    <div>
+    <div className="aparece">
       {/* Fondo elegido por la persona: toda la página detrás del perfil (la tarjeta queda igual) */}
       {backdrop && (
-        <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div aria-hidden className="aparece-lento pointer-events-none fixed inset-0 -z-10 overflow-hidden">
           <ProfileBackdropLayer backdrop={backdrop} />
         </div>
       )}
       <section className="relative isolate">
         {/* Aura: portadas desenfocadas y el color de la persona, detrás del vidrio */}
-        <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden rounded-[28px]">
+        <div aria-hidden className="aparece-lento absolute inset-0 -z-10 overflow-hidden rounded-[28px]">
           {p.bannerUrl ? (
-            <img src={p.bannerUrl} alt="" className="h-full w-full object-cover opacity-70 blur-2xl" />
+            <img ref={fadeImg} src={p.bannerUrl} alt="" className="h-full w-full object-cover opacity-70 blur-2xl" />
           ) : (
             <div className="flex h-full w-full">
               {stickers.map((s) => (
-                <img key={s} src={s} alt="" className="h-full min-w-0 flex-1 scale-150 object-cover opacity-60 blur-3xl" />
+                <img key={s} ref={fadeImg} src={s} alt="" className="h-full min-w-0 flex-1 scale-150 object-cover opacity-60 blur-3xl" />
               ))}
             </div>
           )}
@@ -153,12 +197,12 @@ function ProfilePageContent() {
           {/* Portada nítida como cabecera; la foto de perfil se monta encima */}
           {p.bannerUrl && (
             <div className="-mx-5 -mt-12 self-stretch overflow-hidden rounded-t-[32px]">
-              <img src={p.bannerUrl} alt="" className="aspect-[8/3] max-h-72 w-full object-cover" />
+              <img ref={fadeImg} src={p.bannerUrl} alt="" className="aspect-[8/3] max-h-72 w-full object-cover" />
             </div>
           )}
           <div className={`relative ${p.bannerUrl ? "-mt-14" : ""}`}>
             {stickers.map((s, i) => (
-              <span key={s} className={`glass-frame absolute rounded-[14px] p-[3px] ${STICKER_POS[i]}`}>
+              <span key={s} className={`surge glass-frame absolute rounded-[14px] p-[3px] ${STICKER_POS[i]}`} style={{ animationDelay: `${120 + i * 70}ms` }}>
                 <img src={s} alt="" className="block size-16 rounded-[11px] object-cover" />
               </span>
             ))}
@@ -173,7 +217,7 @@ function ProfilePageContent() {
           <BadgeRow badges={p.badges} isMe={p.isMe} />
 
           {status ? (
-            <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">
+            <div className="aparece mt-4 inline-flex max-w-full items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">
               {status.song ? (
                 <button type="button" onClick={() => setSongOpen(true)} aria-label={`Escuchar ${status.song.title}`} className="-ml-2 grid size-7 shrink-0 place-items-center rounded-full bg-black text-white">
                   <PlayIcon className="ml-px size-3.5 fill-current" />
@@ -298,7 +342,9 @@ function ProfilePageContent() {
           </div>
           {shownTab === "space" ? (
             space.data ? (
-              <SpaceEditor username={username} space={space.data} isMe={p.isMe} />
+              <div className="aparece">
+                <SpaceEditor username={username} space={space.data} isMe={p.isMe} />
+              </div>
             ) : space.isError ? (
               <div className="py-12 text-center text-white/70">
                 <p>No se pudo cargar el Space. {errorMessage(space.error)}</p>
@@ -307,7 +353,7 @@ function ProfilePageContent() {
                 </button>
               </div>
             ) : (
-              <p className="text-white/65">Cargando…</p>
+              <SpaceSkeleton />
             )
           ) : shownTab === "reposts" ? (
             <PostFeed
@@ -337,7 +383,7 @@ function ProfilePageContent() {
 /** Lee los parámetros de la URL: con Cache Components va dentro de <Suspense>. */
 export default function ProfilePage() {
   return (
-    <Suspense fallback={<p className="text-muted-foreground">Cargando…</p>}>
+    <Suspense fallback={<ProfileSkeleton />}>
       <ProfilePageContent />
     </Suspense>
   );

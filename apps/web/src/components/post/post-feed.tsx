@@ -100,7 +100,7 @@ export function PostFeed({
   return (
     <>
       {header}
-      <div key="muro" className="columns-[250px] gap-5">
+      <div key="muro" className="feed-columns columns-[250px] gap-5">
         {posts.map((p, i) => (
           // Entrada escalonada (cada página de resultados empieza su propia ola)
           <PostCard key={p.id} post={p} queue={posts} priority={i < 2} appear={Math.min(i % 12, 8) * 45} />

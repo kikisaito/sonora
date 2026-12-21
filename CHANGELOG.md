@@ -2,6 +2,19 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versiones con [SemVer](https://semver.org/lang/es/): MAYOR cuando cambia el contrato de la API de forma incompatible, MENOR con funciones nuevas, PARCHE con correcciones. Cada versión es una etiqueta `vX.Y.Z` en `main`; el detalle está en el historial de commits.
 
+## [3.14.2] — 2026-12-20
+
+### Cambiado
+- Al tocar un botón de la barra de navegación (móvil) o una sección de la cabecera, se marca al instante, y una barra fina arriba indica que la pantalla está llegando. Antes el toque no daba ninguna señal hasta que respondía el servidor (de 0,3 a 2 s).
+- El perfil aparece poco a poco: primero un esqueleto con la forma de la tarjeta, después la tarjeta con un fundido, y el aura, las pegatinas, el estado, el fondo y el Space se funden al llegar en vez de saltar.
+- El Space de un perfil se pide a la vez que el perfil, no después.
+
+### Corregido
+- Explorar descargaba cada portada dos veces en el móvil (a 500 y a 320 px): ahora solo la del tamaño que se ve, un 31 % menos de imágenes.
+- Inicio y Perfil tardaban en pintar el muro porque cada tarjeta creaba un formateador de fechas nuevo; volver a Inicio pasa de ~1 s a ~0,3 s en un móvil lento.
+- La sesión se pide desde el principio de la carga (a la vez que el JS), en lugar de después de que la app arranque.
+- En el móvil, las tarjetas del muro que quedan lejos de la pantalla ya no se maquetan ni se pintan hasta acercarse.
+
 ## [3.14.1] — 2026-12-20
 
 ### Añadido

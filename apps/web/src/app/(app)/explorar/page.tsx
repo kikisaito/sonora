@@ -227,7 +227,7 @@ function ListView({ posts, tracks, onOpenTrack }: { posts: PostView[]; tracks: D
     <div className="h-full overflow-y-auto px-4 pb-56 pt-20">
       <div className="mx-auto max-w-6xl">
         <h1 className="sr-only">Explorar en lista</h1>
-        <div className="columns-[250px] gap-5">
+        <div className="feed-columns columns-[250px] gap-5">
           {posts.map((p, i) => (
             <PostCard key={p.id} post={p} queue={posts} priority={i < 2} appear={Math.min(i % 12, 8) * 45} />
           ))}

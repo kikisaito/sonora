@@ -405,3 +405,52 @@ Fallos encontrados por las pruebas y corregidos antes de publicar:
 - **Panel de filtros**: sobre portadas muy claras costaba leerlo; ahora tiene un fondo más opaco y no pasa de la altura de la pantalla.
 
 Intermitente, sin relación con estos cambios: la prueba de la v3.10 «un post que se borra y se purga mientras 60 personas lo usan» falló 1 vez de 9 ejecuciones en la tanda completa de estrés (las otras 8, incluidas 6 seguidas, pasaron).
+
+# v3.14.2 (20 de diciembre de 2026): el móvil y la navegación se sentían lentos
+
+Medido como en las rondas anteriores: web compilada (`next start`), móvil de 390 × 844 con la CPU 4× más lenta y 4G (9 Mb/s, 60 ms). Para la navegación, además, 400 ms de latencia, que es lo que tarda un móvil normal en ir y volver del servidor. El bloqueo del hilo (TBT) varió casi el doble entre ejecuciones, incluso en pantallas que no se tocaron, así que se comparan las cifras estables: imágenes, cascada de peticiones y tiempos de navegación.
+
+## Qué pasaba
+
+| Hallazgo | Cómo se vio | Efecto |
+|---|---|---|
+| Cada tarjeta formateaba su hora con `toLocaleString(locale, opciones)`, que crea un `Intl.DateTimeFormat` nuevo en cada llamada | Perfil de CPU de la carga de Inicio: la función más cara de la app (~107 ms con 20 tarjetas) | Pintar el muro (al abrir Inicio y al volver a él) tardaba más de lo necesario |
+| Explorar descargaba cada portada dos veces, a 500 px y a 320 px | Registro de red: 18 portadas de 500 px y 19 de 320 px | El primer render suponía una pantalla de 1200 × 800 con zoom 1; al medir el móvil, el zoom bajaba a 0,62 y el `srcset` pedía otra |
+| La sesión se pedía después de hidratar (~1,07 s) y hasta tenerla no se pedía nada más | Cascada de Inicio | Un viaje de ida y vuelta entero antes de pedir el muro |
+| Las tarjetas lejanas del muro se maquetaban igual que las visibles | Traza: 439 ms solo en dar forma al texto | En una columna (móvil) solo se ven una o dos |
+| Cada navegación espera al servidor antes de cambiar de pantalla, sin ninguna señal | `navegacion.mjs`: 650–1 100 ms con 400 ms de latencia; en producción, 0,3 s con la función caliente y 2,3 s fría (`curl` a `/explorar` con `RSC: 1`) | El toque parecía no hacer nada |
+| El perfil mostraba «Cargando…», luego todo de golpe, y el Space esperaba al perfil para pedirse | Tira de capturas cada 300–800 ms | Dos viajes seguidos y saltos visibles |
+
+**Por qué cada navegación va al servidor.** Todas las pantallas de la app son dinámicas: la CSP usa un nonce por petición y el layout raíz llama a `connection()`. La guía de Next lo confirma: con nonce no hay prerenderizado parcial, así que no existe un «App Shell» que el router pueda pintar sin preguntar. Se probaron dos cosas que **no** sirven en esta situación: `<Link prefetch>` completo (cada página cargada provocaba 5 renderizados más en el servidor y la navegación seguía esperando) y `app/(app)/loading.tsx` (la barra salía a la vez que la pantalla nueva, ~785 ms). La alternativa que lo resolvería de raíz (CSP con hashes y `experimental.sri`) cambia la política de seguridad: queda como decisión aparte.
+
+## Cambios
+
+| Cambio | Dónde |
+|---|---|
+| Formateadores de fecha creados una vez y reutilizados (mismo texto, comprobado en pruebas) | `apps/web/src/lib/time.ts` |
+| Las fichas de Explorar no se pintan hasta conocer el tamaño real (`useLayoutEffect`, antes de pintar: sin parpadeo) | `components/explore/explore-canvas.tsx` |
+| Con cookie de sesión, el `<head>` precarga `/api/session` (`preload` de React, `as: "fetch"` con credenciales); `useMe()` reutiliza esa respuesta | `app/layout.tsx` |
+| Muro en una columna: `content-visibility: auto` en las tarjetas (con `contain-intrinsic-size: auto`, que recuerda el alto real) | `globals.css` (`.feed-columns`) |
+| Al tocar un botón de la barra inferior o de la cabecera, se marca activo al instante (`useLinkStatus`) | `mobile-nav.tsx`, `app-shell.tsx` |
+| Barra fina arriba mientras llega la pantalla de cualquier enlace interno; solo aparece si la espera pasa de 150 ms | `components/app/nav-progress.tsx` |
+| Perfil: esqueleto con la forma de la tarjeta, Space pedido a la vez que el perfil y fundidos para la tarjeta, el aura, las pegatinas, el estado, el fondo elegido y el Space | `app/(app)/u/[username]/page.tsx` |
+
+## Resultados
+
+| Medida | Antes | Después |
+|---|---|---|
+| Inicio: lo principal pintado (LCP) | 3,30 s | 2,74–2,76 s |
+| Inicio: `/api/session` termina | 1,16 s | 0,21–0,23 s (sin segunda petición) |
+| Explorar: imágenes descargadas | 1 763 KB (37 portadas) | 1 214–1 223 KB (19 portadas) |
+| Volver a Inicio desde Perfil (60 ms de latencia) | 850–1 160 ms | 270–300 ms |
+| Respuesta visible al tocar la barra | 650–1 100 ms (al cambiar la pantalla) | 0–14 ms (el botón), barra a los 150 ms |
+| Perfil | «Cargando…» y todo de golpe; Space en un segundo viaje | Esqueleto a los ~0,9 s y la tarjeta con fundido; perfil y Space a la vez |
+
+Comprobado además: los 24 escenarios de `explorar.mjs` siguen correctos y las pruebas de la web incluyen que las fechas salen exactamente igual que con `toLocale…String`.
+
+## Lo que queda
+
+- **El primer toque a cada pantalla sigue esperando al servidor** (en producción 0,3 s, o hasta ~2 s si la función de Vercel está fría). Quitarlo exige cambiar la CSP de nonce a hashes (`experimental.sri`) para que Next pueda prerenderizar; es un cambio de seguridad que hay que decidir aparte.
+- **Hidratación**: con la CPU 4× más lenta, la app tarda ~1 s en hidratarse (JS de arranque ~365 KB). Reducirlo pasa por mover partes estáticas a componentes de servidor.
+- **Tipografía**: Bricolage Grotesque variable (pesos, anchura y tamaño óptico) pesa 129 KB y se precarga. Quitar el eje de tamaño óptico la aligeraría, pero cambia el aspecto de la identidad.
+

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState, ViewTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -9,6 +9,7 @@ import { isStaff, useMe } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MobileNav } from "./mobile-nav";
+import { NavProgress } from "./nav-progress";
 import { NotificationsBell } from "./notifications-bell";
 import { PlayerBar } from "./player-bar";
 import { TermsUpdateDialog } from "./terms-update";
@@ -81,6 +82,13 @@ function AuthGate() {
   return <LoadingCover />;
 }
 
+/** Pestaña de la cabecera: activa en cuanto se pulsa (useLinkStatus), sin esperar al servidor. */
+function SectionFace({ active, label }: { active: boolean; label: string }) {
+  const { pending } = useLinkStatus();
+  const on = active || pending;
+  return <span className={`block rounded-full px-2.5 py-1.5 sm:px-3.5 ${on ? "bg-white text-black" : "text-white/70 group-hover/nav:text-white"}`}>{label}</span>;
+}
+
 function LoadingCover() {
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-background" role="status" aria-label="Cargando">
@@ -112,6 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:font-semibold focus:text-black">
         Saltar al contenido
       </a>
+      <NavProgress />
       <TermsUpdateDialog />
       <NewBadgeNotice />
       <TourLauncher />
@@ -140,9 +149,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={l.href}
                   data-tour={l.href === "/" ? "inicio" : "explorar"}
                   aria-current={active ? "page" : undefined}
-                  className={`rounded-full px-2.5 py-1.5 text-sm font-semibold sm:px-3.5 ${active ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
+                  className="group/nav rounded-full text-sm font-semibold"
                 >
-                  {l.label}
+                  <SectionFace active={active} label={l.label} />
                 </Link>
               );
             })}
