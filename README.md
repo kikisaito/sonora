@@ -94,6 +94,7 @@ Los correos de verificación se pueden leer en el panel local de Mailpit (http:/
 | Documento | Contenido |
 |-----------|-----------|
 | [Guía completa](docs/GUIA_COMPLETA.md) | Todo en un documento: lenguajes, arquitectura, infraestructura, backend, frontend y BD función por función, Docker, migraciones, cómo correrlo, dependencias, seguridad, hardening y optimizaciones |
+| [Guía completa en LaTeX](docs/latex/LEEME.md) | La misma guía lista para imprimir (portada, índices, código resaltado y diagramas vectoriales); cómo compilarla con Tectonic u Overleaf y regenerarla |
 | [Documentación técnica](docs/DOCUMENTACION_TECNICA.md) | Base de datos, arquitectura, módulos y frontend en un solo documento |
 | [Requisitos](docs/REQUISITOS.md) | Alcance, roles e historias de usuario |
 | [Diseño de la base de datos](docs/DISENO_BD.md) | Tablas, reglas de privacidad e índices |

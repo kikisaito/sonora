@@ -1,0 +1,2 @@
+# Overleaf y latexmk: compilar con XeLaTeX (el mismo motor con el que se probó)
+$pdf_mode = 5;

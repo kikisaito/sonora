@@ -1,0 +1,12 @@
+# Resultados de compilar (se regeneran)
+main.pdf
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.fls
+*.fdb_latexmk
+*.xdv
+*.synctex.gz
+node_modules/

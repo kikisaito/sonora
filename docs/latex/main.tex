@@ -1,0 +1,146 @@
+% Sonora: guía completa del proyecto
+% Compilar con XeLaTeX (en Overleaf lo fija latexmkrc; si no, Menú → Compiler → XeLaTeX).
+\documentclass[11pt,a4paper,oneside]{report}
+
+% ───────────── Idioma y fuentes ─────────────
+\usepackage{fontspec}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{libertinus-otf}
+\setmonofont{DejaVuSansMono.ttf}[Scale=0.82,BoldFont=DejaVuSansMono-Bold.ttf,ItalicFont=DejaVuSansMono-Oblique.ttf,BoldItalicFont=DejaVuSansMono-BoldOblique.ttf]
+
+% ───────────── Página ─────────────
+\usepackage[a4paper,top=2.6cm,bottom=2.6cm,left=2.4cm,right=2.4cm,headheight=15pt]{geometry}
+\usepackage{microtype}
+\usepackage{setspace}
+\setstretch{1.08}
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\widowpenalty=10000
+\clubpenalty=10000
+
+% ───────────── Color, tablas, figuras ─────────────
+\usepackage[table]{xcolor}
+\definecolor{tinta}{HTML}{111111}
+\definecolor{gris}{HTML}{5A5A5A}
+\definecolor{fondo}{HTML}{F4F4F5}
+\definecolor{acento}{HTML}{2E2E33}
+\definecolor{linea}{HTML}{CFCFD4}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{rotating}
+\usepackage{booktabs}
+\usepackage{xltabular}
+\setlength{\aboverulesep}{0.25ex}
+\setlength{\belowrulesep}{0.45ex}
+\renewcommand{\arraystretch}{1.18}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=6pt}
+\usepackage{enumitem}
+\setlist{itemsep=0.2em,topsep=0.3em}
+
+% ───────────── Encabezados de sección ─────────────
+\usepackage{titlesec}
+\titleformat{\chapter}[display]{\sffamily\bfseries\Huge}{}{0pt}{}
+\titleformat{\section}{\sffamily\bfseries\LARGE\color{tinta}}{\thesection}{0.8em}{}[{\color{linea}\titlerule[0.8pt]}]
+\titleformat{\subsection}{\sffamily\bfseries\Large\color{acento}}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\sffamily\bfseries\large\color{acento}}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.6em}{1em}
+\titlespacing*{\subsection}{0pt}{1.3em}{0.5em}
+\titlespacing*{\subsubsection}{0pt}{1.1em}{0.4em}
+\renewcommand{\thesection}{\arabic{section}}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\newcommand{\sectionbreak}{\clearpage}
+
+% ───────────── Cabecera y pie ─────────────
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{gris}Sonora: guía completa}
+\fancyhead[R]{\small\sffamily\color{gris}\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\sffamily\color{gris}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection.\ #1}{}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\sffamily\color{gris}\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ───────────── Código (listings: sin Python ni -shell-escape) ─────────────
+\usepackage[most,listings]{tcolorbox}
+\definecolor{clave}{HTML}{7A1FA2}
+\definecolor{cadena}{HTML}{0B7A3E}
+\definecolor{comentario}{HTML}{6B6B70}
+\lstdefinelanguage{TypeScript}{
+  keywords={const,let,var,function,return,if,else,for,while,async,await,new,class,interface,type,export,import,from,as,extends,implements,try,catch,finally,throw,typeof,instanceof,in,of,null,undefined,true,false,this,void,readonly,private,public,default,switch,case,break,continue},
+  sensitive=true, morecomment=[l]{//}, morecomment=[s]{/*}{*/},
+  morestring=[b]", morestring=[b]', morestring=[b]`}
+\lstdefinelanguage{texto}{}
+\lstset{
+  basicstyle=\ttfamily\footnotesize, keywordstyle=\color{clave}\bfseries,
+  stringstyle=\color{cadena}, commentstyle=\color{comentario}\itshape,
+  breaklines=true, breakatwhitespace=false, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, tabsize=2, upquote=true, extendedchars=true,
+  escapeinside={(*@}{@*)},
+  postbreak=\mbox{\textcolor{comentario}{$\hookrightarrow$}\space}}
+\lstdefinestyle{sqlestilo}{language=SQL, morekeywords={RETURNS,LANGUAGE,STABLE,CASE,WHEN,THEN,ELSE,END,EXISTS,REFERENCES,CASCADE,CHECK,INDEX,BEGIN,COMMIT,smallint,uuid,text,timestamptz,boolean}}
+\newtcblisting{codigo}[1]{%
+  listing engine=listings, listing only, breakable,
+  listing options={style=#1},
+  colback=fondo, colframe=linea, boxrule=0.4pt, arc=2pt,
+  left=6pt, right=6pt, top=3pt, bottom=3pt, before skip=0.6em, after skip=0.8em,
+  enhanced jigsaw}
+\lstdefinestyle{typescript}{language=TypeScript}
+\lstdefinestyle{postgresql}{style=sqlestilo}
+\lstdefinestyle{bash}{language=bash}
+\lstdefinestyle{text}{language=texto}
+\lstdefinestyle{json}{language=texto}
+\lstdefinestyle{yaml}{language=texto}
+\newcommand{\code}[1]{{\ttfamily\small #1}}
+
+% ───────────── Notas ─────────────
+\newtcolorbox{nota}{colback=fondo, colframe=acento, boxrule=0pt, leftrule=3pt, arc=0pt,
+  left=8pt, right=8pt, top=4pt, bottom=4pt, before skip=0.6em, after skip=0.8em, breakable}
+
+% ───────────── Enlaces ─────────────
+\usepackage[hidelinks,unicode,bookmarksnumbered]{hyperref}
+\usepackage{xurl}
+\usepackage{bookmark}
+\hypersetup{pdftitle={Sonora: guía completa del proyecto},pdfsubject={Documentación técnica},pdfkeywords={Sonora, Next.js, PostgreSQL, seguridad}}
+
+\begin{document}
+
+% ───────────── Portada ─────────────
+\begin{titlepage}
+  \pagecolor{tinta}\color{white}
+  \vspace*{3.2cm}
+  {\sffamily\bfseries\fontsize{58}{60}\selectfont Sonora\par}
+  \vspace{0.6cm}
+  {\sffamily\LARGE Guía completa del proyecto\par}
+  \vspace{0.4cm}
+  {\large Red social para descubrir música a través de lo que comparte la gente\par}
+  \vspace{2.2cm}
+  {\color{white!75!black}\rule{\linewidth}{0.4pt}}
+  \vspace{0.4cm}
+
+  \begin{minipage}{0.92\linewidth}\large
+  Qué es, con qué lenguajes está hecho, cómo está organizado y desplegado, qué hace cada función del backend, del frontend y de la base de datos, qué pasa si falla, cómo podría atacarse y qué lo protege, cómo ejecutarlo en tu equipo, Docker y migraciones, el endurecimiento aplicado y las optimizaciones.
+  \end{minipage}
+
+  \vfill
+  {\large Versión 3.14.1\par}
+  {\large 20 de diciembre de 2026\par}
+  \vspace{0.3cm}
+  {\large Universidad Politécnica de Chiapas\par}
+  \vspace{0.3cm}
+  {\color{white!70!black}\url{https://sonora.kikisait0.me}\par}
+\end{titlepage}
+\nopagecolor\color{black}
+
+\pagenumbering{roman}
+\tableofcontents
+\listoffigures
+\clearpage
+\pagenumbering{arabic}
+
+\input{cuerpo}
+
+\end{document}

@@ -1,0 +1,2300 @@
+\section{\texorpdfstring{Cómo leer este documento}{Cómo leer este documento}}
+\label{sec:1}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=1.577\hsize}X>{\raggedright\arraybackslash\hsize=0.423\hsize}X}
+\toprule
+\textbf{Si quieres\dots{}} & \textbf{Lee} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Si quieres\dots{}} & \textbf{Lee} \\
+\midrule
+\endhead
+Entender qué es Sonora sin entrar en el código & 2 y 4 \\
+Saber con qué está hecho y por qué & 3, 4 y 14 \\
+Saber dónde vive en internet y qué cuesta que funcione & 5 \\
+Modificar o revisar el código del servidor & 6, 7, 8 y 9 \\
+Modificar la interfaz & 11 \\
+Ejecutarlo en tu equipo & 12 y 13 \\
+Cambiar la base de datos & 9 y 10 \\
+Auditar la seguridad & 15, 16 y 19 \\
+Entender el rendimiento & 17 \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Convenciones.} Las rutas de archivo como \code{src/\allowbreak{}server/\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}} o \code{db/\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}} son de \code{apps/\allowbreak{}api} salvo que se diga otra cosa. Las de la web empiezan por \code{apps/\allowbreak{}web/\allowbreak{}}. «Si falla» describe qué ve la persona usuaria y qué ocurre por dentro cuando esa pieza no funciona.
+
+Otros documentos más específicos siguen existiendo y se enlazan donde corresponde: \href{https://github.com/kikisaito/sonora/blob/main/docs/ARQUITECTURA.md}{ARQUITECTURA.md}, \href{https://github.com/kikisaito/sonora/blob/main/docs/BACKEND.md}{BACKEND.md}, \href{https://github.com/kikisaito/sonora/blob/main/docs/DISENO_BD.md}{DISENO\_BD.md}, \href{https://github.com/kikisaito/sonora/blob/main/docs/SEGURIDAD.md}{SEGURIDAD.md}, \href{https://github.com/kikisaito/sonora/blob/main/docs/RENDIMIENTO_Y_ESTRES.md}{RENDIMIENTO\_Y\_ESTRES.md}, \href{https://github.com/kikisaito/sonora/blob/main/docs/CONFIGURACION.md}{CONFIGURACION.md}, \href{https://github.com/kikisaito/sonora/blob/main/docs/MIGRACION.md}{MIGRACION.md} y \href{https://github.com/kikisaito/sonora/blob/main/docs/PROVEEDORES.md}{PROVEEDORES.md}.
+
+\section{\texorpdfstring{Introducción a Sonora}{Introducción a Sonora}}
+\label{sec:2}
+
+\subsection{\texorpdfstring{Qué es}{Qué es}}
+
+Sonora es una \textbf{red social para descubrir música a través de lo que comparte la gente}. En lugar de seguir a artistas o listas automáticas, sigues a personas, y cada publicación es una canción acompañada de algo propio: una foto, un vídeo corto o un GIF, y un dato o comentario.
+
+Está en producción en \textbf{\url{https://sonora.kikisait0.me}}. Es un proyecto académico de la Universidad Politécnica de Chiapas, construido como un producto real: con cuentas verificadas, privacidad, moderación, cumplimiento de la ley mexicana de datos personales (LFPDPPP) y pruebas de seguridad.
+
+\subsection{\texorpdfstring{Qué puede hacer una persona}{Qué puede hacer una persona}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d01.pdf}
+\caption{Lo que puede hacer una persona en Sonora}
+\end{figure}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.393\hsize}X>{\raggedright\arraybackslash\hsize=1.607\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Qué hace} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Qué hace} \\
+\midrule
+\endhead
+Publicar & Busca una canción (Deezer o iTunes), elige desde qué segundo suena su fragmento de 30 s, añade hasta 10 fotos, vídeos o GIF, un texto con \#hashtags y @menciones, la línea de la letra donde empieza, el estilo de la tarjeta y quién la puede ver \\
+Escuchar & Fragmentos de 30 s con un reproductor que no se corta al cambiar de pantalla. Alternativa: el reproductor oficial del proveedor (modo \code{embed}) \\
+Inicio & «Para ti» (recomendado según tus gustos y los de gente parecida) y «Siguiendo» (orden cronológico) \\
+Explorar & Un lienzo infinito de portadas que se arrastra y se acerca. Filtra por género y por color de portada; tiene un modo en el que suena lo que queda en el centro \\
+Conversar & Comentarios con texto o GIF, respuestas de un nivel, @menciones, «nota» (un me gusta con sonido) \\
+Perfil y Space & Foto, portada, nombre con tipografía propia, fondo, insignias y un mosaico de canciones, álbumes, artistas, fotos, vídeos y notas que se ordena arrastrando \\
+Biblioteca & Me gusta, guardados, papelera de 30 días y «nuevos descubrimientos» (canciones que te gustaron de otras personas) \\
+Privacidad & Perfil privado, visibilidad por publicación (todos, seguidores, un grupo, una lista de personas o solo tú), descarga de tus datos, derechos ARCO y oposición a las recomendaciones \\
+Moderación & Reportes, panel del equipo con verificación en dos pasos obligatoria y registro de auditoría que no se puede borrar \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Las tres piezas, en una frase cada una}{Las tres piezas, en una frase cada una}}
+
+\begin{itemize}
+\item \textbf{La web} (\code{apps/\allowbreak{}web}) dibuja las pantallas. No guarda ni decide nada: todo lo pide a la API.
+\item \textbf{La API} (\code{apps/\allowbreak{}api}) es la única que toca los datos. Recibe peticiones HTTP, aplica las reglas y responde JSON. Junto a ella corre el \textbf{worker}, que hace tareas en segundo plano.
+\item \textbf{La base de datos} (PostgreSQL) guarda todo y, además, \textbf{decide la privacidad}: aunque el código de la API tuviera un error, una consulta nunca devolvería una publicación que no puedes ver.
+\end{itemize}
+
+\section{\texorpdfstring{Los lenguajes del proyecto}{Los lenguajes del proyecto}}
+\label{sec:3}
+
+Sonora usa pocos lenguajes y cada uno tiene una razón clara.
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.434\hsize}X>{\raggedright\arraybackslash\hsize=0.900\hsize}X>{\raggedright\arraybackslash\hsize=0.906\hsize}X>{\raggedright\arraybackslash\hsize=1.760\hsize}X}
+\toprule
+\textbf{Lenguaje} & \textbf{Dónde} & \textbf{Para qué} & \textbf{Por qué este y no otro} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Lenguaje} & \textbf{Dónde} & \textbf{Para qué} & \textbf{Por qué este y no otro} \\
+\midrule
+\endhead
+\textbf{TypeScript} & Todo \code{apps/\allowbreak{}} y \code{packages/\allowbreak{}} & Lógica del servidor, interfaz, pruebas, scripts & Un solo lenguaje en web y API, tipos compartidos entre las dos (el contrato) y errores detectados al compilar \\
+\textbf{TSX (React)} & \code{apps/\allowbreak{}web/\allowbreak{}src/\allowbreak{}**/\allowbreak{}*.\allowbreak{}tsx} & Componentes de la interfaz & Es TypeScript con etiquetas tipo HTML; Next.js y React lo usan de forma nativa \\
+\textbf{SQL y PL/pgSQL} & \code{apps/\allowbreak{}api/\allowbreak{}db/\allowbreak{}migrations/\allowbreak{}*.\allowbreak{}sql} & Tablas, índices, reglas de privacidad, triggers & Las reglas importantes viven en la BD; Postgres las aplica siempre, venga de donde venga la consulta \\
+\textbf{CSS (Tailwind v4)} & \code{apps/\allowbreak{}web/\allowbreak{}src/\allowbreak{}app/\allowbreak{}globals.\allowbreak{}css} y clases en los componentes & Estilo visual «Vidrio», animaciones & Clases utilitarias junto al marcado, tokens de diseño en variables CSS \\
+\textbf{Bash} & \code{scripts/\allowbreak{}*.\allowbreak{}sh}, \code{deploy/\allowbreak{}*.\allowbreak{}sh} & Migraciones dentro de Docker, copias de seguridad & Funciona igual en Linux, macOS y Git Bash de Windows \\
+\textbf{YAML} & \code{docker-\allowbreak{}compose.\allowbreak{}yml}, \code{.\allowbreak{}github/\allowbreak{}workflows/\allowbreak{}*.\allowbreak{}yml}, \code{.\allowbreak{}github/\allowbreak{}dependabot.\allowbreak{}yml} & Infraestructura local y CI & Es el formato que esperan Docker Compose y GitHub Actions \\
+\textbf{Dockerfile} & \code{apps/\allowbreak{}api/\allowbreak{}Dockerfile}, \code{apps/\allowbreak{}web/\allowbreak{}Dockerfile} & Imágenes de producción & Receta reproducible de cómo se construye y arranca cada servicio \\
+\textbf{JSON} & \code{package.\allowbreak{}json}, \code{tsconfig.\allowbreak{}json} & Dependencias y configuración & Estándar de Node.js \\
+\textbf{Markdown + Mermaid} & \code{docs/\allowbreak{}}, \code{README.\allowbreak{}md}, \code{AGENTS.\allowbreak{}md} & Documentación y diagramas & Se lee en GitHub y se convierte a PDF \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{TypeScript en dos minutos}{TypeScript en dos minutos}}
+
+TypeScript es JavaScript con \textbf{tipos}: le dices qué forma tienen los datos y el compilador te avisa si los usas mal. El ejemplo real de \code{src/\allowbreak{}server/\allowbreak{}core/\allowbreak{}viewer.\allowbreak{}ts}:
+
+\begin{codigo}{typescript}
+export type Role = "user" | "admin" | "dev";
+
+/** Quién hace la petición. */
+export interface Viewer {
+  id: string;
+  role: Role;
+  onboarded: boolean; // ya eligió @usuario y géneros
+  mfa?: boolean;      // tiene la verificación en dos pasos
+}
+
+export function isStaff(v: Viewer): boolean {
+  return v.role === "admin" || v.role === "dev";
+}
+\end{codigo}
+
+Si alguien escribiera \code{is\allowbreak{}Staff(\allowbreak{}\{ id:\allowbreak{} "x",\allowbreak{} role:\allowbreak{} "moderador" \})}, el proyecto \textbf{no compilaría}: \code{"moderador"} no es un \code{Role}. Así, muchos errores se cortan antes de ejecutar nada.
+
+Tres ideas que aparecen en todo el código:
+
+\begin{itemize}
+\item \textbf{\code{async} / \code{await}}: casi todo habla con la red o la BD, que tardan. \code{await} espera el resultado sin bloquear el servidor.
+\item \textbf{Zod}: los tipos de TypeScript desaparecen al ejecutar, así que lo que llega de fuera (formularios, JSON) se valida con esquemas Zod, que comprueban de verdad.
+\item \textbf{Módulos}: cada archivo exporta lo que ofrece (\code{export function .\allowbreak{}.\allowbreak{}.\allowbreak{}}) y los demás lo importan.
+\end{itemize}
+
+\subsection{\texorpdfstring{SQL y PL/pgSQL en dos minutos}{SQL y PL/pgSQL en dos minutos}}
+
+SQL es el lenguaje para consultar y modificar la base de datos. PL/pgSQL es el lenguaje de programación de Postgres para funciones y \textbf{triggers} (código que se ejecuta solo cuando ocurre algo en una tabla).
+
+\begin{codigo}{postgresql}
+-- Una tabla (de la migración 41): el color dominante de cada portada
+CREATE TABLE post_colors (
+  post_id    uuid PRIMARY KEY REFERENCES posts (id) ON DELETE CASCADE,
+  hex        text CHECK (hex ~ '^#[0-9a-f]{6}$'),
+  hue        smallint CHECK (hue BETWEEN 0 AND 359),
+  checked_at timestamptz NOT NULL DEFAULT now()
+);
+\end{codigo}
+
+\begin{itemize}
+\item \code{REFERENCES posts (\allowbreak{}id) ON DELETE CASCADE}: si se borra la publicación, su color se borra solo.
+\item \code{CHECK (\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})}: la BD rechaza un color mal escrito aunque el código tuviera un error.
+\end{itemize}
+
+En la API las consultas se escriben con \textbf{Kysely}, que genera SQL con tipos:
+
+\begin{codigo}{typescript}
+const recent = await db()
+  .selectFrom("feed_sessions")
+  .select("id")
+  .where("user_id", "=", viewer.id)   // viaja como parámetro, nunca pegado al texto
+  .executeTakeFirst();
+\end{codigo}
+
+\subsection{\texorpdfstring{React y TSX en dos minutos}{React y TSX en dos minutos}}
+
+Una pantalla es una función que devuelve lo que se dibuja. Cuando cambia su estado, React vuelve a dibujar solo lo necesario.
+
+\begin{codigo}{typescript}
+function BotonMeGusta({ liked, onToggle }: { liked: boolean; onToggle: () => void }) {
+  return (
+    <button aria-pressed={liked} onClick={onToggle} className="rounded-full bg-white/10 px-4">
+      {liked ? "Te gusta" : "Me gusta"}
+    </button>
+  );
+}
+\end{codigo}
+
+Las clases (\code{rounded-\allowbreak{}full bg-\allowbreak{}white/\allowbreak{}10 px-\allowbreak{}4}) son de \textbf{Tailwind CSS}: cada una aplica una regla de estilo concreta.
+
+\section{\texorpdfstring{Arquitectura y cómo se razonó}{Arquitectura y cómo se razonó}}
+\label{sec:4}
+
+\subsection{\texorpdfstring{Visión general}{Visión general}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d02.pdf}
+\caption{Visión general: web, API, base de datos, almacenamiento y terceros}
+\end{figure}
+
+El código es un \textbf{monorepo}: un solo repositorio con tres paquetes que se instalan juntos (\code{npm install} en la raíz) pero se despliegan por separado.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.440\hsize}X>{\raggedright\arraybackslash\hsize=1.117\hsize}X>{\raggedright\arraybackslash\hsize=1.443\hsize}X}
+\toprule
+\textbf{Paquete} & \textbf{Qué es} & \textbf{Tecnología} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Paquete} & \textbf{Qué es} & \textbf{Tecnología} \\
+\midrule
+\endhead
+\code{apps/\allowbreak{}api} & API HTTP (91 rutas) y worker. \textbf{Único dueño de los datos} & Next.js (solo rutas \code{/\allowbreak{}api}), Kysely, Better Auth, Zod, sharp, pg-boss \\
+\code{apps/\allowbreak{}web} & Interfaz. Solo pantallas & Next.js 16, React 19, TanStack Query, Zustand, Tailwind v4, Radix/shadcn \\
+\code{packages/\allowbreak{}contracts} & El contrato HTTP: solo tipos TypeScript & TypeScript \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{La regla de dependencias}{La regla de dependencias}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d03.pdf}
+\caption{La regla de dependencias entre los tres paquetes}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{La web nunca importa nada de la API}: ni SQL, ni Kysely, ni código de \code{src/\allowbreak{}server}. ESLint lo impide (\code{apps/\allowbreak{}web/\allowbreak{}eslint.\allowbreak{}config.\allowbreak{}mjs}) y el CI falla si alguien lo intenta.
+\item \textbf{La API comprueba en compilación que cumple el contrato} (\code{src/\allowbreak{}server/\allowbreak{}http/\allowbreak{}contract.\allowbreak{}ts}): si un módulo cambia la forma de lo que devuelve y deja de encajar con \code{@sonora/\allowbreak{}contracts}, \code{npm run typecheck} falla.
+\end{itemize}
+
+\textbf{Por qué.} Si la web pudiera importar código del servidor, tarde o temprano una consulta a la BD o un secreto acabaría en el navegador. Con la frontera, lo peor que puede pasar en la web es mostrar mal algo que la API ya decidió que podías ver.
+
+\subsection{\texorpdfstring{Capas de la API}{Capas de la API}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d04.pdf}
+\caption{Capas de la API}
+\end{figure}
+
+Cada capa solo conoce a la de abajo. Una ruta HTTP es literalmente una línea:
+
+\begin{codigo}{typescript}
+// apps/api/src/app/api/posts/[id]/like/route.ts
+export const POST = route<{ id: string }>("user", async (_req, { viewer, params }) => {
+  await like(viewer!, params.id);
+  return { ok: true };
+});
+\end{codigo}
+
+\subsection{\texorpdfstring{Recorrido de una petición}{Recorrido de una petición}}
+
+Ejemplo: dar me gusta a una publicación desde el móvil.
+
+\begin{sidewaysfigure}
+\centering
+\includegraphics[width=\textheight,height=0.9\textwidth,keepaspectratio]{diagramas/d05.pdf}
+\caption{Recorrido de una petición: dar me gusta}
+\end{sidewaysfigure}
+
+\subsection{\texorpdfstring{Decisiones de diseño y por qué}{Decisiones de diseño y por qué}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.559\hsize}X>{\raggedright\arraybackslash\hsize=0.449\hsize}X>{\raggedright\arraybackslash\hsize=1.992\hsize}X}
+\toprule
+\textbf{Decisión} & \textbf{Alternativas} & \textbf{Por qué se eligió} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Decisión} & \textbf{Alternativas} & \textbf{Por qué se eligió} \\
+\midrule
+\endhead
+TypeScript en todo el proyecto & Rust, Java, Python en el backend & El trabajo depende de la BD y de la red, no de la CPU. Un solo lenguaje permite compartir tipos y avanzar rápido; Rust no habría hecho la app más rápida \\
+Web y API separadas & Una sola app Next.js & Al principio era una sola. Se separó para que ningún dato ni secreto pueda llegar al navegador por un import descuidado y para desplegar cada parte donde mejor encaja \\
+Privacidad en SQL (\code{can\_\allowbreak{}view\_\allowbreak{}post}) & Comprobar en TypeScript & Una regla en un solo sitio que se aplica a toda consulta. Reimplementarla en cada pantalla garantiza que alguna se olvide \\
+Migraciones en SQL puro con dbmate & Prisma, Drizzle & El diseño usa triggers, funciones y particiones que esas herramientas manejan mal. Con SQL puro hay una sola fuente de verdad \\
+Kysely para consultas & ORM completo & Escribe SQL con tipos sin esconderlo; los tipos se generan de la BD real \\
+pg-boss para tareas & Redis + BullMQ & La cola vive en la misma Postgres: una pieza menos que mantener y pagar \\
+Better Auth & Auth.js, Clerk, hecho a mano & Guarda todo en nuestra Postgres, trae MFA y passkeys y no depende de un servicio de pago \\
+Paginación por cursor & \code{OFFSET} & \code{OFFSET} se vuelve lento con muchas filas y repite o salta elementos si llega contenido nuevo mientras bajas \\
+Proveedores detrás de interfaces (\code{Music\allowbreak{}Provider}, \code{mail}, \code{media}) & Llamar al proveedor directamente & Cambiar Deezer por otro, o Resend por SMTP, no toca los casos de uso \\
+Un módulo dueño por tabla & Capa de repositorios genérica & Con 21 módulos, la regla «nadie escribe en mis tablas» ya da el aislamiento sin duplicar cada consulta \\
+\bottomrule
+\end{xltabular}}
+
+\section{\texorpdfstring{Infraestructura y servicios desplegados}{Infraestructura y servicios desplegados}}
+\label{sec:5}
+
+\subsection{\texorpdfstring{Mapa de producción}{Mapa de producción}}
+
+\begin{sidewaysfigure}
+\centering
+\includegraphics[width=\textheight,height=0.9\textwidth,keepaspectratio]{diagramas/d06.pdf}
+\caption{Mapa de producción}
+\end{sidewaysfigure}
+
+\subsection{\texorpdfstring{Cada servicio: para qué, cómo se usa y qué pasa si falla}{Cada servicio: para qué, cómo se usa y qué pasa si falla}}
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.434\hsize}X>{\raggedright\arraybackslash\hsize=0.434\hsize}X>{\raggedright\arraybackslash\hsize=1.766\hsize}X>{\raggedright\arraybackslash\hsize=1.365\hsize}X}
+\toprule
+\textbf{Servicio} & \textbf{Para qué} & \textbf{Cómo lo usa Sonora} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Servicio} & \textbf{Para qué} & \textbf{Cómo lo usa Sonora} & \textbf{Si falla} \\
+\midrule
+\endhead
+\textbf{Vercel} (proyecto \code{sonora-\allowbreak{}musica}) & Servir la web & Compila \code{apps/\allowbreak{}web} en cada push a \code{main}. Sirve las pantallas con CSP por petición y reenvía \code{/\allowbreak{}api/\allowbreak{}*} a Railway (\code{API\_\allowbreak{}PROXY\_\allowbreak{}URL}). Las direcciones \code{*.\allowbreak{}vercel.\allowbreak{}app} redirigen con 308 al dominio & La web no carga. Los datos siguen a salvo en Railway \\
+\textbf{Railway: \code{sonora-\allowbreak{}api}} & La API & Imagen Docker de \code{apps/\allowbreak{}api/\allowbreak{}Dockerfile} (última etapa). Puerto 4000, comprobación de salud en \code{/\allowbreak{}api/\allowbreak{}health} & Las pantallas cargan pero muestran «No se pudo conectar» y botón de reintentar \\
+\textbf{Railway: \code{sonora-\allowbreak{}worker}} & Tareas en segundo plano & Misma imagen, etapa \code{worker}. Antes de arrancar aplica las migraciones (\code{dbmate}), ajusta el rol de mínimo privilegio y asigna el staff & La app sigue funcionando; dejan de actualizarse recomendaciones, insignias, colores y limpiezas. Al volver, pg-boss retoma lo pendiente \\
+\textbf{Railway: Postgres} & Todos los datos y las reglas & Solo accesible desde la red privada de Railway & Todo se detiene: la API responde 503. Hay copias cifradas diarias en el bucket \\
+\textbf{Railway: bucket S3} & Fotos, vídeos y copias de la BD & Privado. La API firma URLs de 2 h para mostrar cada archivo & Las imágenes no se ven; el resto funciona \\
+\textbf{Namecheap} & Dominio \code{kikisait0.\allowbreak{}me} y su DNS & \code{sonora} es un CNAME a Vercel; registros \code{send}, \code{resend.\allowbreak{}\_\allowbreak{}domainkey} y \code{\_\allowbreak{}dmarc} para el correo. El mismo dominio aloja otros proyectos & Si el dominio caduca (vence el 04/03/2027, renovación automática desactivada) la web deja de resolverse y las passkeys dejan de servir \\
+\textbf{Resend} & Enviar correos & API HTTP (Railway bloquea el puerto SMTP). Verificación, bienvenida y recuperación de contraseña & No llegan los correos: nadie nuevo puede verificar su cuenta. Un cortacircuitos evita que el fallo arrastre a la API \\
+\textbf{Google Cloud (OAuth)} & «Continuar con Google» & Better Auth con \code{GOOGLE\_\allowbreak{}CLIENT\_\allowbreak{}ID} y \code{GOOGLE\_\allowbreak{}CLIENT\_\allowbreak{}SECRET} & El botón falla; el registro por correo sigue funcionando \\
+\textbf{Deezer} (principal) e \textbf{iTunes} (respaldo) & Catálogo, portadas y fragmentos de 30 s & Búsqueda con caché de 5 min; si Deezer falla se prueba iTunes. El audio lo descarga el navegador directamente de su CDN & No se pueden publicar canciones nuevas; lo ya publicado suena mientras la URL de la preview no caduque \\
+\textbf{GIPHY} & Buscar GIF & Solo con la clave en \code{GIPHY\_\allowbreak{}API\_\allowbreak{}KEY}; se guarda el id, nunca una URL que mande el cliente & Los botones de GIF desaparecen \\
+\textbf{LRCLIB} & Letras sincronizadas & Se guarda la letra por canción; cada post solo muestra su fragmento. Se apaga con \code{LYRICS\_\allowbreak{}ENABLED=\allowbreak{}false} & No se muestran letras \\
+\textbf{Have I Been Pwned} & Rechazar contraseñas filtradas & Consulta por rangos (k-anonimato): solo sale un prefijo de 5 caracteres del hash & \textbf{Falla abierto}: se permite la contraseña; un tercero caído no impide registrarse \\
+\textbf{GitHub} & Código, CI, análisis & Actions: tipos, lint, pruebas, reglas SQL y builds en cada push; CodeQL; Dependabot semanal. La rama \code{main} está protegida contra force push & Sin CI no hay red de seguridad, pero la app sigue funcionando \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{El «mismo origen» y por qué importa}{El «mismo origen» y por qué importa}}
+
+La web (Vercel) y la API (Railway) son dos servidores distintos, pero el navegador \textbf{solo ve uno}: \code{sonora.\allowbreak{}kikisait0.\allowbreak{}me}. Vercel reenvía todo lo que empieza por \code{/\allowbreak{}api/\allowbreak{}} a Railway.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d07.pdf}
+\caption{El «mismo origen»: la web reenvía /api/* a la API}
+\end{figure}
+
+\textbf{Por qué.} Si el navegador hablara directamente con \code{*.\allowbreak{}up.\allowbreak{}railway.\allowbreak{}app}, la cookie de sesión sería «de terceros» y muchos navegadores la bloquean. Con el reenvío, la cookie es de primera parte, \code{Same\allowbreak{}Site=\allowbreak{}Lax} funciona y CORS ni siquiera hace falta en producción.
+
+\textbf{La IP real.} Detrás de dos saltos, la IP del visitante llega en \code{x-\allowbreak{}vercel-\allowbreak{}forwarded-\allowbreak{}for} (la pone Vercel y no deja que el cliente la invente) o en \code{x-\allowbreak{}real-\allowbreak{}ip}. Con ella funcionan los límites por IP. Ver \code{CLIENT\_\allowbreak{}IP\_\allowbreak{}HEADER} y \code{core/\allowbreak{}ip-\allowbreak{}guard.\allowbreak{}ts}.
+
+\subsection{\texorpdfstring{Variables de entorno principales}{Variables de entorno principales}}
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.710\hsize}X>{\raggedright\arraybackslash\hsize=0.428\hsize}X>{\raggedright\arraybackslash\hsize=1.158\hsize}X>{\raggedright\arraybackslash\hsize=1.704\hsize}X}
+\toprule
+\textbf{Variable} & \textbf{Dónde} & \textbf{Para qué} & \textbf{Si falta o es incorrecta} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Variable} & \textbf{Dónde} & \textbf{Para qué} & \textbf{Si falta o es incorrecta} \\
+\midrule
+\endhead
+\code{DATABASE\_\allowbreak{}URL} & API, worker & Conexión a Postgres & No arranca \\
+\code{API\_\allowbreak{}URL}, \code{WEB\_\allowbreak{}URL} & API & Retornos de correos y Google, CORS, CSRF, passkeys & Correos con enlaces rotos; 403 «Origen no permitido» \\
+\code{BETTER\_\allowbreak{}AUTH\_\allowbreak{}SECRET} & API & Firma de sesiones; base de las claves derivadas & En producción no arranca con uno corto o de ejemplo. \textbf{Si cambia, se cierran todas las sesiones y deja de funcionar el MFA} \\
+\code{DATA\_\allowbreak{}ENCRYPTION\_\allowbreak{}KEY} (+ \code{\_\allowbreak{}PREVIOUS}) & API & Cifrado AES-256 de IP y solicitudes ARCO & Sin ella se deriva de \code{BETTER\_\allowbreak{}AUTH\_\allowbreak{}SECRET}. Si se pierde, lo cifrado no se puede leer \\
+\code{BACKUP\_\allowbreak{}ENCRYPTION\_\allowbreak{}KEY} & Worker & Cifrado de las copias de la BD & Sin ella, las copias no se pueden abrir \\
+\code{S3\_\allowbreak{}*} & API, worker & Almacenamiento & No se pueden subir ni ver imágenes \\
+\code{RESEND\_\allowbreak{}API\_\allowbreak{}KEY} o \code{SMTP\_\allowbreak{}*}, \code{MAIL\_\allowbreak{}FROM} & API & Correo & No llegan los correos \\
+\code{GOOGLE\_\allowbreak{}CLIENT\_\allowbreak{}ID/\allowbreak{}SECRET} & API & Google & El botón de Google no aparece \\
+\code{GIPHY\_\allowbreak{}API\_\allowbreak{}KEY} & API & GIF & Los GIF no aparecen \\
+\code{PLAYER\_\allowbreak{}MODE} & API & \code{preview} o \code{embed} & — \\
+\code{LYRICS\_\allowbreak{}ENABLED} & API & Interruptor de letras & — \\
+\code{CLIENT\_\allowbreak{}IP\_\allowbreak{}HEADER} & API & De qué cabeceras sale la IP real & Todos comparten el mismo límite por IP \\
+\code{EDGE\_\allowbreak{}SECRET} & API y web & Secreto compartido para que la API solo acepte peticiones que pasan por la web & Sin él (situación actual) se puede llamar a Railway directamente; ver \S{}19 \\
+\code{NEXT\_\allowbreak{}PUBLIC\_\allowbreak{}API\_\allowbreak{}URL} & Web, \textbf{al compilar} & Dónde está la API (\code{/\allowbreak{}} = mismo origen) & Las pantallas no encuentran la API \\
+\code{API\_\allowbreak{}PROXY\_\allowbreak{}URL} & Web & A dónde reenviar \code{/\allowbreak{}api/\allowbreak{}*} & Sin ella, la web llama a la API directamente (modo local) \\
+\code{CANONICAL\_\allowbreak{}URL} & Web & Dirección única & \code{*.\allowbreak{}vercel.\allowbreak{}app} no redirige \\
+\code{MEDIA\_\allowbreak{}ORIGIN} & Web & Origen del bucket para la CSP & Las imágenes se bloquean por la CSP \\
+\bottomrule
+\end{xltabular}}
+
+La lista completa, con ejemplos, está en \code{apps/\allowbreak{}api/\allowbreak{}.\allowbreak{}env.\allowbreak{}example}, \code{apps/\allowbreak{}web/\allowbreak{}.\allowbreak{}env.\allowbreak{}example} y \href{https://github.com/kikisaito/sonora/blob/main/docs/CONFIGURACION.md}{CONFIGURACION.md}. Cómo mover todo esto a otras cuentas: \href{https://github.com/kikisaito/sonora/blob/main/docs/MIGRACION.md}{MIGRACION.md}.
+
+\subsection{\texorpdfstring{Cómo se despliega una versión}{Cómo se despliega una versión}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d08.pdf}
+\caption{Cómo se despliega una versión}
+\end{figure}
+
+\begin{enumerate}
+\item Se sube a \code{main} y se crea la etiqueta \code{v\allowbreak{}X.\allowbreak{}Y.\allowbreak{}Z}.
+\item Si hay migraciones, se despliega \textbf{primero el worker}: al arrancar las aplica. Después, la API (que ya espera el esquema nuevo).
+\item Vercel compila la web por su cuenta. Si su conexión con GitHub no se entera del push, se lanza el despliegue de producción desde el panel o la API de Vercel con el mismo commit.
+\item Se comprueba \code{https:\allowbreak{}/\allowbreak{}/\allowbreak{}sonora.\allowbreak{}kikisait0.\allowbreak{}me/\allowbreak{}api/\allowbreak{}health}.
+\end{enumerate}
+
+\section{\texorpdfstring{Backend: la API}{Backend: la API}}
+\label{sec:6}
+
+\subsection{\texorpdfstring{Estructura de carpetas}{Estructura de carpetas}}
+
+\begin{codigo}{text}
+apps/api/
+(*@├@*)(*@─@*) db/
+(*@│@*)  (*@├@*)(*@─@*) migrations/        41 migraciones SQL (fuente de verdad del esquema)
+(*@│@*)  (*@└@*)(*@─@*) tests/rules_smoke.sql   pruebas de las reglas SQL directamente en psql
+(*@├@*)(*@─@*) src/
+(*@│@*)  (*@├@*)(*@─@*) proxy.ts           primera barrera: CORS, tamaño, límites por IP
+(*@│@*)  (*@├@*)(*@─@*) app/api/**/route.ts    91 rutas HTTP de una línea
+(*@│@*)  (*@├@*)(*@─@*) server/
+(*@│@*)  (*@│@*)  (*@├@*)(*@─@*) core/           piezas comunes (BD, errores, límites, texto, cifrado(*@…@*))
+(*@│@*)  (*@│@*)  (*@├@*)(*@─@*) http/           route() y la comprobación del contrato
+(*@│@*)  (*@│@*)  (*@├@*)(*@─@*) modules/        21 módulos de negocio
+(*@│@*)  (*@│@*)  (*@└@*)(*@─@*) db/types.generated.ts   tipos generados desde la BD real
+(*@│@*)  (*@└@*)(*@─@*) worker/            tareas programadas (pg-boss) y copias de seguridad
+(*@├@*)(*@─@*) scripts/              semilla de demostración, descifrar copias
+(*@└@*)(*@─@*) tests/                pruebas: modules, api, security, stress
+\end{codigo}
+
+\subsection{\texorpdfstring{\code{src/\allowbreak{}proxy.\allowbreak{}ts}: la primera barrera}{src/proxy.ts: la primera barrera}}
+
+Next.js ejecuta \code{proxy(\allowbreak{})} \textbf{antes} de cualquier ruta. Todo lo que hace aquí es barato (memoria, sin BD).
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.409\hsize}X>{\raggedright\arraybackslash\hsize=1.318\hsize}X>{\raggedright\arraybackslash\hsize=0.673\hsize}X>{\raggedright\arraybackslash\hsize=1.599\hsize}X}
+\toprule
+\textbf{Paso} & \textbf{Qué comprueba} & \textbf{Respuesta si no pasa} & \textbf{Por qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Paso} & \textbf{Qué comprueba} & \textbf{Respuesta si no pasa} & \textbf{Por qué} \\
+\midrule
+\endhead
+1 & La ruta empieza por \code{/\allowbreak{}api/\allowbreak{}} & 404 & La API no sirve pantallas: menos superficie de ataque \\
+2 & \code{OPTIONS} (preflight de CORS) & 204 con cabeceras CORS solo si el origen es la web & Otro sitio no recibe permiso y el navegador bloquea su petición \\
+3 & \code{edge\allowbreak{}Allowed}: si hay \code{EDGE\_\allowbreak{}SECRET}, que traiga \code{x-\allowbreak{}sonora-\allowbreak{}edge} & 403 & Que solo se entre por la web (y no directamente a Railway) \\
+4 & Sin \code{Transfer-\allowbreak{}Encoding} & 411 & Un cuerpo troceado no se puede medir antes de leerlo; además evita el contrabando de peticiones \\
+5 & \code{Content-\allowbreak{}Length} válido y bajo el límite de esa ruta exacta (1 MB; 11 MB fotos de perfil; 21 MB publicaciones y Space) & 413 & Rechazar un cuerpo enorme sin leerlo \\
+6 & \code{ip\allowbreak{}Guard.\allowbreak{}check(\allowbreak{}ip,\allowbreak{} ruta)} & 429 (esa IP) o 503 (todo el proceso saturado), con \code{Retry-\allowbreak{}After} & Freno anti-DoS por IP y global \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Si falla el proxy} (por ejemplo, una excepción): Next devuelve 500 y la petición no llega a la ruta. Las comprobaciones están escritas para no lanzar (por ejemplo, \code{web\allowbreak{}Origin(\allowbreak{})} devuelve \code{null} si \code{WEB\_\allowbreak{}URL} está mal).
+
+\subsection{\texorpdfstring{\code{src/\allowbreak{}server/\allowbreak{}http/\allowbreak{}route.\allowbreak{}ts}: el envoltorio de todas las rutas}{src/server/http/route.ts: el envoltorio de todas las rutas}}
+
+\code{route(\allowbreak{}acceso,\allowbreak{} fn)} garantiza que \textbf{ninguna ruta pueda olvidarse} de la sesión, del CSRF, del formato de errores ni de la caché.
+
+\begin{codigo}{typescript}
+export function route(access, fn) {
+  return async (req, segment) => {
+    try {
+      assertSameOrigin(req);                       // CSRF
+      const session = access === "public" ? null : await getViewer(req.headers);
+      if (access === "session" && !session) throw new AppError("UNAUTHENTICATED", "Inicia sesión para continuar");
+      if (access === "user")  viewer = requireViewer(session);   // sesión + onboarding
+      if (access === "staff") viewer = requireStaff(session);    // admin/dev + MFA
+      const result = await fn(req, { viewer, params, url });
+      return json(result, req.method === "POST" ? 201 : 200);    // cache-control: no-store
+    } catch (err) {
+      const { status, body } = toHttpError(err);                 // nunca detalles internos
+      return json(body, status, status === 429 || status === 503 ? { "retry-after": "30" } : {});
+    }
+  };
+}
+\end{codigo}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.621\hsize}X>{\raggedright\arraybackslash\hsize=1.418\hsize}X>{\raggedright\arraybackslash\hsize=0.961\hsize}X}
+\toprule
+\textbf{Nivel de acceso} & \textbf{Quién pasa} & \textbf{Ejemplo} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Nivel de acceso} & \textbf{Quién pasa} & \textbf{Ejemplo} \\
+\midrule
+\endhead
+\code{public} & Cualquiera & \code{/\allowbreak{}api/\allowbreak{}health}, \code{/\allowbreak{}api/\allowbreak{}genres} \\
+\code{session-\allowbreak{}optional} & Con o sin sesión & \code{/\allowbreak{}api/\allowbreak{}session} \\
+\code{session} & Con sesión, aunque falte el onboarding & \code{/\allowbreak{}api/\allowbreak{}me/\allowbreak{}onboarding} \\
+\code{user} & Sesión + onboarding completo & Casi todas \\
+\code{staff} & Admin o dev \textbf{con MFA} & \code{/\allowbreak{}api/\allowbreak{}staff/\allowbreak{}*} \\
+\bottomrule
+\end{xltabular}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.484\hsize}X>{\raggedright\arraybackslash\hsize=1.183\hsize}X>{\raggedright\arraybackslash\hsize=1.333\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{assert\allowbreak{}Same\allowbreak{}Origin(\allowbreak{}req)} & En POST, PUT, PATCH y DELETE exige \code{Origin} igual a \code{WEB\_\allowbreak{}URL} & 403 «Origen no permitido». Así otra web no puede hacer acciones con tu cookie (CSRF) \\
+\code{json(\allowbreak{}data,\allowbreak{} status)} & Respuesta JSON con \code{cache-\allowbreak{}control:\allowbreak{} no-\allowbreak{}store} & — \\
+\code{read\allowbreak{}Json(\allowbreak{}req,\allowbreak{} schema)} & Lee el cuerpo y lo valida con Zod & 422 «El cuerpo de la petición no es JSON válido» o el mensaje del esquema \\
+\code{read\allowbreak{}Form(\allowbreak{}req)} & Lee un multipart & 422 en vez de un 500 si llega mal formado (lo encontró un barrido de 8 721 peticiones) \\
+\code{read\allowbreak{}File} / \code{read\allowbreak{}Image} & Saca un archivo y comprueba su tamaño antes de cargarlo en memoria & 422 «Falta el archivo» o «debe pesar menos de\dots{}» \\
+\code{request\allowbreak{}Meta(\allowbreak{}req)} & IP y navegador para el registro del consentimiento & Si no hay IP, guarda \code{null} \\
+\code{query(\allowbreak{}url)} & Lee \code{cursor}, \code{limit} y otros parámetros & Un \code{limit} raro se ignora \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{\code{src/\allowbreak{}server/\allowbreak{}core}: las piezas comunes}{src/server/core: las piezas comunes}}
+
+\subsubsection{\texorpdfstring{\code{env.\allowbreak{}ts}: configuración validada}{env.ts: configuración validada}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.432\hsize}X>{\raggedright\arraybackslash\hsize=1.511\hsize}X>{\raggedright\arraybackslash\hsize=1.057\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{env(\allowbreak{})} & Lee las variables con un esquema Zod (tipos, URLs válidas, valores por defecto) y lo guarda en caché & La API no arranca y dice qué variable falta. Mejor fallar al arrancar que a mitad de una petición \\
+\code{check\allowbreak{}Production\allowbreak{}Env(\allowbreak{})} & En producción exige secreto de 32+ caracteres que no sea el de ejemplo, URLs https, SSL en la BD & No arranca. Evita desplegar con la configuración de desarrollo \\
+\code{production\allowbreak{}Warnings(\allowbreak{})} & Avisa al arrancar si faltan \code{EDGE\_\allowbreak{}SECRET}, \code{DATA\_\allowbreak{}ENCRYPTION\_\allowbreak{}KEY} o \code{BACKUP\_\allowbreak{}ENCRYPTION\_\allowbreak{}KEY} & Solo avisa (exigirlas tumbaría la API hasta configurarlas) \\
+\code{reset\allowbreak{}Env\allowbreak{}Cache(\allowbreak{})} & Para pruebas con otra configuración & — \\
+\bottomrule
+\end{xltabular}}
+
+\subsubsection{\texorpdfstring{\code{db.\allowbreak{}ts}: la conexión a la base de datos}{db.ts: la conexión a la base de datos}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.425\hsize}X>{\raggedright\arraybackslash\hsize=2.150\hsize}X>{\raggedright\arraybackslash\hsize=0.425\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{db(\allowbreak{})} & Cliente Kysely compartido (un pool de 10 conexiones guardado en \code{global\allowbreak{}This} para que la recarga en caliente no abra pools nuevos) & — \\
+\code{with\allowbreak{}Tx(\allowbreak{}fn)} & Ejecuta \code{fn} en una transacción: o se guarda todo o nada & Si algo lanza dentro, se deshace todo \\
+\code{close\allowbreak{}Db(\allowbreak{})} & Cierra el pool (pruebas, apagado del worker) & — \\
+\code{pool\allowbreak{}Stats(\allowbreak{})} & Conexiones totales, libres, en espera y duración media & — \\
+\bottomrule
+\end{xltabular}}
+
+Tres protecciones que se aplican a \textbf{todas} las consultas sin que los módulos tengan que acordarse:
+
+\begin{enumerate}
+\item \textbf{Errores traducidos.} Cada conexión está envuelta en un \code{Proxy} que convierte cualquier error de Postgres en \code{App\allowbreak{}Error} con \code{from\allowbreak{}Db\allowbreak{}Error}. Un id que no es UUID da 404, no un 500 con el nombre de la tabla.
+\item \textbf{Tiempos máximos.} \code{statement\_\allowbreak{}timeout} de 5 s por consulta, 15 s para una transacción inactiva y 3 s para conseguir conexión. Una consulta patológica no puede quedarse colgada.
+\item \textbf{Descarte de carga.} Antes de dar una conexión se estima la espera: \code{en\_\allowbreak{}cola $\times$ duración\_\allowbreak{}media /\allowbreak{} 10}. Si pasa de 2 s (con al menos 20 en cola) o hay 5 000 esperando, responde \textbf{503} al instante en vez de dejar colgado a todo el mundo.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d09.pdf}
+\caption{Descarte de carga y traducción de errores en cada consulta}
+\end{figure}
+
+\textbf{Por qué por espera y no por tamaño de cola.} El primer diseño cortaba con 40 peticiones en cola y bloqueaba ráfagas legítimas (50 me gusta a la vez). 200 consultas de 5 ms no deben descartarse; 35 de 300 ms sí.
+
+\subsubsection{\texorpdfstring{\code{errors.\allowbreak{}ts}: errores de la app}{errors.ts: errores de la app}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.639\hsize}X>{\raggedright\arraybackslash\hsize=0.418\hsize}X>{\raggedright\arraybackslash\hsize=1.943\hsize}X}
+\toprule
+\textbf{Código} & \textbf{HTTP} & \textbf{Cuándo} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Código} & \textbf{HTTP} & \textbf{Cuándo} \\
+\midrule
+\endhead
+\code{UNAUTHENTICATED} & 401 & No hay sesión \\
+\code{FORBIDDEN} & 403 & Hay sesión pero no permiso \\
+\code{NOT\_\allowbreak{}FOUND} & 404 & No existe \textbf{o no lo puedes ver} (no se distingue a propósito) \\
+\code{VALIDATION} & 422 & Datos inválidos o una regla lo impide \\
+\code{CONFLICT} & 409 & Ya existe (@usuario ocupado) o conflicto entre transacciones \\
+\code{RATE\_\allowbreak{}LIMITED} & 429 & Demasiadas peticiones \\
+\code{UPSTREAM} & 502 & Falló un tercero (Deezer, GIPHY\dots{}) \\
+\code{UNAVAILABLE} & 503 & Sobrecarga momentánea \\
+\code{INTERNAL} & 500 & Error no previsto \\
+\bottomrule
+\end{xltabular}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.432\hsize}X>{\raggedright\arraybackslash\hsize=2.061\hsize}X>{\raggedright\arraybackslash\hsize=0.507\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{App\allowbreak{}Error} & Error con código y mensaje en español pensado para el usuario & — \\
+\code{from\allowbreak{}Db\allowbreak{}Error(\allowbreak{}err)} & Traduce los códigos de Postgres (23505 único, 23514 check, 22P02 formato, 23503 FK, 42501 permiso, 40001/40P01 conflicto). Los mensajes de nuestros triggers (ya en español) pasan tal cual; los de restricciones, que llevan nombres de tablas, se sustituyen por uno genérico & Lo desconocido acaba en \code{INTERNAL} \\
+\code{to\allowbreak{}Http\allowbreak{}Error(\allowbreak{}err)} & Convierte cualquier error en \code{\{ error,\allowbreak{} message \}}. Lo no controlado se registra con un \code{error\allowbreak{}Id} y el cliente solo recibe ese id & Nunca devuelve trazas, rutas ni SQL \\
+\bottomrule
+\end{xltabular}}
+
+\subsubsection{\texorpdfstring{\code{text.\allowbreak{}ts}: texto seguro}{text.ts: texto seguro}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.462\hsize}X>{\raggedright\arraybackslash\hsize=1.538\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} \\
+\midrule
+\endhead
+\code{clean\allowbreak{}Text(\allowbreak{}s,\allowbreak{} \{ multiline \})} & Quita caracteres de control (incluido \code{\textbackslash{}0}), controles de dirección bidi («Trojan Source»), caracteres de ancho cero y sustitutos UTF-16 sueltos; normaliza a NFC y recorta espacios \\
+\code{truncate(\allowbreak{}s,\allowbreak{} max)} & Corta sin partir un emoji \\
+\code{safe\allowbreak{}Text(\allowbreak{}max,\allowbreak{} opts)} & Esquema Zod que limpia y valida longitud. \textbf{Todo texto de usuario pasa por aquí} \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Ejemplo de ataque que frena.} Un nombre \code{"ana\textbackslash{}u202\allowbreak{}Eetnemlaer"} se vería en pantalla como «anarealmente» invertido para suplantar a otra persona. \code{clean\allowbreak{}Text} quita el \code{\textbackslash{}u202\allowbreak{}E} y queda \code{"anaetnemlaer"}. Un nombre hecho solo de caracteres invisibles queda vacío y se rechaza.
+
+\subsubsection{\texorpdfstring{\code{rate-\allowbreak{}limit.\allowbreak{}ts}: límites por persona y acción}{rate-limit.ts: límites por persona y acción}}
+
+\code{rate\allowbreak{}Limit(\allowbreak{}"\textless{}acción\textgreater{}",\allowbreak{} viewer.\allowbreak{}id)} cuenta en una ventana fija guardada en Postgres (tabla \code{rate\_\allowbreak{}limits}), así que funciona igual con varios servidores.
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=1.274\hsize}X>{\raggedright\arraybackslash\hsize=0.839\hsize}X>{\raggedright\arraybackslash\hsize=0.413\hsize}X>{\raggedright\arraybackslash\hsize=1.635\hsize}X>{\raggedright\arraybackslash\hsize=0.839\hsize}X}
+\toprule
+\textbf{Acción} & \textbf{Máximo} & \textbf{} & \textbf{Acción} & \textbf{Máximo} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Acción} & \textbf{Máximo} & \textbf{} & \textbf{Acción} & \textbf{Máximo} \\
+\midrule
+\endhead
+\code{post.\allowbreak{}create} & 15/hora &  & \code{search}, \code{catalog.\allowbreak{}search} & 60/min \\
+\code{post.\allowbreak{}edit} & 60/hora &  & \code{catalog.\allowbreak{}chart}, \code{catalog.\allowbreak{}preview} & 30/min \\
+\code{interaction} (me gusta, guardar, repost) & 300/hora &  & \code{gif.\allowbreak{}search} & 30/min y 150/hora \\
+\code{play} & 600/hora &  & \code{upload} & 30/hora \\
+\code{follow} & 100/hora &  & \code{post.\allowbreak{}media} & 80/hora \\
+\code{comment} & 60/hora &  & \code{feed} & 240/min \\
+\code{comment.\allowbreak{}like} & 150/hora &  & \code{feed.\allowbreak{}rank} (calcular «Para ti») & 6/min \\
+\code{report} & 20/hora &  & \code{privacy.\allowbreak{}export} & 5/hora \\
+\code{account} & 10/hora &  & \code{privacy.\allowbreak{}arco} & 5/día \\
+\code{staff.\allowbreak{}metrics} & 20/min &  & \code{staff.\allowbreak{}team} & 30/hora \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Detalle importante.} Una vez superado el límite, los rechazos siguientes salen \textbf{de memoria} sin escribir en Postgres. Si no, una inundación convertiría la defensa en un ataque contra la propia BD.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.520\hsize}X>{\raggedright\arraybackslash\hsize=1.480\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{rate\allowbreak{}Limit(\allowbreak{}acción,\allowbreak{} id)} & Lanza \code{RATE\_\allowbreak{}LIMITED} (429) y registra \code{rate\_\allowbreak{}limited} en el log de seguridad \\
+\code{purge\allowbreak{}Rate\allowbreak{}Limits(\allowbreak{})} & Limpia ventanas viejas (lo llama la purga diaria) \\
+\bottomrule
+\end{xltabular}}
+
+\subsubsection{\texorpdfstring{\code{pagination.\allowbreak{}ts}: paginación por cursor}{pagination.ts: paginación por cursor}}
+
+\begin{codigo}{typescript}
+// El cursor es la última fila vista (fecha, id), en base64url
+encodeCursor({ createdAt, id }) // (*@→@*) "MjAyNi0xMi0yMFQxMDowMDowMC4wMDBafDAxOT..."
+\end{codigo}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.437\hsize}X>{\raggedright\arraybackslash\hsize=1.299\hsize}X>{\raggedright\arraybackslash\hsize=1.264\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{decode\allowbreak{}Cursor(\allowbreak{}raw)} & Valida longitud ($\leq$ 200), alfabeto, fecha y UUID antes de usarlo & 422 «Cursor inválido». Un cursor manipulado nunca llega a la BD \\
+\code{page\allowbreak{}Size(\allowbreak{}n)} & Entre 1 y 50 (20 por defecto) & Valores raros vuelven a 20 \\
+\code{to\allowbreak{}Page(\allowbreak{}rows,\allowbreak{} size)} & Pide \code{size + 1} filas: si llega la extra, hay página siguiente & — \\
+\code{UUID\_\allowbreak{}RE} & Expresión para validar ids antes de usarlos en un \code{where} opcional & Un id vacío \textbf{nunca} debe quitar un filtro (fallo real encontrado y corregido: \code{get\allowbreak{}Profile\allowbreak{}By\allowbreak{}Id(\allowbreak{}"")} devolvía el perfil de otra persona) \\
+\bottomrule
+\end{xltabular}}
+
+\subsubsection{\texorpdfstring{\code{http-\allowbreak{}client.\allowbreak{}ts}: llamadas a terceros}{http-client.ts: llamadas a terceros}}
+
+Ninguna parte del código llama a un tercero con \code{fetch} directamente; todo pasa por aquí.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.446\hsize}X>{\raggedright\arraybackslash\hsize=1.554\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Protecciones} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Protecciones} \\
+\midrule
+\endhead
+\code{fetch\allowbreak{}Json(\allowbreak{}url,\allowbreak{} proveedor)} & Tiempo límite de 4 s, respuesta máxima de 2 MB, cortacircuitos por proveedor (5 fallos seguidos $\rightarrow$ 30 s sin llamar, fallando al instante) \\
+\code{fetch\allowbreak{}Image(\allowbreak{}url,\allowbreak{} proveedor)} & Lo mismo con 3 MB, \textbf{sin seguir redirecciones} y exigiendo \code{content-\allowbreak{}type:\allowbreak{} image/\allowbreak{}*}. Solo para URLs ya validadas con lista blanca \\
+\code{reset\allowbreak{}Breakers(\allowbreak{})} & Para pruebas \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Si Deezer se cae:} las primeras 5 búsquedas esperan 4 s y fallan; las siguientes fallan al instante durante 30 s y la búsqueda prueba iTunes. Sin cortacircuitos, cada petición esperaría el tiempo límite de los dos proveedores.
+
+\subsubsection{\texorpdfstring{\code{ip-\allowbreak{}guard.\allowbreak{}ts}, \code{edge-\allowbreak{}guard.\allowbreak{}ts}: límites por IP y entrada única}{ip-guard.ts, edge-guard.ts: límites por IP y entrada única}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.421\hsize}X>{\raggedright\arraybackslash\hsize=1.579\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} \\
+\midrule
+\endhead
+\code{client\allowbreak{}Ip(\allowbreak{}headers)} & La IP real: \code{x-\allowbreak{}vercel-\allowbreak{}forwarded-\allowbreak{}for} (solo si la petición trae el secreto de la web cuando hay \code{EDGE\_\allowbreak{}SECRET}) y, si no, \code{x-\allowbreak{}real-\allowbreak{}ip} \\
+\code{ip\allowbreak{}Key(\allowbreak{}ip)} & Agrupa IPv6 por /64 (una persona tiene millones de direcciones en su /64) \\
+\code{create\allowbreak{}Ip\allowbreak{}Guard} / \code{ip\allowbreak{}Guard} & Cubo de fichas por IP (API: 120 de ráfaga, 10/s; login: 10 y 1 cada 5 s) y global (5 000 de ráfaga, 1 500/s). Tabla acotada de 100 000 IPs \\
+\code{edge\allowbreak{}Allowed} / \code{edge\allowbreak{}Verified} & Con \code{EDGE\_\allowbreak{}SECRET}, rechaza lo que no trae \code{x-\allowbreak{}sonora-\allowbreak{}edge}, comparando en tiempo constante (\code{same\allowbreak{}Secret}). Excepciones: \code{/\allowbreak{}api/\allowbreak{}health}, preflight y las 4 rutas de subida (\code{UPLOAD\_\allowbreak{}PATHS}) \\
+\bottomrule
+\end{xltabular}}
+
+\subsubsection{\texorpdfstring{\code{crypto.\allowbreak{}ts}: cifrado}{crypto.ts: cifrado}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.546\hsize}X>{\raggedright\arraybackslash\hsize=1.029\hsize}X>{\raggedright\arraybackslash\hsize=1.425\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{encrypt\allowbreak{}Text} / \code{decrypt\allowbreak{}Text} & AES-256-GCM con IV aleatorio para IPs del consentimiento y textos ARCO. Detecta alteraciones & Si el texto fue alterado o la clave no coincide, no se descifra. Rotación: prueba la clave actual, \code{DATA\_\allowbreak{}ENCRYPTION\_\allowbreak{}KEY\_\allowbreak{}PREVIOUS} y la derivada de \code{BETTER\_\allowbreak{}AUTH\_\allowbreak{}SECRET} \\
+\code{encrypt\allowbreak{}File} / \code{decrypt\allowbreak{}File} / \code{backup\allowbreak{}Key} & Cifrado de las copias de la BD & Sin \code{BACKUP\_\allowbreak{}ENCRYPTION\_\allowbreak{}KEY} la copia no se puede abrir \\
+\bottomrule
+\end{xltabular}}
+
+\subsubsection{\texorpdfstring{Otras piezas de \code{core}}{Otras piezas de core}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.418\hsize}X>{\raggedright\arraybackslash\hsize=0.518\hsize}X>{\raggedright\arraybackslash\hsize=2.064\hsize}X}
+\toprule
+\textbf{Archivo} & \textbf{Función} & \textbf{Para qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Archivo} & \textbf{Función} & \textbf{Para qué} \\
+\midrule
+\endhead
+\code{viewer.\allowbreak{}ts} & \code{require\allowbreak{}Viewer}, \code{require\allowbreak{}Staff}, \code{is\allowbreak{}Staff} & Exigir sesión y onboarding; exigir staff con MFA. La BD lo vuelve a comprobar, así que un \code{Viewer} falsificado no basta \\
+\code{validate.\allowbreak{}ts} & \code{validate(\allowbreak{}schema,\allowbreak{} data)} & Ejecuta un esquema Zod y convierte el fallo en 422 con un mensaje legible \\
+\code{log.\allowbreak{}ts} & \code{security\allowbreak{}Log(\allowbreak{}nivel,\allowbreak{} evento,\allowbreak{} datos)} & Una línea JSON por evento de seguridad (\code{rate\_\allowbreak{}limited}, \code{load\_\allowbreak{}shed}, \code{moderation\_\allowbreak{}denied}, \code{unhandled\_\allowbreak{}error}\dots{}). Nunca contraseñas, tokens ni contenido \\
+\code{batch.\allowbreak{}ts} & \code{in\allowbreak{}Batches(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})} & Borrados masivos por tandas cortas, con reintento ante conflictos y \code{SKIP LOCKED} (dos purgas se reparten el trabajo) \\
+\code{health.\allowbreak{}ts} & \code{check\allowbreak{}Health(\allowbreak{})} & \code{SELECT 1} con latencia y conexiones en espera, para \code{/\allowbreak{}api/\allowbreak{}health} \\
+\code{fonts.\allowbreak{}ts} & \code{FONT\_\allowbreak{}IDS}, \code{font\allowbreak{}Schema} & Catálogo cerrado de tipografías (también existe en la BD con \code{is\_\allowbreak{}font(\allowbreak{})} y en la web) \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Autenticación (módulo \code{auth}) en detalle}{Autenticación (módulo auth) en detalle}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d10.pdf}
+\caption{Registro, verificación e inicio de sesión}
+\end{figure}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=1.053\hsize}X>{\raggedright\arraybackslash\hsize=0.641\hsize}X>{\raggedright\arraybackslash\hsize=1.305\hsize}X}
+\toprule
+\textbf{Medida} & \textbf{Dónde} & \textbf{Por qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Medida} & \textbf{Dónde} & \textbf{Por qué} \\
+\midrule
+\endhead
+Contraseña de 12 a 128 caracteres & Better Auth & ASVS 2.1.1 \\
+Hash scrypt con sal por usuario & Better Auth & Una filtración de la BD no revela contraseñas \\
+Correo verificado obligatorio & \code{get\allowbreak{}Viewer} devuelve \code{null} si no está verificado & Nadie usa la app con un correo ajeno \\
+Respuesta idéntica al registrarse con un correo existente & \code{signup-\allowbreak{}privacy.\allowbreak{}ts} & No se puede averiguar quién tiene cuenta \\
+Bloqueo por cuenta (10 fallos en 15 min $\rightarrow$ 15 min) & \code{lockout.\allowbreak{}ts} & Fuerza bruta repartida entre muchas IPs \\
+Contraseñas filtradas & \code{breach.\allowbreak{}ts} & Evita contraseñas que ya están en listas de ataques \\
+MFA (TOTP + 10 códigos de respaldo cifrados) & Plugin \code{two\allowbreak{}Factor} & Obligatorio para el staff, también en SQL \\
+Sesión reciente para tocar el MFA en cuentas sin contraseña & \code{two-\allowbreak{}factor-\allowbreak{}fresh.\allowbreak{}ts} & Una cookie robada no basta para quitar el segundo factor \\
+Passkeys & \code{@better-\allowbreak{}auth/\allowbreak{}passkey} & Entrar con huella o cara, resistente al phishing \\
+Google sin secuestro de cuentas & \code{map\allowbreak{}Profile\allowbreak{}To\allowbreak{}User} borra la cuenta sin verificar con ese correo & Alguien no puede registrar tu correo antes que tú y esperar a que entres con Google \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Funciones del módulo:} \code{auth(\allowbreak{})} (instancia), \code{get\allowbreak{}Viewer(\allowbreak{}headers)} (cookie $\rightarrow$ \code{Viewer}; \code{null} si la cuenta no está activa o verificada), \code{purge\allowbreak{}Unverified\allowbreak{}User}, \code{purge\allowbreak{}Stale\allowbreak{}Unverified\allowbreak{}Users} (registros sin verificar de más de 24 h), \code{purge\allowbreak{}Expired\allowbreak{}Auth\allowbreak{}Data}, \code{send\allowbreak{}Welcome\allowbreak{}If\allowbreak{}Needed} (una sola vez), \code{revoke\allowbreak{}User\allowbreak{}Sessions} (al suspender o desactivar), \code{lockout\allowbreak{}Before}/\code{lockout\allowbreak{}After}, \code{is\allowbreak{}Password\allowbreak{}Breached}/\code{reject\allowbreak{}Breached\allowbreak{}Password}, \code{require\allowbreak{}Fresh\allowbreak{}Session\allowbreak{}For2fa}, \code{sign\allowbreak{}Up\allowbreak{}Response}.
+
+\textbf{Si falla:} si Better Auth no puede leer la sesión, \code{get\allowbreak{}Viewer} devuelve \code{null} y la ruta responde 401: la persona ve la pantalla de entrar. Si la BD no responde, 503.
+
+\textbf{Lección aprendida.} La instancia de Better Auth vive en \code{global\allowbreak{}This} y sobrevive a la recarga en caliente: tras cambiar \code{auth/\allowbreak{}auth.\allowbreak{}ts} hay que reiniciar \code{npm run dev:\allowbreak{}api}.
+
+\section{\texorpdfstring{Backend: los módulos, función por función}{Backend: los módulos, función por función}}
+\label{sec:7}
+
+Cada módulo vive en \code{src/\allowbreak{}server/\allowbreak{}modules/\allowbreak{}\textless{}módulo\textgreater{}/\allowbreak{}}, expone lo que ofrece en \code{index.\allowbreak{}ts} y es \textbf{el único que escribe en sus tablas}. Todas las funciones reciben el \code{Viewer} explícitamente: ningún módulo lee cookies ni cabeceras.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d11.pdf}
+\caption{Dependencias entre los módulos del backend}
+\end{figure}
+
+\textbf{Patrón común de un caso de uso} (con los pasos que exigen las reglas del proyecto):
+
+\begin{codigo}{typescript}
+export async function addComment(viewer: Viewer, postId: string, input: unknown) {
+  const data = validate(schema, input);          // 1. Zod + safeText
+  await rateLimit("comment", viewer.id);          // 2. límite por acción
+  const post = await getVisiblePostRef(viewer, postId); // 3. ¿puede verlo? (SQL)
+  return withTx(async (tx) => { /* 4. escribir; los triggers hacen el resto */ });
+}
+\end{codigo}
+
+Leyenda de las tablas: \textbf{Para qué} dice lo que resuelve; \textbf{Si falla} dice qué ve la persona o qué error devuelve.
+
+\subsection{\texorpdfstring{\code{users}: perfil, onboarding y cuenta}{users: perfil, onboarding y cuenta}}
+
+\textbf{Dueño de:} \code{users} (perfil), \code{user\_\allowbreak{}favorite\_\allowbreak{}genres}, \code{username\_\allowbreak{}reservations}.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.580\hsize}X>{\raggedright\arraybackslash\hsize=1.681\hsize}X>{\raggedright\arraybackslash\hsize=0.738\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{complete\allowbreak{}Onboarding} & Elegir @usuario, al menos 3 géneros y aceptar términos (registra el consentimiento) & 409 si el @usuario se lo quedó otra persona en ese instante; 422 si faltan géneros \\
+\code{accept\allowbreak{}Terms} & Volver a aceptar cuando cambia \code{TERMS\_\allowbreak{}VERSION} & 429 tras 10 por hora \\
+\code{get\allowbreak{}My\allowbreak{}Account} & Tu cuenta: rol, MFA, si debes aceptar términos o activar MFA, si el tutorial está pendiente & 401 sin sesión \\
+\code{get\allowbreak{}Profile\allowbreak{}By\allowbreak{}Username} / \code{get\allowbreak{}Profile\allowbreak{}By\allowbreak{}Id} & Perfil público. Si \code{can\_\allowbreak{}view\_\allowbreak{}profile} es falso (privado y no lo sigues), solo foto, nombre, @usuario, bio y contadores & 404 si no existe; nunca 500 con un id raro \\
+\code{get\allowbreak{}User\allowbreak{}Cards} & Tarjetas pequeñas de varias personas (avatar, nombre) de una vez & — \\
+\code{is\allowbreak{}Username\allowbreak{}Available} / \code{change\allowbreak{}Username} & Comprobar y cambiar el @usuario. La BD impone 30 días entre cambios y reserva el viejo 30 días & 409 ocupado; 422 si aún no pasaron 30 días (mensaje del trigger) \\
+\code{update\allowbreak{}Profile} & Nombre, bio, ubicación, color de acento, canción que te define, tipografía del nombre & 422 con un color que no sea \code{\#rrggbb} \\
+\code{set\allowbreak{}Privacy} & Perfil público o privado. La BD recalcula \code{is\_\allowbreak{}discoverable} de tus posts & — \\
+\code{set\allowbreak{}Avatar} / \code{set\allowbreak{}Banner} / \code{remove\allowbreak{}Avatar} / \code{remove\allowbreak{}Banner} & Fotos de perfil (400$\times$400) y portada (1600$\times$600) vía \code{media} & 422 si el archivo no es una imagen real \\
+\code{deactivate\allowbreak{}Account} / \code{reactivate\allowbreak{}Account} & Borrar la cuenta (30 días para arrepentirse) y recuperarla. Borrar exige haber entrado hace menos de 10 min & 403 si la sesión no es reciente \\
+\code{mark\allowbreak{}Tour\allowbreak{}Seen} & El tutorial se vio (se guarda en la cuenta, sirve en cualquier dispositivo) & Idempotente \\
+\code{purge\allowbreak{}Deactivated\allowbreak{}Accounts} / \code{purge\allowbreak{}Expired\allowbreak{}Username\allowbreak{}Reservations} & Limpiezas del worker & Por tandas; si una falla, la siguiente noche continúa \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Cómo podría atacarse:} robar un @usuario famoso justo cuando lo liberan (reserva de 30 días), cambiar el nombre a uno con caracteres invisibles para suplantar (\code{safe\allowbreak{}Text}), pedir \code{get\allowbreak{}Profile\allowbreak{}By\allowbreak{}Id(\allowbreak{}"")} para quitar el filtro (validación del id).
+
+\subsection{\texorpdfstring{\code{social}: seguir y grupos}{social: seguir y grupos}}
+
+\textbf{Dueño de:} \code{follows}, \code{audience\_\allowbreak{}groups}, \code{audience\_\allowbreak{}group\_\allowbreak{}members}.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.913\hsize}X>{\raggedright\arraybackslash\hsize=1.524\hsize}X>{\raggedright\arraybackslash\hsize=0.563\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{follow} / \code{unfollow} & Seguir y dejar de seguir. La BD decide si queda \code{accepted} o \code{pending} (perfil privado). Idempotente & 429 tras 100 por hora \\
+\code{list\allowbreak{}Follow\allowbreak{}Requests} / \code{accept\allowbreak{}Follow\allowbreak{}Request} / \code{reject\allowbreak{}Follow\allowbreak{}Request} & Solicitudes de un perfil privado & 404 si la solicitud no es tuya \\
+\code{remove\allowbreak{}Follower} & Quitar a alguien que te sigue & — \\
+\code{list\allowbreak{}Followers} / \code{list\allowbreak{}Following} & Listas paginadas por \code{(\allowbreak{}accepted\_\allowbreak{}at,\allowbreak{} id)}, solo si \code{can\_\allowbreak{}view\_\allowbreak{}profile} & 404 si el perfil es privado y no lo sigues \\
+\code{list\allowbreak{}My\allowbreak{}Groups}, \code{create\allowbreak{}Group}, \code{rename\allowbreak{}Group}, \code{delete\allowbreak{}Group} & Grupos de audiencia (por ejemplo «Amigos cercanos», que no se puede borrar ni renombrar) & 422 si intentas borrar «Amigos cercanos» \\
+\code{list\allowbreak{}Group\allowbreak{}Members}, \code{add\allowbreak{}Group\allowbreak{}Member}, \code{remove\allowbreak{}Group\allowbreak{}Member} & Miembros. La BD exige que sean tus seguidores & 422 si no te sigue \\
+\code{mutuals\allowbreak{}Among} / \code{list\allowbreak{}Mentionable} & Quién te sigue y sigues a la vez: solo a esas personas se puede @mencionar & — \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Cómo podría atacarse:} añadir a un grupo a alguien que no te sigue para que «vea» un post (lo impide la BD); mencionar a desconocidos para molestarles (solo mutuos, y la BD lo vuelve a exigir con \code{mentions\_\allowbreak{}require\_\allowbreak{}mutuals}).
+
+\subsection{\texorpdfstring{\code{catalog}: la música}{catalog: la música}}
+
+\textbf{Dueño de:} \code{genres}, \code{genre\_\allowbreak{}aliases}, \code{artists}, \code{artist\_\allowbreak{}aliases}, \code{songs}, \code{provider\_\allowbreak{}tracks}, \code{song\_\allowbreak{}artists}, \code{song\_\allowbreak{}genres}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d12.pdf}
+\caption{Búsqueda y resolución de canciones en el catálogo}
+\end{figure}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.494\hsize}X>{\raggedright\arraybackslash\hsize=1.568\hsize}X>{\raggedright\arraybackslash\hsize=0.938\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{search\allowbreak{}Tracks(\allowbreak{}q)} & Busca en Deezer y, si falla o no hay resultados, en iTunes. Caché de 5 min. \textbf{No guarda nada} & 502 si los dos fallan; 422 si \code{q} tiene menos de 2 o más de 100 caracteres \\
+\code{resolve\allowbreak{}Track(\allowbreak{}proveedor,\allowbreak{} id)} & Al publicar: convierte la pista en una canción canónica (une por ISRC), crea o empareja artistas y géneros por alias. Usa bloqueos \code{pg\_\allowbreak{}advisory\_\allowbreak{}xact\_\allowbreak{}lock} por pista y por artista & Sin bloqueos, 10 publicaciones simultáneas de una canción nueva creaban 10 canciones (fallo real corregido) \\
+\code{get\allowbreak{}Playable(\allowbreak{}song\allowbreak{}Id,\allowbreak{} preferido)} & URL de la preview; si caducó pide una nueva; si una versión ya no está disponible, usa otra de la misma canción & \code{null}: el reproductor dice «Audio no disponible» \\
+\code{check\allowbreak{}Availability(\allowbreak{}lote)} & Tarea diaria: comprueba qué previews siguen existiendo & Las no disponibles se marcan y se usa otra versión \\
+\code{discover\allowbreak{}Tracks(\allowbreak{}viewer)} & Éxitos de Deezer para rellenar Explorar cuando hay pocas publicaciones. Caché compartida de 1 h & Lista vacía: el lienzo no se rellena \\
+\code{discover\allowbreak{}Preview(\allowbreak{}viewer,\allowbreak{} id)} & La preview de un éxito al abrir su ficha. Solo para canciones de la lista actual, id numérico, caché de 10 min sin guardar fallos & 404 si ya no está entre los éxitos; \code{null} si no hay preview \\
+\code{get\allowbreak{}Song} / \code{get\allowbreak{}Artist} / \code{list\allowbreak{}Genres} / \code{song\allowbreak{}Ids\allowbreak{}For} & Fichas de canción y artista; \code{song\allowbreak{}Ids\allowbreak{}For} sigue \code{merged\_\allowbreak{}into\_\allowbreak{}id} para incluir duplicados unidos & 404 \\
+\code{merge\allowbreak{}Songs} / \code{merge\allowbreak{}Artists} & Unir duplicados (lo usa moderación) & Los posts no cambian de canción (la BD lo impide); se sigue \code{merged\_\allowbreak{}into\_\allowbreak{}id} \\
+\code{sanitize\allowbreak{}Track} / \code{safe\allowbreak{}Provider\allowbreak{}Url} / \code{safe\allowbreak{}Provider\allowbreak{}Text} & Limpieza de todo lo que llega del proveedor: solo https de \code{dzcdn.\allowbreak{}net}, \code{deezer.\allowbreak{}com}, \code{apple.\allowbreak{}com}, \code{mzstatic.\allowbreak{}com}; textos recortados & Una pista sin preview segura cuenta como no disponible \\
+\code{embed\allowbreak{}Url} / \code{player\allowbreak{}Mode} & Construye la URL del reproductor oficial (modo \code{embed}) a partir de piezas validadas & \code{null} si no se puede construir de forma segura \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Cómo podría atacarse:} que el proveedor devuelva una URL \code{javascript:\allowbreak{}} o de otro dominio (lista blanca); usar Sonora como amplificador para golpear a Deezer (límites por persona y caché); ids de pista inventados (solo dígitos).
+
+\subsection{\texorpdfstring{\code{media}: imágenes y vídeos}{media: imágenes y vídeos}}
+
+\textbf{Dueño de:} \code{storage\_\allowbreak{}deletions}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d13.pdf}
+\caption{Validación y procesamiento de archivos subidos}
+\end{figure}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.530\hsize}X>{\raggedright\arraybackslash\hsize=1.617\hsize}X>{\raggedright\arraybackslash\hsize=0.853\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{sniff\allowbreak{}Image\allowbreak{}Type} / \code{sniff\allowbreak{}Video\allowbreak{}Type} & Decide el tipo por los primeros bytes (\emph{magic bytes}), nunca por la extensión ni el tipo que dice el navegador & 422: un HTML disfrazado de \code{.\allowbreak{}jpg} no llega a procesarse \\
+\code{process\allowbreak{}Image} & Recorta y comprime con sharp: avatar 400$\times$400, portada 1600$\times$600, posts y Space hasta 1600 px. GIF $\rightarrow$ WebP animado (máx. 300 fotogramas). Límite de 25 Mpx contra bombas de descompresión & 422 «La imagen no es válida» \\
+\code{upload\allowbreak{}Image} / \code{upload\allowbreak{}Video} & Sube al bucket y devuelve la \textbf{ruta} (no la URL), que es lo que se guarda en la BD & 502 si el almacenamiento no responde \\
+\code{mp4\allowbreak{}Duration\allowbreak{}Seconds} / \code{webm\allowbreak{}Duration\allowbreak{}Seconds} & Lee la duración real (la mayor entre la cabecera y las pistas; suma fragmentos en MP4 fragmentados) & Un vídeo de 10 min con la cabecera manipulada a 5 s se rechaza \\
+\code{scrub\allowbreak{}Mp4\allowbreak{}Metadata} & Vacía las cajas \code{udta}/\code{meta} (GPS, modelo del teléfono) sin mover bytes & Si no se pudiera, el vídeo no se acepta \\
+\code{public\allowbreak{}Url} / \code{public\allowbreak{}Urls} & Firma URLs de 2 h (agrupadas por hora para que el navegador las cachee). Solo rutas con la forma esperada & Una ruta rara no se firma y se registra \code{unexpected\_\allowbreak{}storage\_\allowbreak{}path} \\
+\code{process\allowbreak{}Storage\allowbreak{}Deletions} & Borra del bucket los archivos huérfanos. Reclama su lote con \code{FOR UPDATE SKIP LOCKED} & Si el almacenamiento falla, vuelven a la cola \\
+\code{dominant\allowbreak{}Color} / \code{rgb\allowbreak{}To\allowbreak{}Hsl} / \code{read\allowbreak{}Post\allowbreak{}Image} & Color dominante de una portada para filtrar Explorar & Se apunta sin color y se reintenta en un día \\
+\code{store\allowbreak{}Backup} / \code{list\allowbreak{}Backups} / \code{delete\allowbreak{}Backup} & Copias cifradas de la BD (\code{backups/\allowbreak{}}, nunca se sirven) & El worker registra el fallo y reintenta la próxima vez \\
+\code{discard\allowbreak{}Upload} & Borra lo subido si la operación posterior falla & — \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Cómo podría atacarse:} subir un SVG con JavaScript (se rechaza por sus bytes); una «bomba» de 12 000 $\times$ 12 000 píxeles (límite de 25 Mpx); vídeos con la ubicación de casa (metadatos borrados); adivinar la URL de una foto privada (bucket privado, URLs firmadas).
+
+\subsection{\texorpdfstring{\code{posts}: publicaciones}{posts: publicaciones}}
+
+\textbf{Dueño de:} \code{posts}, \code{post\_\allowbreak{}media}, \code{post\_\allowbreak{}colors}, \code{post\_\allowbreak{}stats}, \code{post\_\allowbreak{}audience}, \code{hashtags}, \code{post\_\allowbreak{}hashtags}, \code{post\_\allowbreak{}mentions}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d14.pdf}
+\caption{Publicar: de la subida de fotos al COMMIT}
+\end{figure}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.807\hsize}X>{\raggedright\arraybackslash\hsize=1.555\hsize}X>{\raggedright\arraybackslash\hsize=0.638\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{upload\allowbreak{}Post\allowbreak{}Media} & Sube una foto o vídeo del carrusel antes de publicar (máx. 30 sin publicar) & 429 al pasar el tope \\
+\code{create\allowbreak{}Post} & Publica: canción, hasta 10 medios (8 fotos o GIF y 2 vídeos), texto, visibilidad, segundo de inicio, línea de la letra y estilo & Todo o nada (transacción). 422 con el mensaje del trigger si se pasan los límites \\
+\code{edit\allowbreak{}Post} & Texto, estilo, visibilidad y letra. La BD impide cambiar la canción o la foto & 404 si no es tuya \\
+\code{delete\allowbreak{}Post} / \code{restore\allowbreak{}Post} / \code{list\allowbreak{}Trash} & Papelera de 30 días & — \\
+\code{purge\allowbreak{}Deleted\allowbreak{}Posts} / \code{purge\allowbreak{}Orphan\allowbreak{}Post\allowbreak{}Media} & Limpieza diaria de la papelera y de subidas sin publicar de más de 24 h & Por tandas \\
+\code{set\allowbreak{}Post\allowbreak{}Hidden} / \code{moderation\allowbreak{}Delete\allowbreak{}Post} & Ocultar o borrar desde moderación & Solo el módulo moderation lo llama \\
+\code{get\allowbreak{}Post} / \code{get\allowbreak{}Visible\allowbreak{}Post\allowbreak{}Ref} / \code{resolve\allowbreak{}Post\allowbreak{}Id} & Leer una publicación por uuid o enlace corto & \textbf{404 igual si no existe que si no la puedes ver}: no se revela que existe \\
+\code{hydrate\allowbreak{}Posts(\allowbreak{}viewer,\allowbreak{} ids)} & Convierte ids ya filtrados en tarjetas completas con un \textbf{número fijo de consultas} (no una por post) & — \\
+\code{page\allowbreak{}Of\allowbreak{}Visible\allowbreak{}Posts}, \code{list\allowbreak{}By\allowbreak{}Author}, \code{list\allowbreak{}By\allowbreak{}Song}, \code{list\allowbreak{}By\allowbreak{}Artist}, \code{list\allowbreak{}By\allowbreak{}Hashtag}, \code{list\allowbreak{}Reposts\allowbreak{}By\allowbreak{}User} & Listados paginados, siempre filtrados con \code{can\_\allowbreak{}view\_\allowbreak{}post} & — \\
+\code{extract\allowbreak{}Hashtags} / \code{extract\allowbreak{}Mentions} & Saca \#etiquetas y @menciones del texto (máx. 10 de cada) & Lo que no encaja queda como texto \\
+\code{compute\allowbreak{}Post\allowbreak{}Colors} & Color de las portadas (tarea \code{post-\allowbreak{}colors}) & Ver \code{media} \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Cómo podría atacarse:} publicar en ráfaga (15 por hora); adivinar enlaces cortos de posts privados (\textasciitilde{}59 bits de azar y aun así \code{can\_\allowbreak{}view\_\allowbreak{}post}); colar 50 fotos saltándose la web (trigger \code{post\_\allowbreak{}media\_\allowbreak{}check}); robar fotos subidas por otra persona para tu post (solo se asignan las propias y libres).
+
+\subsection{\texorpdfstring{\code{interactions}: me gusta, guardados, reposts y descubrimientos}{interactions: me gusta, guardados, reposts y descubrimientos}}
+
+\textbf{Dueño de:} \code{likes}, \code{saves}, \code{reposts}, \code{discoveries}.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.541\hsize}X>{\raggedright\arraybackslash\hsize=2.014\hsize}X>{\raggedright\arraybackslash\hsize=0.445\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{like} / \code{unlike}, \code{save} / \code{unsave} & Alternar me gusta y guardado. Solo si \code{can\_\allowbreak{}view\_\allowbreak{}post}. Los contadores y el aviso los hacen triggers & 404 si no puedes ver el post; 429 tras 300 por hora \\
+\code{repost} / \code{unrepost} & Compartir en tu perfil la publicación pública de otra persona (la BD exige que sea descubrible y ajena). Quitar siempre se puede & 422 si es tuya o no es pública \\
+\code{list\allowbreak{}Likers} & Quién dio me gusta & — \\
+\code{list\allowbreak{}My\allowbreak{}Likes} / \code{list\allowbreak{}My\allowbreak{}Saves} & Tus listas. Lo borrado desaparece; lo que ya no puedes ver sale como «no disponible» & — \\
+\code{list\allowbreak{}Discoveries} / \code{forget\allowbreak{}Discovery} & «Nuevos descubrimientos»: cada canción que te gustó en un post ajeno, guardada por un trigger una vez y conservada aunque el post desaparezca & — \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Concurrencia:} 50 me gusta simultáneos al mismo post dejan el contador exacto (claves primarias + \code{ON CONFLICT DO NOTHING}; el contador solo sube con inserciones reales).
+
+\subsection{\texorpdfstring{\code{playback}: escuchar}{playback: escuchar}}
+
+\textbf{Dueño de:} \code{plays} (particionada por mes).
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.502\hsize}X>{\raggedright\arraybackslash\hsize=1.722\hsize}X>{\raggedright\arraybackslash\hsize=0.776\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{get\allowbreak{}Playable(\allowbreak{}viewer,\allowbreak{} post\allowbreak{}Id)} & Comprueba \code{can\_\allowbreak{}view\_\allowbreak{}post} y devuelve la URL de la preview (vía \code{catalog}) & \code{\{ playable:\allowbreak{} null \}} y el reproductor dice «Audio no disponible» \\
+\code{record\allowbreak{}Play(\allowbreak{}viewer,\allowbreak{} post\allowbreak{}Id,\allowbreak{} ms)} & Cuenta una reproducción si se escucharon al menos 5 s (\code{MIN\_\allowbreak{}LISTEN\_\allowbreak{}MS}), una por persona, post y día & Silencioso: no cuenta \\
+\code{maintain\allowbreak{}Play\allowbreak{}Partitions} & Crea las particiones de los próximos meses y borra las de más de 90 días (con una función \code{SECURITY DEFINER}, porque la app no tiene permiso de crear tablas) & Al arrancar el worker se vuelve a asegurar \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{\code{feed}: los muros}{feed: los muros}}
+
+\textbf{Dueño de:} \code{feed\_\allowbreak{}sessions}, \code{feed\_\allowbreak{}session\_\allowbreak{}items}, \code{post\_\allowbreak{}impressions}.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.662\hsize}X>{\raggedright\arraybackslash\hsize=1.652\hsize}X>{\raggedright\arraybackslash\hsize=0.686\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{explore(\allowbreak{}viewer,\allowbreak{} \{ genre,\allowbreak{} color,\allowbreak{} cursor \})} & Todo lo \code{is\_\allowbreak{}discoverable}, por fecha, con filtro por género y por color de portada & 422 «Color no válido» con un color raro (nunca quita el filtro) \\
+\code{following(\allowbreak{}viewer,\allowbreak{} \{ cursor \})} & Lo que publican las personas que sigues y que puedes ver & — \\
+\code{for\allowbreak{}You(\allowbreak{}viewer,\allowbreak{} \{ session\allowbreak{}Id,\allowbreak{} cursor \})} & Abre una \textbf{sesión} con el ranking de \code{reco} (hasta 500 posts) y la pagina por posición. Vuelve a comprobar \code{can\_\allowbreak{}view\_\allowbreak{}post} en cada página & Sin \code{session\allowbreak{}Id} o con una caducada (30 min) se calcula otra \\
+\code{parse\allowbreak{}Color} & Valida y convierte el color de la URL a HSL & 422 \\
+\code{purge\allowbreak{}Feed\allowbreak{}Data} & Borra sesiones e impresiones viejas & Por tandas \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Por qué sesiones.} Si el ranking se recalculara en cada página, al bajar verías repetidas o te saltarías publicaciones. La sesión congela el orden mientras haces scroll.
+
+\textbf{Defensa contra el abuso (calcular «Para ti» cuesta \textasciitilde{}130 ms de BD):}
+
+\begin{codigo}{typescript}
+async function freshOrRecentSession(viewer) {
+  const recent = /* sesión de menos de 1 minuto */;
+  if (recent) return recent.id;                     // reutiliza
+  let p = inflight.get(viewer.id);                  // aperturas simultáneas comparten cálculo
+  if (!p) {
+    p = (async () => {
+      await rateLimit("feed.rank", viewer.id);      // como mucho 6 por minuto
+      return createSession(viewer);
+    })().finally(() => inflight.delete(viewer.id));
+    inflight.set(viewer.id, p);
+  }
+  return p;
+}
+\end{codigo}
+
+Antes, una sola cuenta podía pedir 240 rankings por minuto (unos 80 s de CPU de BD por minuto).
+
+\subsection{\texorpdfstring{\code{reco}: recomendaciones}{reco: recomendaciones}}
+
+\textbf{Dueño de:} \code{user\_\allowbreak{}genre\_\allowbreak{}affinity}, \code{user\_\allowbreak{}artist\_\allowbreak{}affinity}, \code{user\_\allowbreak{}similarity}, \code{pymk\_\allowbreak{}suggestions}, \code{pymk\_\allowbreak{}dismissed}, \code{reco\_\allowbreak{}queue}.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.568\hsize}X>{\raggedright\arraybackslash\hsize=1.440\hsize}X>{\raggedright\arraybackslash\hsize=0.992\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{recompute\allowbreak{}User(\allowbreak{}user\allowbreak{}Id)} & Recalcula afinidades por género y artista, personas parecidas y sugerencias & Lanza; útil para depurar \\
+\code{process\allowbreak{}Reco\allowbreak{}Queue(\allowbreak{})} & Procesa quien tuvo actividad (cada 5 min). Un error de un usuario se registra con \code{console.\allowbreak{}error} y se reencola & Si una prueba devuelve vacío, llamar a \code{recompute\allowbreak{}User} directamente para ver el error \\
+\code{rank\allowbreak{}For\allowbreak{}You(\allowbreak{}viewer)} & Puntúa los candidatos visibles & Si la persona se opuso al perfilado, pesos personales a 0 \\
+\code{list\allowbreak{}Suggestions} / \code{dismiss\allowbreak{}Suggestion} & «Personas que quizá conozcas» & — \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{El algoritmo, todo en SQL:}
+
+\begin{itemize}
+\item \textbf{Señales} con decaimiento \code{e\textasciicircum{}(\allowbreak{}$-\allowbreak{}$días/\allowbreak{}30)}: género favorito 3, guardado 2,5, me gusta 2, reproducción 1.
+\item \textbf{Personas parecidas:} similitud coseno sobre las canciones con las que interactuó cada una (top 50).
+\item \textbf{Puntuación de un post:} \code{(\allowbreak{}1 + 2\textperiodcentered{}género + 2\textperiodcentered{}artista + 3\textperiodcentered{}parecidos + 1,\allowbreak{}5\textperiodcentered{}sigo + 0,\allowbreak{}3\textperiodcentered{}popularidad) $\times$ (\allowbreak{}0,\allowbreak{}3 + 0,\allowbreak{}7\textperiodcentered{}e\textasciicircum{}(\allowbreak{}$-\allowbreak{}$horas/\allowbreak{}72))}, sobre posts visibles de 30 días que no viste en 7 días; máximo 3 por autor; si salen menos de 50, relleno con lo popular de 90 días.
+\item \textbf{Sugerencias de personas:} \code{3\textperiodcentered{}en común + 5\textperiodcentered{}similitud + 0,\allowbreak{}5\textperiodcentered{}géneros compartidos} (los géneros solo de perfiles públicos).
+\end{itemize}
+
+\subsection{\texorpdfstring{\code{search}: búsqueda global}{search: búsqueda global}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.446\hsize}X>{\raggedright\arraybackslash\hsize=1.277\hsize}X>{\raggedright\arraybackslash\hsize=1.277\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{search(\allowbreak{}viewer,\allowbreak{} q,\allowbreak{} \{ types,\allowbreak{} limit \})} & Canciones, artistas, personas y hashtags con \code{ILIKE} + similitud por trigramas sin tildes (índices GIN); publicaciones con búsqueda de texto completo en español (\code{websearch\_\allowbreak{}to\_\allowbreak{}tsquery}, admite comillas y \code{-\allowbreak{}palabra}). Personas y posts pasan por las reglas de acceso & 18 consultas hostiles (comodines, inyección, 5 000 caracteres, emoji, bidi, byte nulo) nunca rompen ni tardan más de 1,5 s \\
+\bottomrule
+\end{xltabular}}
+
+Limitación conocida: el lematizador de español no une «atardeceres» con «atardecer».
+
+\subsection{\texorpdfstring{\code{moderation}: reportes y equipo}{moderation: reportes y equipo}}
+
+\textbf{Dueño de:} \code{reports}, \code{moderation\_\allowbreak{}log}, \code{staff\_\allowbreak{}invitations} (y escribe suspensiones y roles en \code{users}, ocultaciones en \code{posts}).
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.860\hsize}X>{\raggedright\arraybackslash\hsize=1.578\hsize}X>{\raggedright\arraybackslash\hsize=0.562\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{report} & Reportar un post o una persona (spam, ofensivo, suplantación, derechos de autor\dots{}). Uno por persona y objetivo & 429 tras 20 por hora \\
+\code{list\allowbreak{}Reports}, \code{resolve\allowbreak{}Report}, \code{dismiss\allowbreak{}Report} & Panel del staff & 403 sin MFA \\
+\code{hide\allowbreak{}Post}, \code{unhide\allowbreak{}Post}, \code{delete\allowbreak{}Post\allowbreak{}As\allowbreak{}Staff} & Ocultar o borrar & 403 si \code{can\_\allowbreak{}moderate\_\allowbreak{}user} es falso \\
+\code{suspend\allowbreak{}User}, \code{reactivate\allowbreak{}User} & Suspender cierra todas sus sesiones & Un admin no puede suspender a otro admin ni a un dev \\
+\code{change\allowbreak{}Role} & Solo dev & \code{role\_\allowbreak{}change\_\allowbreak{}denied} en el log \\
+\code{merge\allowbreak{}Songs}, \code{merge\allowbreak{}Artists} & Unir duplicados del catálogo & — \\
+\code{list\allowbreak{}Moderation\allowbreak{}Log} & Auditoría. \textbf{La app no puede modificar ni borrar} \code{moderation\_\allowbreak{}log} (el rol de la BD no tiene permiso) & — \\
+\code{staff\allowbreak{}Team}, \code{invite\allowbreak{}Moderator}, \code{remove\allowbreak{}From\allowbreak{}Team}, \code{respond\allowbreak{}Staff\allowbreak{}Invitation} & Equipo: la cuenta dueña invita, la persona acepta desde un aviso. Solo al aceptar cambia el rol (\code{accept\_\allowbreak{}staff\_\allowbreak{}invitation}) & — \\
+\bottomrule
+\end{xltabular}}
+
+Cada acción comprueba \code{can\_\allowbreak{}moderate\_\allowbreak{}user} y escribe la auditoría \textbf{en la misma transacción}: no puede haber una acción sin registro.
+
+\subsection{\texorpdfstring{\code{space}: el Space del perfil y el estado}{space: el Space del perfil y el estado}}
+
+\textbf{Dueño de:} \code{profile\_\allowbreak{}tiles}, \code{profile\_\allowbreak{}status}, \code{space\_\allowbreak{}media}, \code{profile\_\allowbreak{}backdrop}.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.573\hsize}X>{\raggedright\arraybackslash\hsize=1.502\hsize}X>{\raggedright\arraybackslash\hsize=0.926\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{get\allowbreak{}Space(\allowbreak{}viewer,\allowbreak{} username)} & El mosaico, con las mismas reglas que el perfil (\code{can\_\allowbreak{}view\_\allowbreak{}profile}) & Un perfil privado no enseña su Space a quien no lo sigue \\
+\code{save\allowbreak{}Space(\allowbreak{}viewer,\allowbreak{} \{ tiles \})} & \textbf{Reemplaza} el Space entero en una transacción (máx. 24 fichas: canción, álbum, artista, encabezado, nota, foto o GIF, vídeo; de 1 a 4 celdas de ancho y alto) & 20 guardados simultáneos dejan uno completo, sin posiciones repetidas \\
+\code{upload\allowbreak{}Space\allowbreak{}Media} & Fotos, GIF y vídeos (máx. 48 por persona). La BD comprueba que el archivo de una ficha es \textbf{tuyo} y del tipo correcto & 422 \\
+\code{set\allowbreak{}Status} / \code{clear\allowbreak{}Status} / \code{status\allowbreak{}Playable} & Estado de 24 h con texto, canción o los dos & \code{status.\allowbreak{}play} limita las escuchas a 30 por minuto \\
+\code{set\allowbreak{}Backdrop} & Fondo del perfil: degradado, foto, vídeo o GIF & Validación estricta; el trigger vacía lo que no toca al tipo \\
+\code{purge\allowbreak{}Expired\allowbreak{}Statuses} / \code{purge\allowbreak{}Orphan\allowbreak{}Media} & Limpiezas (archivos sin ficha a las 24 h) & Nunca borra archivos en uso \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{\code{comments}: conversación}{comments: conversación}}
+
+\textbf{Dueño de:} \code{comments}, \code{comment\_\allowbreak{}mentions}, \code{comment\_\allowbreak{}likes}.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.432\hsize}X>{\raggedright\arraybackslash\hsize=1.683\hsize}X>{\raggedright\arraybackslash\hsize=0.885\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{list\allowbreak{}Comments} & Comentarios y respuestas de un post que puedes ver & 404 si no puedes verlo \\
+\code{add\allowbreak{}Comment} & Texto (1–500), GIF o los dos; respuestas de un solo nivel y del mismo post (trigger \code{comments\_\allowbreak{}reply\_\allowbreak{}check}) & 422 si respondes a un comentario de otro post \\
+\code{delete\allowbreak{}Comment} & Lo borran su autor, el autor del post o el staff con MFA & «Comentario no encontrado» si no tienes permiso (no revela nada) \\
+\code{like\allowbreak{}Comment} & La «nota»: un me gusta con sonido. Un aviso por persona y comentario & 150 por hora \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{\code{notifications}: avisos}{notifications: avisos}}
+
+\textbf{Dueño de:} \code{notifications}. Los avisos \textbf{los crea la BD con triggers} (seguir, solicitudes, me gusta, guardados, comentarios, respuestas, menciones, reposts, insignias, invitaciones). Nunca a uno mismo; deshacer la acción borra el aviso; repetirla no lo duplica (índices únicos parciales).
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.611\hsize}X>{\raggedright\arraybackslash\hsize=1.389\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} \\
+\midrule
+\endhead
+\code{list\allowbreak{}Notifications} & Bandeja paginada; oculta avisos de cuentas suspendidas y menciones en posts que ya no puedes ver \\
+\code{unread\allowbreak{}Count} / \code{mark\allowbreak{}All\allowbreak{}Read} & Contador y marcar como leído \\
+\code{purge\allowbreak{}Old\allowbreak{}Notifications} & Borra los de más de 90 días \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{\code{privacy}: consentimiento y derechos ARCO}{privacy: consentimiento y derechos ARCO}}
+
+\textbf{Dueño de:} \code{consent\_\allowbreak{}records}, \code{privacy\_\allowbreak{}preferences}, \code{arco\_\allowbreak{}requests}.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.816\hsize}X>{\raggedright\arraybackslash\hsize=1.317\hsize}X>{\raggedright\arraybackslash\hsize=0.868\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{record\allowbreak{}Consents} & Registro inmutable de qué aceptaste, versión, IP cifrada, navegador y hora exacta (\code{clock\_\allowbreak{}timestamp(\allowbreak{})}) & Si falla, el onboarding no se completa (misma transacción) \\
+\code{get\allowbreak{}Privacy\allowbreak{}Settings} / \code{update\allowbreak{}Privacy\allowbreak{}Preferences} / \code{allows\allowbreak{}Personalization} & Preferencias, oposición al perfilado & Bloqueo de fila contra cambios simultáneos \\
+\code{export\allowbreak{}My\allowbreak{}Data} & Todas tus tablas en un JSON (5 por hora) & 429 \\
+\code{create\allowbreak{}Arco\allowbreak{}Request}, \code{list\allowbreak{}My\allowbreak{}Arco\allowbreak{}Requests}, \code{list\allowbreak{}Arco\allowbreak{}Requests}, \code{update\allowbreak{}Arco\allowbreak{}Request}, \code{arco\allowbreak{}Due\allowbreak{}Date} & Acceso, rectificación, cancelación y oposición: textos cifrados, plazo de 20 días hábiles en hora de México, máximo 5 abiertas & Un bloqueo por persona impide pasar de 5 con peticiones simultáneas (fallo real corregido) \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{\code{badges}: insignias}{badges: insignias}}
+
+\textbf{Dueño de:} \code{user\_\allowbreak{}badges}, \code{user\_\allowbreak{}badge\_\allowbreak{}art}.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.456\hsize}X>{\raggedright\arraybackslash\hsize=1.544\hsize}X}
+\toprule
+\textbf{Función} & \textbf{Para qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Función} & \textbf{Para qué} \\
+\midrule
+\endhead
+\code{badges\allowbreak{}For} / \code{my\allowbreak{}Badges} & De rol (Dev, Moderación), otorgadas (Socio, Fundador, Artista, Colaborador) y ganadas (Primera canción, Curador, Melómano, Ecléctico, Constante, Conversador, Buen oído, Descubridor, Comunidad\dots{}) \\
+\code{award\allowbreak{}Badges} & Tras publicar, comentar o editar el perfil. \textbf{Nunca lanza}: una insignia no puede romper una publicación \\
+\code{award\allowbreak{}Recent\allowbreak{}Activity} & Las que dependen de otras personas (tarea cada 10 min) \\
+\code{set\allowbreak{}Granted\allowbreak{}Badge} / \code{granted\allowbreak{}Badges\allowbreak{}Of} & Dar a mano. El trigger \code{user\_\allowbreak{}badges\_\allowbreak{}check} exige la cuenta dueña con MFA \\
+\code{set\allowbreak{}Badge\allowbreak{}Art} / \code{mark\allowbreak{}Badges\allowbreak{}Seen} / \code{badge\allowbreak{}Label} & Elegir la chapa (solo del catálogo y de insignias que tienes) y el aviso «¡Nueva insignia!» \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Los módulos pequeños}{Los módulos pequeños}}
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.416\hsize}X>{\raggedright\arraybackslash\hsize=0.971\hsize}X>{\raggedright\arraybackslash\hsize=1.824\hsize}X>{\raggedright\arraybackslash\hsize=0.789\hsize}X}
+\toprule
+\textbf{Módulo} & \textbf{Funciones} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Módulo} & \textbf{Funciones} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{mail} & \code{send\allowbreak{}Verification\allowbreak{}Email}, \code{send\allowbreak{}Welcome\allowbreak{}Email}, \code{send\allowbreak{}Password\allowbreak{}Reset\allowbreak{}Email}, \code{send\allowbreak{}With\allowbreak{}Resend} & Correos con plantillas HTML propias, aviso anti-phishing. Resend en producción, SMTP a Mailpit en local & Cortacircuitos de Resend; la persona puede pedir el reenvío \\
+\code{gifs} & \code{search\allowbreak{}Gifs}, \code{resolve\allowbreak{}Gif}, \code{stored\allowbreak{}Gif\allowbreak{}View}, \code{gifs\allowbreak{}Enabled} & GIPHY con caché de 10 min y búsquedas iguales compartidas. \textbf{Nunca acepta una URL del cliente}: solo el id, que se resuelve en el servidor & Sin clave, los botones de GIF no aparecen \\
+\code{lyrics} & \code{lyrics\allowbreak{}For\allowbreak{}Song}, \code{lyrics\allowbreak{}For\allowbreak{}Picker}, \code{lyrics\allowbreak{}For\allowbreak{}Post}, \code{parse\allowbreak{}Lrc}, \code{clip\allowbreak{}Lines} & Letras de LRCLIB guardadas por canción; cada post solo muestra las líneas de su fragmento de 30 s & \code{LYRICS\_\allowbreak{}ENABLED=\allowbreak{}false} las apaga sin desplegar \\
+\code{metrics} & \code{get\allowbreak{}Metrics}, \code{list\allowbreak{}New\allowbreak{}Members} & Panel de la cuenta dueña: conteos, altas, canciones más publicadas (solo públicas). Nunca correos ni IPs & Solo rol dev con MFA; 20 por minuto \\
+\bottomrule
+\end{xltabular}}
+
+\section{\texorpdfstring{Backend: el worker y las tareas programadas}{Backend: el worker y las tareas programadas}}
+\label{sec:8}
+
+El worker es un proceso aparte (\code{npm run worker -\allowbreak{}w @sonora/\allowbreak{}api}) que usa \textbf{pg-boss}: una cola de tareas guardada en la misma Postgres (esquema \code{pgboss}), sin Redis. Las tareas están en \code{src/\allowbreak{}worker/\allowbreak{}jobs.\allowbreak{}ts} como funciones normales que llaman a los mismos módulos que la API.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d15.pdf}
+\caption{Arranque del worker}
+\end{figure}
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.445\hsize}X>{\raggedright\arraybackslash\hsize=0.445\hsize}X>{\raggedright\arraybackslash\hsize=1.813\hsize}X>{\raggedright\arraybackslash\hsize=1.297\hsize}X}
+\toprule
+\textbf{Tarea} & \textbf{Cuándo (UTC)} & \textbf{Qué hace} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Tarea} & \textbf{Cuándo (UTC)} & \textbf{Qué hace} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{reco-\allowbreak{}recompute} & Cada 5 min & Recalcula recomendaciones de quien tuvo actividad & Se reencola; «Para ti» usa los datos anteriores \\
+\code{post-\allowbreak{}colors} & Cada 5 min & Color dominante de hasta 200 portadas nuevas por pasada & Las fallidas se reintentan en un día \\
+\code{badges-\allowbreak{}award} & Cada 10 min & Insignias que dependen de otras personas & Se da en la siguiente pasada \\
+\code{storage-\allowbreak{}cleanup} & Cada hora (:15) & Borra archivos huérfanos del bucket & Vuelven a la cola \\
+\code{db-\allowbreak{}backup} & Diaria 03:30 y al arrancar & \code{pg\_\allowbreak{}dump}, comprueba con \code{pg\_\allowbreak{}restore -\allowbreak{}-\allowbreak{}list}, cifra con AES-256-GCM y guarda 14 días (siempre las 3 más nuevas) & Se registra; se reintenta al arrancar o al día siguiente \\
+\code{daily-\allowbreak{}purge} & Diaria 04:00 & Papelera y cuentas de más de 30 días, registros sin verificar, reservas, sesiones, impresiones, límites, avisos de 90 días, estados y archivos caducados & Cada paso va por su cuenta: si uno falla, los demás siguen y la tarea termina en error para que pg-boss la reintente \\
+\code{catalog-\allowbreak{}availability} & Diaria 04:30 & Comprueba qué previews siguen disponibles & Se intenta al día siguiente \\
+\code{plays-\allowbreak{}partitions} & Día 1 de cada mes & Crea particiones de \code{plays} y borra las de más de 90 días & También se asegura al arrancar \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Ejecutar una tarea a mano:} \code{npm run worker -\allowbreak{}w @sonora/\allowbreak{}api -\allowbreak{}-\allowbreak{} -\allowbreak{}-\allowbreak{}once post-\allowbreak{}colors}.
+
+\textbf{Lecciones aprendidas.} pg-boss 12 solo se distribuye como ESM y exporta \code{\{ Pg\allowbreak{}Boss \}}; el worker no usa \code{await} de nivel superior. Las purgas nunca borran todo de golpe: con volumen chocarían con el límite de 5 s y fallarían todas las noches (fallo real corregido con \code{in\allowbreak{}Batches}).
+
+\section{\texorpdfstring{La base de datos}{La base de datos}}
+\label{sec:9}
+
+\subsection{\texorpdfstring{Visión general}{Visión general}}
+
+PostgreSQL (versión 17 en local y en el CI; la imagen del worker trae el cliente 18 para las copias). \textbf{41 migraciones}, 63 sentencias \code{CREATE TABLE} (algunas son particiones), 72 funciones SQL y 78 triggers. Identificadores \code{uuid\_\allowbreak{}v7(\allowbreak{})} (ordenados en el tiempo, buenos para los índices). Extensiones: \code{citext} (texto sin distinguir mayúsculas, para correos y @usuarios), \code{pg\_\allowbreak{}trgm} (búsqueda por parecido) y \code{unaccent} (sin tildes).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d16.pdf}
+\caption{Dominios de la base de datos}
+\end{figure}
+
+\subsection{\texorpdfstring{El núcleo: personas, publicaciones e interacciones}{El núcleo: personas, publicaciones e interacciones}}
+
+\begin{sidewaysfigure}
+\centering
+\includegraphics[width=\textheight,height=0.9\textwidth,keepaspectratio]{diagramas/d17.pdf}
+\caption{El núcleo de la base de datos: personas, publicaciones e interacciones}
+\end{sidewaysfigure}
+
+Diagramas por dominio (catálogo, autenticación, Space, moderación): \href{https://github.com/kikisaito/sonora/blob/main/docs/DOCUMENTACION_TECNICA.md}{DOCUMENTACION\_TECNICA.md} \S{}2 y \href{https://github.com/kikisaito/sonora/blob/main/docs/DISENO_BD.md}{DISENO\_BD.md}.
+
+\subsection{\texorpdfstring{Las reglas que viven en la BD (y por qué)}{Las reglas que viven en la BD (y por qué)}}
+
+\textbf{Razonamiento.} Si la privacidad se comprobara en TypeScript, cada consulta nueva sería una oportunidad de olvidarla. En la BD hay \textbf{una} definición, y la API filtra siempre con ella. Incluso si alguien encontrara una inyección SQL, el rol de la app no puede saltársela ni modificar sus reglas.
+
+\subsubsection{\texorpdfstring{\code{can\_\allowbreak{}view\_\allowbreak{}post(\allowbreak{}viewer,\allowbreak{} post)}}{can\_view\_post(viewer, post)}}
+
+\begin{codigo}{postgresql}
+CASE
+  WHEN v.id IS NULL THEN false                          -- quien mira no existe o no está activo
+  WHEN p.deleted_at IS NOT NULL THEN p.author_id = p_viewer   -- papelera: solo su autor
+  WHEN p.author_id = p_viewer THEN true                 -- lo tuyo siempre
+  WHEN v.role IN ('admin','dev') AND v.two_factor_enabled
+       AND (p.is_discoverable OR <está reportado>) THEN true  -- staff con MFA: solo lo público o reportado
+  WHEN a.status <> 'active' OR p.hidden_at IS NOT NULL THEN false   -- autor suspendido u oculto
+  WHEN a.is_private AND NOT is_follower(p_viewer, a.id) THEN false  -- perfil privado
+  WHEN p.visibility = 'public'    THEN true
+  WHEN p.visibility = 'followers' THEN is_follower(p_viewer, a.id)
+  WHEN p.visibility = 'group'     THEN <es miembro del grupo>
+  WHEN p.audience_mode = 'include' THEN <está en la lista>
+  WHEN p.audience_mode = 'exclude' THEN <no está en la lista>
+  ELSE false                                            -- 'private' («Solo yo») cae aquí
+END
+\end{codigo}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.728\hsize}X>{\raggedright\arraybackslash\hsize=1.143\hsize}X>{\raggedright\arraybackslash\hsize=1.129\hsize}X}
+\toprule
+\textbf{Regla} & \textbf{Qué hace} & \textbf{Qué pasaría sin ella} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Regla} & \textbf{Qué hace} & \textbf{Qué pasaría sin ella} \\
+\midrule
+\endhead
+\code{can\_\allowbreak{}view\_\allowbreak{}post} & La anterior & Cualquier error en un listado filtraría posts privados \\
+\code{can\_\allowbreak{}view\_\allowbreak{}profile} & Perfil privado: solo seguidores aceptados & Se verían ubicación, portada y canciones de cuentas privadas \\
+\code{is\_\allowbreak{}discoverable} (columna calculada por triggers) & Público, de cuenta pública y activa, sin ocultar ni borrar & Explorar mostraría contenido privado \\
+\code{is\_\allowbreak{}staff} / \code{can\_\allowbreak{}moderate\_\allowbreak{}user} & Jerarquía dev \textgreater{} admin \textgreater{} user, \textbf{exige MFA} & Un \code{Viewer} falsificado con rol admin podría moderar \\
+\code{assert\_\allowbreak{}active\_\allowbreak{}actor} (trigger en cada tabla con acciones) & Una cuenta suspendida o desactivada no puede escribir & Una sesión vieja de una cuenta suspendida seguiría publicando \\
+Triggers de contadores & \code{post\_\allowbreak{}stats}, \code{user\_\allowbreak{}stats}, \code{public\_\allowbreak{}post\_\allowbreak{}count} siempre exactos & Contadores desincronizados con concurrencia \\
+\code{mentions\_\allowbreak{}require\_\allowbreak{}mutuals} & Solo se menciona a quien se sigue mutuamente & Spam de menciones a desconocidos \\
+\code{comments\_\allowbreak{}reply\_\allowbreak{}check} & Respuestas de un nivel y del mismo post & Hilos infinitos o respuestas cruzadas \\
+\code{post\_\allowbreak{}media\_\allowbreak{}check} & 10 medios, 8 fotos o GIF, 2 vídeos & Publicaciones gigantes saltándose la web \\
+\code{user\_\allowbreak{}badges\_\allowbreak{}check} & Las otorgadas, solo la cuenta dueña con MFA & Insignias falsas \\
+\code{posts\_\allowbreak{}short\_\allowbreak{}id\_\allowbreak{}guard} & Genera otro enlace corto si el azar repite uno; no se puede cambiar después & Colisiones o enlaces robados \\
+\code{moderation\_\allowbreak{}log} sin UPDATE ni DELETE para la app & Auditoría inmutable & Un moderador podría borrar sus huellas \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Lección aprendida (PL/pgSQL).} Un \code{CASE} que menciona \code{NEW.\allowbreak{}columna} falla en tablas que no tienen esa columna aunque esa rama no se ejecute: se usa \code{IF/\allowbreak{}ELSIF} por tabla. Y al borrar en cascada, el padre de la fila de contadores puede haber desaparecido ya: los triggers comprueban \code{AND EXISTS (\allowbreak{}SELECT 1 FROM \textless{}padre\textgreater{} .\allowbreak{}.\allowbreak{}.\allowbreak{})} (fallo real: la purga de cuentas se atascaba cada noche).
+
+\subsection{\texorpdfstring{Mínimo privilegio}{Mínimo privilegio}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.869\hsize}X>{\raggedright\arraybackslash\hsize=0.801\hsize}X>{\raggedright\arraybackslash\hsize=1.330\hsize}X}
+\toprule
+\textbf{Rol} & \textbf{Puede} & \textbf{No puede} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Rol} & \textbf{Puede} & \textbf{No puede} \\
+\midrule
+\endhead
+\code{sonora\_\allowbreak{}app} (la API y el worker en ejecución) & \code{SELECT}, \code{INSERT}, \code{UPDATE}, \code{DELETE}; ejecutar funciones & \code{DROP}, \code{ALTER}, \code{CREATE}, \code{TRUNCATE}; tocar \code{moderation\_\allowbreak{}log}; cambiar de rol \\
+Dueño del esquema & Todo & Solo se usa para migrar \\
+\bottomrule
+\end{xltabular}}
+
+Lo que necesita DDL en ejecución (crear particiones) va en funciones \code{SECURITY DEFINER} con \code{search\_\allowbreak{}path} fijo que solo reciben números. \textbf{Las pruebas se ejecutan con un usuario de mínimo privilegio}, así que se demuestra que la app funciona con él.
+
+\subsection{\texorpdfstring{Rendimiento en la BD}{Rendimiento en la BD}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.823\hsize}X>{\raggedright\arraybackslash\hsize=1.006\hsize}X>{\raggedright\arraybackslash\hsize=1.171\hsize}X}
+\toprule
+\textbf{Técnica} & \textbf{Dónde} & \textbf{Efecto} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Técnica} & \textbf{Dónde} & \textbf{Efecto} \\
+\midrule
+\endhead
+Índices compuestos para cada orden de listado & \code{(\allowbreak{}author\_\allowbreak{}id,\allowbreak{} created\_\allowbreak{}at DESC,\allowbreak{} id DESC)}, \code{(\allowbreak{}user\_\allowbreak{}id,\allowbreak{} discovered\_\allowbreak{}at DESC,\allowbreak{} song\_\allowbreak{}id DESC)}\dots{} & Las páginas por cursor leen solo lo necesario \\
+Índices parciales & \code{post\_\allowbreak{}colors\_\allowbreak{}retry .\allowbreak{}.\allowbreak{}.\allowbreak{} WHERE hex IS NULL}, solicitudes ARCO abiertas & Índices pequeños para consultas frecuentes \\
+GIN con trigramas y \code{tsvector} & Nombres, títulos, descripciones & Búsqueda rápida sin tildes y en español \\
+Tablas de contadores (\code{post\_\allowbreak{}stats}, \code{user\_\allowbreak{}stats}) & Mantenidas por triggers & Mostrar «7 me gusta» sin contar filas \\
+\code{plays} particionada por mes & Reproducciones & Borrar 3 meses viejos es soltar una partición, no un \code{DELETE} enorme \\
+Índice en cada clave foránea & Comprobado por \code{tests/\allowbreak{}modules/\allowbreak{}indices.\allowbreak{}test.\allowbreak{}ts} & Borrar una cuenta no recorre tablas enteras \\
+\code{is\_\allowbreak{}discoverable} antes de \code{can\_\allowbreak{}view\_\allowbreak{}post} & Ranking de «Para ti» & La función solo corre para lo no público (310 $\rightarrow$ 134 ms) \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Probar las reglas directamente}{Probar las reglas directamente}}
+
+\code{apps/\allowbreak{}api/\allowbreak{}db/\allowbreak{}tests/\allowbreak{}rules\_\allowbreak{}smoke.\allowbreak{}sql} ejecuta casos contra la BD de pruebas con \code{psql}:
+
+\begin{codigo}{bash}
+docker exec -i sonora-db-test-1 psql -U sonora -d sonora_test -v ON_ERROR_STOP=1 -q < apps/api/db/tests/rules_smoke.sql
+\end{codigo}
+
+\begin{nota}
+En Windows, ejecútalo desde Bash: PowerShell estropea el UTF-8 al redirigir archivos.
+\end{nota}
+
+\section{\texorpdfstring{Migraciones: qué son y cómo se hacen}{Migraciones: qué son y cómo se hacen}}
+\label{sec:10}
+
+\subsection{\texorpdfstring{Qué es una migración y para qué sirve}{Qué es una migración y para qué sirve}}
+
+Una migración es \textbf{un archivo SQL con un cambio del esquema} (crear una tabla, añadir una columna, un índice, una función). Las migraciones se aplican en orden y la BD recuerda cuáles ya tiene en la tabla \code{schema\_\allowbreak{}migrations}.
+
+Sirven para:
+
+\begin{itemize}
+\item \textbf{Reproducir la BD en cualquier sitio}: tu equipo, la BD de pruebas, el CI y producción quedan idénticos aplicando los mismos archivos.
+\item \textbf{Versionar el esquema con el código}: cada cambio va en el mismo commit que el código que lo usa.
+\item \textbf{Desplegar sin pasos manuales}: el worker aplica las pendientes al arrancar.
+\item \textbf{Poder deshacer}: cada archivo trae su sección para revertirlo.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d18.pdf}
+\caption{Las migraciones se aplican en orden}
+\end{figure}
+
+\subsection{\texorpdfstring{El formato (dbmate)}{El formato (dbmate)}}
+
+Sonora usa \textbf{dbmate}: archivos \code{.\allowbreak{}sql} con dos secciones. El nombre empieza por la fecha y hora, lo que fija el orden.
+
+\begin{codigo}{postgresql}
+-- db/migrations/20261220000041_color_portadas.sql
+
+-- migrate:up
+CREATE TABLE post_colors (
+  post_id    uuid PRIMARY KEY REFERENCES posts (id) ON DELETE CASCADE,
+  hex        text CHECK (hex ~ '^#[0-9a-f]{6}$'),
+  ...
+);
+CREATE INDEX post_colors_retry ON post_colors (checked_at) WHERE hex IS NULL;
+
+-- migrate:down
+DROP TABLE post_colors;
+\end{codigo}
+
+\begin{itemize}
+\item \code{migrate:\allowbreak{}up} es lo que se aplica. Se ejecuta \textbf{dentro de una transacción}: si una línea falla, no queda nada a medias.
+\item \code{migrate:\allowbreak{}down} deshace exactamente lo anterior.
+\end{itemize}
+
+\subsection{\texorpdfstring{Comandos}{Comandos}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.804\hsize}X>{\raggedright\arraybackslash\hsize=1.196\hsize}X}
+\toprule
+\textbf{Comando (desde la raíz)} & \textbf{Qué hace} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Comando (desde la raíz)} & \textbf{Qué hace} \\
+\midrule
+\endhead
+\code{npm run db:\allowbreak{}new \textless{}nombre\textgreater{} -\allowbreak{}w @sonora/\allowbreak{}api} & Crea \code{db/\allowbreak{}migrations/\allowbreak{}\textless{}fecha\textgreater{}\_\allowbreak{}\textless{}nombre\textgreater{}.\allowbreak{}sql} con las dos secciones vacías \\
+\code{npm run db:\allowbreak{}migrate -\allowbreak{}w @sonora/\allowbreak{}api} & Aplica las pendientes en la BD de desarrollo (\code{DATABASE\_\allowbreak{}URL}) \\
+\code{npm run db:\allowbreak{}test:\allowbreak{}migrate -\allowbreak{}w @sonora/\allowbreak{}api} & Lo mismo en la BD de pruebas (\code{TEST\_\allowbreak{}DATABASE\_\allowbreak{}URL}); \code{npm test} lo hace solo \\
+\code{npm run db:\allowbreak{}rollback -\allowbreak{}w @sonora/\allowbreak{}api} & Revierte la última \\
+\code{npm run db:\allowbreak{}types -\allowbreak{}w @sonora/\allowbreak{}api} & Regenera \code{src/\allowbreak{}server/\allowbreak{}db/\allowbreak{}types.\allowbreak{}generated.\allowbreak{}ts} leyendo la BD real (Kysely) \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Flujo completo para cambiar el esquema}{Flujo completo para cambiar el esquema}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d19.pdf}
+\caption{Flujo completo para cambiar el esquema}
+\end{figure}
+
+\subsection{\texorpdfstring{Reglas que no se rompen}{Reglas que no se rompen}}
+
+\begin{enumerate}
+\item \textbf{Nunca se edita una migración publicada.} Ya está aplicada en producción; cambiarla no la vuelve a ejecutar y deja las bases distintas. Se crea una nueva.
+\item \textbf{Cada clave foránea nueva lleva su índice} (o una justificación en \code{tests/\allowbreak{}modules/\allowbreak{}indices.\allowbreak{}test.\allowbreak{}ts}, que falla si falta).
+\item \textbf{Tablas nuevas con acciones de usuario} llevan el trigger \code{assert\_\allowbreak{}active\_\allowbreak{}actor}.
+\item \textbf{Valores nuevos de un enum} no se pueden usar como literal en la misma transacción (ni en un índice parcial): en un \code{CHECK}, \code{kind:\allowbreak{}:\allowbreak{}text IN (\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})}.
+\item \textbf{Después de migrar, \code{db:\allowbreak{}types}.} Si no, el código no ve las columnas nuevas y no compila.
+\end{enumerate}
+
+\subsection{\texorpdfstring{Si Windows bloquea dbmate}{Si Windows bloquea dbmate}}
+
+El Control de aplicaciones de Windows puede bloquear \code{dbmate.\allowbreak{}exe}. \textbf{No se desactiva la protección}: se usa \code{scripts/\allowbreak{}migrar-\allowbreak{}docker.\allowbreak{}sh}, que hace lo mismo que dbmate con \code{psql} dentro del contenedor (sección \code{migrate:\allowbreak{}up} en una transacción y la versión en \code{schema\_\allowbreak{}migrations}).
+
+\begin{codigo}{bash}
+bash scripts/migrar-docker.sh sonora-db-1 sonora apps/api/db/migrations
+bash scripts/migrar-docker.sh sonora-db-test-1 sonora_test apps/api/db/migrations
+# Revertir una concreta:
+bash scripts/migrar-docker.sh sonora-db-test-1 sonora_test apps/api/db/migrations down 20261220000041
+\end{codigo}
+
+\subsection{\texorpdfstring{Si una migración falla}{Si una migración falla}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.411\hsize}X>{\raggedright\arraybackslash\hsize=1.428\hsize}X>{\raggedright\arraybackslash\hsize=1.161\hsize}X}
+\toprule
+\textbf{Dónde} & \textbf{Qué pasa} & \textbf{Qué hacer} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Dónde} & \textbf{Qué pasa} & \textbf{Qué hacer} \\
+\midrule
+\endhead
+Local & La transacción se deshace; \code{schema\_\allowbreak{}migrations} no cambia & Corregir el archivo (aún no está publicado) y volver a aplicar \\
+CI & El paso de pruebas falla y no se despliega nada & Igual \\
+Producción & El worker no arranca (el pre-despliegue falla) y la API vieja sigue funcionando con el esquema viejo & No desplegar la API nueva; crear una migración nueva que corrija; desplegar el worker otra vez \\
+\bottomrule
+\end{xltabular}}
+
+\section{\texorpdfstring{Frontend: la web}{Frontend: la web}}
+\label{sec:11}
+
+\subsection{\texorpdfstring{Estructura}{Estructura}}
+
+\begin{codigo}{text}
+apps/web/src/
+(*@├@*)(*@─@*) proxy.ts             CSP con nonce por petición, reenvío de /api/*, dirección única
+(*@├@*)(*@─@*) app/                 Rutas (App Router de Next.js 16)
+(*@│@*)  (*@├@*)(*@─@*) layout.tsx        Layout raíz: fuentes, tema oscuro, proveedores, connection()
+(*@│@*)  (*@├@*)(*@─@*) globals.css       Tokens de color, vidrio, aurora, movimiento
+(*@│@*)  (*@├@*)(*@─@*) (landing)/        Presentación para quien no tiene sesión
+(*@│@*)  (*@├@*)(*@─@*) (auth)/           login, register, check-email, mfa, forgot-password, reset-password
+(*@│@*)  (*@├@*)(*@─@*) (app)/            La red social: inicio, explorar, perfil (u), post (p), publish,
+(*@│@*)  (*@│@*)                    search, library, notificaciones, song, artist, tag, settings,
+(*@│@*)  (*@│@*)                    onboarding, staff
+(*@│@*)  (*@└@*)(*@─@*) (legal)/          términos y privacidad
+(*@├@*)(*@─@*) components/
+(*@│@*)  (*@├@*)(*@─@*) ui/               Primitivas (botón, diálogo, menú, select(*@…@*)) sobre Radix, en vidrio
+(*@│@*)  (*@├@*)(*@─@*) app/              Estructura: cabecera, barra del móvil, reproductor, tutorial, avisos
+(*@│@*)  (*@├@*)(*@─@*) post/             Tarjeta, muro, carrusel, comentarios, letra, publicar, editar
+(*@│@*)  (*@├@*)(*@─@*) explore/          Lienzo infinito, filtro, fichas
+(*@│@*)  (*@├@*)(*@─@*) space/            Space del perfil y estado
+(*@│@*)  (*@├@*)(*@─@*) profile/          Recortador, fondo, compartir perfil
+(*@│@*)  (*@└@*)(*@─@*) gif/, staff/, brand/, landing/
+(*@├@*)(*@─@*) lib/                 api(), cliente de Better Auth, hooks, CSP, utilidades
+(*@└@*)(*@─@*) stores/player.ts     Reproductor global (Zustand)
+\end{codigo}
+
+\subsection{\texorpdfstring{Cómo fluyen los datos}{Cómo fluyen los datos}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d20.pdf}
+\caption{Cómo fluyen los datos en la web}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Única puerta a los datos:} \code{lib/\allowbreak{}api.\allowbreak{}ts} y el cliente de Better Auth. Ningún componente hace SQL ni importa código del servidor (ESLint lo impide).
+\item \textbf{Caché:} TanStack Query guarda cada respuesta por su clave y la renueva al volver a la pestaña (los muros no, para no reordenarse mientras lees).
+\item \textbf{Estado global mínimo:} solo el reproductor, que vive en el layout y sigue sonando al cambiar de pantalla.
+\end{itemize}
+
+\subsection{\texorpdfstring{\code{lib/\allowbreak{}}: funciones de apoyo}{lib/: funciones de apoyo}}
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.435\hsize}X>{\raggedright\arraybackslash\hsize=0.887\hsize}X>{\raggedright\arraybackslash\hsize=1.764\hsize}X>{\raggedright\arraybackslash\hsize=0.914\hsize}X}
+\toprule
+\textbf{Archivo} & \textbf{Funciones} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Archivo} & \textbf{Funciones} & \textbf{Para qué} & \textbf{Si falla} \\
+\midrule
+\endhead
+\code{api.\allowbreak{}ts} & \code{api\textless{}T\textgreater{}(\allowbreak{}path,\allowbreak{} opts)} & Llama a la API con \code{credentials:\allowbreak{} "include"}, JSON o multipart y un \textbf{tiempo límite} (20 s; 120 s en subidas) hecho a mano para que funcione en iOS antiguos & Lanza \code{Api\allowbreak{}Error} con el código y el mensaje en español de la API; si se agota el tiempo, «La conexión está tardando demasiado»; si un proxy devuelve HTML, «El servidor no respondió bien» \\
+ & \code{error\allowbreak{}Message(\allowbreak{}e)} & Texto para mostrar a partir de cualquier error & «No se pudo conectar. Revisa tu conexión.» \\
+ & \code{safe\allowbreak{}Next(\allowbreak{}valor)} & Ruta de vuelta tras entrar (\code{?next=\allowbreak{}}), solo del propio sitio & \code{/\allowbreak{}/\allowbreak{}otro.\allowbreak{}com} o \code{https:\allowbreak{}/\allowbreak{}/\allowbreak{}\dots{}} vuelven a \code{/\allowbreak{}} (evita la redirección abierta) \\
+ & \code{web\allowbreak{}Url(\allowbreak{}path)} & Dirección absoluta para los retornos de la API & — \\
+\code{auth-\allowbreak{}client.\allowbreak{}ts} & \code{auth\allowbreak{}Client}, \code{auth\allowbreak{}Error\allowbreak{}Message} & Cliente de Better Auth (entrar, registrarse, MFA, passkeys, Google) & Mensajes traducidos \\
+\code{hooks.\allowbreak{}ts} & \code{use\allowbreak{}Me}, \code{use\allowbreak{}Genres}, \code{use\allowbreak{}Player\allowbreak{}Mode}, \code{use\allowbreak{}Google\allowbreak{}Sign\allowbreak{}In}, \code{use\allowbreak{}Gifs\allowbreak{}Enabled}, \code{use\allowbreak{}Lyrics\allowbreak{}Enabled}, \code{is\allowbreak{}Staff} & Consultas comunes con su caché & Cada pantalla muestra su estado de error \\
+\code{csp.\allowbreak{}ts} & \code{content\allowbreak{}Security\allowbreak{}Policy(\allowbreak{}nonce)} & Construye la CSP (ver \S{}11.6) & — \\
+\code{edge.\allowbreak{}ts} & \code{edge\allowbreak{}Target}, \code{EDGE\_\allowbreak{}HEADER} & A dónde reenviar \code{/\allowbreak{}api/\allowbreak{}*} con la cabecera secreta & Sin variables, \code{null}: se usa el rewrite normal \\
+\code{canonical.\allowbreak{}ts} & \code{canonical\allowbreak{}Redirect} & \code{*.\allowbreak{}vercel.\allowbreak{}app} $\rightarrow$ \code{sonora.\allowbreak{}kikisait0.\allowbreak{}me} (308) & — \\
+\code{cover.\allowbreak{}ts} & \code{cover(\allowbreak{}url,\allowbreak{} tamaño)}, \code{cover\allowbreak{}Src\allowbreak{}Set}, \code{is\allowbreak{}Cover} & Pide la portada del tamaño justo (250, 500, 1000 px) & — \\
+\code{fade-\allowbreak{}img.\allowbreak{}ts} & \code{fade\allowbreak{}Img} & Fundido al cargar una imagen; nunca oculta las que ya están en caché ni las que fallan & Si falla, la imagen se ve sin fundido \\
+\code{lazy-\allowbreak{}part.\allowbreak{}tsx} & \code{lazy\allowbreak{}Part} & Carga bajo demanda de diálogos pesados; si no hay conexión, avisa y reintenta la próxima vez & Antes, un diálogo sin descargar tumbaba toda la app (fallo real corregido) \\
+\code{colors.\allowbreak{}ts} & \code{safe\allowbreak{}Hex}, \code{luminance}, \code{prefers\allowbreak{}Dark\allowbreak{}Text}, \code{SWATCHES} & Colores de las personas, siempre \code{\#rrggbb} validado & Un color inválido se ignora \\
+\code{explore-\allowbreak{}button.\allowbreak{}ts} & \code{use\allowbreak{}Button\allowbreak{}Prefs}, \code{save\allowbreak{}Button\allowbreak{}Prefs}, \code{EXPLORE\_\allowbreak{}COLORS}, \code{color\allowbreak{}From\allowbreak{}Param}, \code{ink\allowbreak{}On} & Preferencias del botón de filtros y colores del filtro de Explorar, validadas campo a campo & Un valor manipulado vuelve al de siempre \\
+\code{recent-\allowbreak{}searches.\allowbreak{}ts}, \code{search-\allowbreak{}prefs.\allowbreak{}ts} & Búsquedas recientes y qué sugiere el buscador & Solo en el dispositivo (\code{local\allowbreak{}Storage}) & Sin almacenamiento, vale para esa visita \\
+\code{sounds.\allowbreak{}ts} & \code{play(\allowbreak{}sonido)}, \code{sounds\allowbreak{}Enabled} & Sonidos sutiles sintetizados con Web Audio (sin archivos) & Sin Web Audio, silencio \\
+\code{time.\allowbreak{}ts} & \code{time\allowbreak{}Ago}, \code{full\allowbreak{}Date}, \code{post\allowbreak{}Time} & «hoy, 2:32 p. m.», «hace 3 h» & — \\
+\code{tour.\allowbreak{}ts} & \code{start\allowbreak{}Tour} & Abre el tutorial & — \\
+\code{fonts.\allowbreak{}ts} & \code{FONTS}, \code{font\allowbreak{}Class} & Las 8 tipografías del usuario (el mismo catálogo que la API y la BD) & — \\
+\code{server-\allowbreak{}api.\allowbreak{}ts} & \code{server\allowbreak{}Api}, \code{public\allowbreak{}Card} & Lecturas públicas desde el servidor de la web (tarjeta para compartir) & — \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{\code{stores/\allowbreak{}player.\allowbreak{}ts}: el reproductor}{stores/player.ts: el reproductor}}
+
+\begin{codigo}{typescript}
+const usePlayer = create((set, get) => ({
+  current: null, queue: [], playing: false,
+  async play(post, queue) {
+    if (get().current?.id === post.id) return get().toggle();   // mismo post: pausa/sigue
+    set({ current: post, loading: true });
+    const { playable } = await api(`/api/posts/${post.id}/play`);
+    if (!playable) return set({ error: "Audio no disponible" });
+    audio.src = post.previewStartSec > 0 ? `${playable.url}#t=${post.previewStartSec}` : playable.url;
+    await audio.play();
+  },
+  // toggle, seek, next, prev, addListened (cuenta la reproducción a los 5 s)
+}));
+\end{codigo}
+
+\textbf{Optimización:} cada tarjeta lee del reproductor solo lo suyo (\code{use\allowbreak{}Player(\allowbreak{}(\allowbreak{}s) =\allowbreak{}\textgreater{} s.\allowbreak{}current?.\allowbreak{}id =\allowbreak{}=\allowbreak{}=\allowbreak{} post.\allowbreak{}id)}). Antes se suscribían al estado entero y pulsar reproducir volvía a pintar todo el muro (464 $\rightarrow$ 88 ms de respuesta).
+
+\subsection{\texorpdfstring{Pantallas y componentes clave}{Pantallas y componentes clave}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.418\hsize}X>{\raggedright\arraybackslash\hsize=1.104\hsize}X>{\raggedright\arraybackslash\hsize=1.477\hsize}X}
+\toprule
+\textbf{Pantalla} & \textbf{Componentes} & \textbf{Qué hay que saber} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Pantalla} & \textbf{Componentes} & \textbf{Qué hay que saber} \\
+\midrule
+\endhead
+\code{/\allowbreak{}} Inicio & \code{Post\allowbreak{}Feed}, \code{Post\allowbreak{}Card}, \code{Suggestions}, \code{Welcome\allowbreak{}Steps}, \code{Tour} & Sin sesión, \code{proxy.\allowbreak{}ts} muestra la presentación (solo mira si existe la cookie, no toca la BD) \\
+\code{/\allowbreak{}explorar} & \code{Explore\allowbreak{}Canvas}, \code{Explore\allowbreak{}Filter}, \code{Post\allowbreak{}Sheet}, \code{Catalog\allowbreak{}Sheet}, \code{Sheet\allowbreak{}Frame} & Lienzo virtualizado (unas 60 fichas montadas aunque haya cientos), inercia, zoom, teclado y vista de lista accesible. Las fichas van en un portal para quedar por encima de la barra del móvil \\
+\code{/\allowbreak{}p/\allowbreak{}:\allowbreak{}id} & \code{Post\allowbreak{}Card}, \code{Song\allowbreak{}Panel}, \code{Post\allowbreak{}Lyrics}, \code{Comments}, \code{Gif\allowbreak{}Picker} & Acepta el enlace corto o el uuid \\
+\code{/\allowbreak{}publish} & \code{Track\allowbreak{}Picker}, \code{Media\allowbreak{}Picker}, \code{Lyrics\allowbreak{}Picker}, \code{Post\allowbreak{}Style\allowbreak{}Picker}, \code{Visibility\allowbreak{}Picker}, \code{Mention\allowbreak{}Textarea} & Las fotos se suben al elegirlas; vista previa en vivo con \code{Post\allowbreak{}Card preview} \\
+\code{/\allowbreak{}u/\allowbreak{}:\allowbreak{}usuario} (y \code{/\allowbreak{}@usuario}) & \code{Space\allowbreak{}Editor}, \code{Space\allowbreak{}Tile\allowbreak{}View}, \code{Backdrop}, \code{Badge\allowbreak{}Row}, \code{Share\allowbreak{}Profile} & El Space se edita arrastrando, con teclado y con «mantener pulsado» en el móvil \\
+\code{/\allowbreak{}settings} & \code{Settings\allowbreak{}Nav}, \code{Privacy\allowbreak{}Settings}, secciones & Índice pegado que marca dónde estás \\
+\code{/\allowbreak{}staff} & \code{Owner\allowbreak{}Panel} & Solo staff con MFA; la cuenta dueña ve métricas, insignias y equipo \\
+Todas & \code{App\allowbreak{}Shell}, \code{Mobile\allowbreak{}Nav}, \code{Player\allowbreak{}Bar}, \code{Notifications\allowbreak{}Bell}, \code{Terms\allowbreak{}Update}, \code{Ui\allowbreak{}Sounds} & Cabecera, barra inferior en el móvil, reproductor persistente, reaceptación de términos \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Seguridad en la web}{Seguridad en la web}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=1.410\hsize}X>{\raggedright\arraybackslash\hsize=0.441\hsize}X>{\raggedright\arraybackslash\hsize=1.149\hsize}X}
+\toprule
+\textbf{Medida} & \textbf{Dónde} & \textbf{Qué evita} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Medida} & \textbf{Dónde} & \textbf{Qué evita} \\
+\midrule
+\endhead
+CSP con \textbf{nonce} nuevo en cada petición, \code{strict-\allowbreak{}dynamic}, sin \code{'unsafe-\allowbreak{}inline'} en scripts & \code{proxy.\allowbreak{}ts} + \code{lib/\allowbreak{}csp.\allowbreak{}ts} & Que un script inyectado se ejecute (XSS) \\
+\code{connect-\allowbreak{}src} solo la web y la API; imágenes y audio solo del bucket y de los proveedores; iframes solo de los reproductores oficiales; \code{frame-\allowbreak{}ancestors 'none'}; \code{object-\allowbreak{}src 'none'} & \code{lib/\allowbreak{}csp.\allowbreak{}ts} & Exfiltrar datos a otro dominio; \emph{clickjacking} \\
+HSTS con preload, \code{nosniff}, \code{X-\allowbreak{}Frame-\allowbreak{}Options:\allowbreak{} DENY}, COOP y CORP \code{same-\allowbreak{}origin}, \code{Permissions-\allowbreak{}Policy}, \code{Referrer-\allowbreak{}Policy} & \code{next.\allowbreak{}config.\allowbreak{}ts} & Rebajar a http, adivinar tipos, incrustar la web \\
+React escapa todo el texto & Componentes & Un \code{\textless{}script\textgreater{}} en una descripción se ve como texto \\
+\code{safe\allowbreak{}Next} & Login y MFA & Redirección abierta tras entrar \\
+Colores solo \code{\#rrggbb} validado & \code{lib/\allowbreak{}colors.\allowbreak{}ts} & CSS inyectado con el color de un perfil \\
+Datos personales nunca en la URL & \code{check-\allowbreak{}email} usa \code{session\allowbreak{}Storage} & Que el correo quede en el historial o en la cabecera Referer \\
+\code{error.\allowbreak{}tsx} y \code{global-\allowbreak{}error.\allowbreak{}tsx} & \code{app/\allowbreak{}} & Pantalla en blanco ante un error inesperado \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Lección aprendida.} La CSP con nonce exige HTML generado en cada petición: el layout raíz llama a \code{connection(\allowbreak{})}. Si se volvieran a precompilar las páginas, los scripts perderían el nonce y la web dejaría de funcionar.
+
+\subsection{\texorpdfstring{Identidad visual y movimiento}{Identidad visual y movimiento}}
+
+\begin{itemize}
+\item \textbf{«Vidrio»:} blanco y negro; superficies \code{.\allowbreak{}glass} / \code{.\allowbreak{}glass-\allowbreak{}strong}; lo activo en blanco sólido con texto negro; títulos en Bricolage Grotesque (\code{.\allowbreak{}font-\allowbreak{}display}); el único color libre es el tono que elige cada persona para su perfil.
+\item \textbf{Movimiento:} solo \code{transform} y \code{opacity}, con los tokens \code{-\allowbreak{}-\allowbreak{}ease-\allowbreak{}out}, \code{-\allowbreak{}-\allowbreak{}ease-\allowbreak{}in} y \code{-\allowbreak{}-\allowbreak{}dur-\allowbreak{}*}; nunca \code{transition-\allowbreak{}all}. Todo se apaga con «reducir movimiento». Las transiciones entre pantallas usan \code{\textless{}View\allowbreak{}Transition\textgreater{}} de React en \code{app-\allowbreak{}shell.\allowbreak{}tsx}.
+\item \textbf{Accesibilidad:} contraste AA, «Saltar al contenido», foco visible, diálogos con trampa de foco, vista de lista para Explorar, \code{aria-\allowbreak{}pressed} en los interruptores.
+\end{itemize}
+
+\subsection{\texorpdfstring{Qué pasa si la API falla, vista desde la web}{Qué pasa si la API falla, vista desde la web}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.433\hsize}X>{\raggedright\arraybackslash\hsize=1.567\hsize}X}
+\toprule
+\textbf{Situación} & \textbf{Qué ve la persona} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Situación} & \textbf{Qué ve la persona} \\
+\midrule
+\endhead
+API caída & Aviso «No se pudo cargar\dots{}» con «Reintentar» en cada pantalla, nunca una pantalla en blanco \\
+API lenta & Esqueletos con brillo mientras espera; a los 20 s, aviso de conexión lenta \\
+API responde 500 o HTML & «El servidor no respondió bien. Inténtalo de nuevo en un momento.» \\
+Sin conexión a mitad de uso & Al volver la conexión, sigue cargando \\
+429 & El mensaje de la API («Demasiadas peticiones; espera un momento») \\
+\bottomrule
+\end{xltabular}}
+
+\section{\texorpdfstring{Docker: para qué se usa y cómo}{Docker: para qué se usa y cómo}}
+\label{sec:12}
+
+\subsection{\texorpdfstring{Qué es Docker, en corto}{Qué es Docker, en corto}}
+
+Docker ejecuta programas dentro de \textbf{contenedores}: cajas aisladas que traen todo lo que el programa necesita (su sistema, sus librerías, su configuración). Una \textbf{imagen} es la receta congelada; un \textbf{contenedor} es esa receta en marcha.
+
+Sonora usa Docker para dos cosas distintas:
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.445\hsize}X>{\raggedright\arraybackslash\hsize=0.583\hsize}X>{\raggedright\arraybackslash\hsize=1.972\hsize}X}
+\toprule
+\textbf{Uso} & \textbf{Archivo} & \textbf{Para qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Uso} & \textbf{Archivo} & \textbf{Para qué} \\
+\midrule
+\endhead
+\textbf{Infraestructura local} & \code{docker-\allowbreak{}compose.\allowbreak{}yml} & Tener en tu equipo, con un comando, la misma base de datos, almacenamiento y correo que en producción, sin instalarlos \\
+\textbf{Imágenes de producción} & \code{apps/\allowbreak{}api/\allowbreak{}Dockerfile}, \code{apps/\allowbreak{}web/\allowbreak{}Dockerfile} & Que Railway (o cualquier otro proveedor) construya y arranque la API y el worker siempre igual \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{\code{docker-\allowbreak{}compose.\allowbreak{}yml}: la infraestructura local}{docker-compose.yml: la infraestructura local}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d21.pdf}
+\caption{Infraestructura local con Docker Compose}
+\end{figure}
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.434\hsize}X>{\raggedright\arraybackslash\hsize=0.504\hsize}X>{\raggedright\arraybackslash\hsize=0.648\hsize}X>{\raggedright\arraybackslash\hsize=0.829\hsize}X>{\raggedright\arraybackslash\hsize=2.585\hsize}X}
+\toprule
+\textbf{Servicio} & \textbf{Imagen} & \textbf{Puerto local} & \textbf{Para qué} & \textbf{Detalle} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Servicio} & \textbf{Imagen} & \textbf{Puerto local} & \textbf{Para qué} & \textbf{Detalle} \\
+\midrule
+\endhead
+\code{db} & \code{postgres:\allowbreak{}17} & 5442 & BD de desarrollo & Volumen \code{db-\allowbreak{}data}: los datos sobreviven a reinicios \\
+\code{db-\allowbreak{}test} & \code{postgres:\allowbreak{}17} & 5443 & BD de las pruebas & En memoria (\code{tmpfs}): rápida y se vacía al reiniciar; \code{npm test} la vuelve a migrar \\
+\code{storage} & \code{rustfs/\allowbreak{}rustfs} & 9000 (API S3), 9001 (consola) & Almacenamiento compatible con S3 & Sustituye a MinIO, que dejó de publicar imágenes. El bucket lo crea la API la primera vez \\
+\code{mail} & \code{axllent/\allowbreak{}mailpit} & 1025 (SMTP), 8025 (web) & Captura los correos & Abre \url{http://localhost:8025} para ver los correos de verificación \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Endurecimiento del entorno local:} los puertos solo escuchan en \code{127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1} (antes en todas las interfaces: cualquiera en tu red podía conectarse a la BD con la contraseña de desarrollo) y \code{no-\allowbreak{}new-\allowbreak{}privileges} en todos los contenedores. Las contraseñas de este archivo son \textbf{solo para desarrollo}.
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.803\hsize}X>{\raggedright\arraybackslash\hsize=1.197\hsize}X}
+\toprule
+\textbf{Comando} & \textbf{Qué hace} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Comando} & \textbf{Qué hace} \\
+\midrule
+\endhead
+\code{npm run infra:\allowbreak{}up} & \code{docker compose up -\allowbreak{}d}: arranca los cuatro servicios \\
+\code{npm run infra:\allowbreak{}down} & Los detiene (los volúmenes se conservan) \\
+\code{docker compose ps} & Estado de cada servicio \\
+\code{docker compose logs -\allowbreak{}f db} & Registros de la BD \\
+\code{docker compose down -\allowbreak{}v} & Detiene \textbf{y borra los datos locales} (útil para empezar de cero) \\
+\code{docker exec -\allowbreak{}it sonora-\allowbreak{}db-\allowbreak{}1 psql -\allowbreak{}U sonora -\allowbreak{}d sonora} & Consola SQL de la BD de desarrollo \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Los Dockerfile de producción}{Los Dockerfile de producción}}
+
+Son \textbf{multietapa}: cada etapa parte de la anterior y la imagen final solo contiene lo necesario para ejecutar.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d22.pdf}
+\caption{Etapas de los Dockerfile de producción}
+\end{figure}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.420\hsize}X>{\raggedright\arraybackslash\hsize=1.243\hsize}X>{\raggedright\arraybackslash\hsize=1.336\hsize}X}
+\toprule
+\textbf{Etapa} & \textbf{Qué hace} & \textbf{Por qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Etapa} & \textbf{Qué hace} & \textbf{Por qué} \\
+\midrule
+\endhead
+\code{deps} & Copia los \code{package.\allowbreak{}json} y ejecuta \code{npm ci} del paquete & Docker reutiliza esta capa mientras no cambien las dependencias: builds más rápidos \\
+\code{build} & Compila con \code{next build} en modo \code{standalone} & Next genera una carpeta con solo lo que el servidor necesita \\
+\code{worker} & Añade el cliente de Postgres para \code{pg\_\allowbreak{}dump} & Las copias de seguridad \\
+\code{api} (o \code{web}) & Copia solo el resultado compilado & Imagen pequeña \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Medidas de seguridad en las imágenes:}
+
+\begin{itemize}
+\item Usuario \code{sonora} sin privilegios (nunca root).
+\item El código pertenece a root y es de \textbf{solo lectura} para el proceso; solo \code{.\allowbreak{}next/\allowbreak{}cache} es escribible. Si alguien comprometiera el proceso, no podría reescribir el código.
+\item Se eliminan \code{npm}, \code{npx} y \code{corepack} de la imagen final (no hacen falta para ejecutar).
+\item \code{apk upgrade} aplica los parches del sistema.
+\item \code{HEALTHCHECK} contra \code{/\allowbreak{}api/\allowbreak{}health} (API) o \code{/\allowbreak{}terminos} (web).
+\end{itemize}
+
+\textbf{Lección aprendida:} Docker construye por defecto la \textbf{última} etapa. Por eso la de la API va al final y el worker se pide con \code{-\allowbreak{}-\allowbreak{}target worker}.
+
+\begin{codigo}{bash}
+docker build -f apps/api/Dockerfile -t sonora-api .
+docker build -f apps/api/Dockerfile --target worker -t sonora-worker .
+docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_URL=/ -t sonora-web .
+\end{codigo}
+
+\begin{nota}
+Los tres se construyen \textbf{desde la raíz} del monorepo (el punto final), porque necesitan \code{packages/\allowbreak{}contracts}.
+\end{nota}
+
+\section{\texorpdfstring{Guía: correr Sonora en tu propia máquina}{Guía: correr Sonora en tu propia máquina}}
+\label{sec:13}
+
+\subsection{\texorpdfstring{Requisitos}{Requisitos}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=1.003\hsize}X>{\raggedright\arraybackslash\hsize=0.669\hsize}X>{\raggedright\arraybackslash\hsize=1.329\hsize}X}
+\toprule
+\textbf{Herramienta} & \textbf{Versión} & \textbf{Para qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Herramienta} & \textbf{Versión} & \textbf{Para qué} \\
+\midrule
+\endhead
+\textbf{Git} & Cualquiera reciente & Descargar el proyecto \\
+\textbf{Node.js} & \textbf{24} (el proyecto usa 24.12) & Ejecutar la API, la web y las herramientas \\
+\textbf{npm} & El que trae Node & Dependencias (workspaces) \\
+\textbf{Docker Desktop} (o Docker Engine + Compose) & Reciente & Base de datos, almacenamiento y correo \\
+Un editor (VS Code recomendado) & — & — \\
+En Windows: \textbf{Git Bash} & — & Para los scripts \code{.\allowbreak{}sh} \\
+\bottomrule
+\end{xltabular}}
+
+No hace falta instalar Postgres ni nada más: todo lo demás va en Docker.
+
+\subsection{\texorpdfstring{Paso a paso}{Paso a paso}}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d23.pdf}
+\caption{Correr Sonora en tu máquina, paso a paso}
+\end{figure}
+
+\textbf{1. Descargar el proyecto}
+
+\begin{codigo}{bash}
+git clone https://github.com/kikisaito/sonora.git
+cd sonora
+\end{codigo}
+
+\textbf{2. Instalar dependencias} (los tres paquetes a la vez gracias a los workspaces)
+
+\begin{codigo}{bash}
+npm install
+\end{codigo}
+
+\textbf{3. Crear los archivos de configuración}
+
+\begin{codigo}{bash}
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
+\end{codigo}
+
+Los valores de ejemplo funcionan tal cual con Docker. Solo conviene cambiar dos en \code{apps/\allowbreak{}api/\allowbreak{}.\allowbreak{}env}:
+
+\begin{itemize}
+\item \code{BETTER\_\allowbreak{}AUTH\_\allowbreak{}SECRET}: genera uno con \code{node -\allowbreak{}e "console.\allowbreak{}log(\allowbreak{}require(\allowbreak{}'crypto').\allowbreak{}random\allowbreak{}Bytes(\allowbreak{}32).\allowbreak{}to\allowbreak{}String(\allowbreak{}'base64'))"}.
+\item \code{DEMO\_\allowbreak{}PASSWORD}: si vas a usar los datos de demostración (12 caracteres o más).
+\end{itemize}
+
+Google, GIPHY y Resend son opcionales: sin sus claves, esas funciones simplemente no aparecen.
+
+\textbf{4. Arrancar la infraestructura}
+
+\begin{codigo}{bash}
+npm run infra:up
+docker compose ps    # espera a que db diga "healthy"
+\end{codigo}
+
+\textbf{5. Crear las tablas}
+
+\begin{codigo}{bash}
+npm run db:migrate -w @sonora/api
+\end{codigo}
+
+Si Windows bloquea \code{dbmate.\allowbreak{}exe} (Control de aplicaciones), no desactives la protección; usa el script alternativo desde Git Bash:
+
+\begin{codigo}{bash}
+bash scripts/migrar-docker.sh sonora-db-1 sonora apps/api/db/migrations
+\end{codigo}
+
+\textbf{6. (Opcional) Datos de demostración}: 10 personas y 18 publicaciones reales, con la contraseña de \code{DEMO\_\allowbreak{}PASSWORD}.
+
+\begin{codigo}{bash}
+npm run seed:demo -w @sonora/api
+\end{codigo}
+
+\textbf{7. Arrancar la API} (terminal 1)
+
+\begin{codigo}{bash}
+npm run dev:api
+curl http://localhost:4000/api/health   # {"status":"ok",...}
+\end{codigo}
+
+\textbf{8. Arrancar la web} (terminal 2)
+
+\begin{codigo}{bash}
+npm run dev:web
+\end{codigo}
+
+Abre \url{http://localhost:3000}.
+
+\textbf{9. Crear una cuenta.} Regístrate con cualquier correo (por ejemplo \code{yo@prueba.\allowbreak{}test}). El correo de verificación no sale a internet: ábrelo en \textbf{\url{http://localhost:8025}} (Mailpit) y pulsa el enlace.
+
+\textbf{10. (Opcional) El worker} (terminal 3), para recomendaciones, colores, insignias y limpiezas:
+
+\begin{codigo}{bash}
+npm run worker -w @sonora/api
+# o una sola tarea:
+npm run worker -w @sonora/api -- --once post-colors
+\end{codigo}
+
+\subsection{\texorpdfstring{Comandos del día a día}{Comandos del día a día}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.637\hsize}X>{\raggedright\arraybackslash\hsize=1.363\hsize}X}
+\toprule
+\textbf{Comando (desde la raíz)} & \textbf{Qué hace} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Comando (desde la raíz)} & \textbf{Qué hace} \\
+\midrule
+\endhead
+\code{npm run typecheck} & Tipos de los tres paquetes, incluido el contrato \\
+\code{npm run lint} & Estilo y la frontera web/API (sin avisos permitidos) \\
+\code{npm test} & Pruebas de la API (migra primero la BD de pruebas) y de la web \\
+\code{npm run test:\allowbreak{}stress -\allowbreak{}w @sonora/\allowbreak{}api} & Concurrencia y carga (\textasciitilde{}1 min, 10 000 publicaciones) \\
+\code{npm run build} & Compila la API y la web para producción \\
+\code{npm run db:\allowbreak{}types -\allowbreak{}w @sonora/\allowbreak{}api} & Regenera los tipos tras una migración \\
+\code{npm run start -\allowbreak{}w @sonora/\allowbreak{}web} & Sirve la web compilada (tras \code{npm run build -\allowbreak{}w @sonora/\allowbreak{}web}) \\
+\bottomrule
+\end{xltabular}}
+
+Antes de hacer commit deben pasar \code{npm run typecheck}, \code{npm run lint} y \code{npm test}; el CI repite todo eso más las reglas SQL y los dos builds.
+
+\subsection{\texorpdfstring{Problemas frecuentes}{Problemas frecuentes}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.827\hsize}X>{\raggedright\arraybackslash\hsize=0.769\hsize}X>{\raggedright\arraybackslash\hsize=1.404\hsize}X}
+\toprule
+\textbf{Síntoma} & \textbf{Causa} & \textbf{Solución} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Síntoma} & \textbf{Causa} & \textbf{Solución} \\
+\midrule
+\endhead
+\code{dbmate.\allowbreak{}exe} bloqueado en Windows & Control de aplicaciones & \code{bash scripts/\allowbreak{}migrar-\allowbreak{}docker.\allowbreak{}sh \dots{}} (\S{}10.6) \\
+\code{ECONNREFUSED 127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1:\allowbreak{}5442} & Docker no está arrancado & Abre Docker Desktop y \code{npm run infra:\allowbreak{}up} \\
+Puerto 3000 o 4000 ocupado & Un servidor anterior sigue vivo & Ciérralo; en PowerShell: \code{Get-\allowbreak{}Net\allowbreak{}TCPConnection -\allowbreak{}Local\allowbreak{}Port 3000} para ver el proceso \\
+403 «Origen no permitido» & \code{WEB\_\allowbreak{}URL} no coincide con la dirección desde la que abres la web & Usa \code{http:\allowbreak{}/\allowbreak{}/\allowbreak{}localhost:\allowbreak{}3000} (no \code{127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1}) o ajusta \code{WEB\_\allowbreak{}URL} \\
+No llega el correo & En local nunca sale a internet & Míralo en \url{http://localhost:8025} \\
+429 al entrar varias veces & Límites de inicio de sesión & Espera un minuto o, solo en local, \code{docker exec sonora-\allowbreak{}db-\allowbreak{}1 psql -\allowbreak{}U sonora -\allowbreak{}d sonora -\allowbreak{}c "delete from auth\_\allowbreak{}rate\_\allowbreak{}limits;"} \\
+Cambié \code{auth/\allowbreak{}auth.\allowbreak{}ts} y no pasa nada & Better Auth vive en \code{global\allowbreak{}This} & Reinicia \code{npm run dev:\allowbreak{}api} \\
+Las pruebas fallan tras reiniciar Docker & La BD de pruebas vive en memoria & \code{npm test} la vuelve a migrar; si no, \code{npm run db:\allowbreak{}test:\allowbreak{}migrate -\allowbreak{}w @sonora/\allowbreak{}api} \\
+El código no ve una columna nueva & Faltan los tipos & \code{npm run db:\allowbreak{}types -\allowbreak{}w @sonora/\allowbreak{}api} \\
+PowerShell rompe tildes al pasar un \code{.\allowbreak{}sql} a \code{psql} & Codificación & Usa Bash para redirigir archivos \\
+\bottomrule
+\end{xltabular}}
+
+\section{\texorpdfstring{Dependencias}{Dependencias}}
+\label{sec:14}
+
+\subsection{\texorpdfstring{API (\code{apps/\allowbreak{}api})}{API (apps/api)}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.818\hsize}X>{\raggedright\arraybackslash\hsize=0.968\hsize}X>{\raggedright\arraybackslash\hsize=1.214\hsize}X}
+\toprule
+\textbf{Paquete} & \textbf{Para qué} & \textbf{Riesgo y cómo se controla} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Paquete} & \textbf{Para qué} & \textbf{Riesgo y cómo se controla} \\
+\midrule
+\endhead
+\code{next} 16.5.1 & Servidor HTTP y rutas \code{/\allowbreak{}api} & Versión fijada; Dependabot avisa de parches \\
+\code{react}, \code{react-\allowbreak{}dom} & Requisito de Next & — \\
+\code{kysely} & Consultas SQL con tipos & Prohibidos \code{sql.\allowbreak{}raw}, \code{sql.\allowbreak{}lit}, \code{sql.\allowbreak{}id}, \code{sql.\allowbreak{}ref} (auditoría automática) \\
+\code{pg} & Driver de Postgres & Pool con tiempos máximos \\
+\code{better-\allowbreak{}auth}, \code{@better-\allowbreak{}auth/\allowbreak{}passkey} & Cuentas, sesiones, MFA, passkeys & Un solo hook \code{before} y uno \code{after}; pruebas de MFA, bloqueo y passkeys \\
+\code{zod} & Validación de toda entrada & — \\
+\code{sharp} & Procesar imágenes & Solo recibe archivos ya identificados por sus bytes; límite de píxeles \\
+\code{@aws-\allowbreak{}sdk/\allowbreak{}client-\allowbreak{}s3}, \code{@aws-\allowbreak{}sdk/\allowbreak{}s3-\allowbreak{}request-\allowbreak{}presigner} & Almacenamiento y URLs firmadas & Bucket privado \\
+\code{nodemailer} & SMTP en local & En producción se usa la API de Resend \\
+\code{pg-\allowbreak{}boss} & Cola de tareas del worker & Solo ESM \\
+\code{@sonora/\allowbreak{}contracts} & Tipos del contrato & Sin código \\
+Desarrollo: \code{typescript}, \code{vitest}, \code{eslint}, \code{eslint-\allowbreak{}config-\allowbreak{}next}, \code{dbmate}, \code{kysely-\allowbreak{}codegen}, \code{tsx}, \code{@types/\allowbreak{}*} & Compilar, probar, migrar, generar tipos, ejecutar scripts & No llegan a producción \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Web (\code{apps/\allowbreak{}web})}{Web (apps/web)}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.910\hsize}X>{\raggedright\arraybackslash\hsize=1.090\hsize}X}
+\toprule
+\textbf{Paquete} & \textbf{Para qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Paquete} & \textbf{Para qué} \\
+\midrule
+\endhead
+\code{next} 16.5.1, \code{react} 19.3.1 & Framework de la interfaz \\
+\code{@tanstack/\allowbreak{}react-\allowbreak{}query} & Caché y paginación de las peticiones \\
+\code{zustand} & Estado del reproductor \\
+\code{better-\allowbreak{}auth}, \code{@better-\allowbreak{}auth/\allowbreak{}passkey} & Cliente de inicio de sesión, MFA y passkeys \\
+\code{radix-\allowbreak{}ui}, \code{shadcn}, \code{class-\allowbreak{}variance-\allowbreak{}authority}, \code{cn} & Componentes accesibles (diálogos, menús, select\dots{}) y sus variantes \\
+\code{lucide-\allowbreak{}react} & Iconos \\
+\code{sonner} & Avisos emergentes (toasts) \\
+\code{next-\allowbreak{}themes} & Tema oscuro \\
+\code{qrcode} & Código QR al activar el MFA \\
+\code{tw-\allowbreak{}animate-\allowbreak{}css} & Animaciones de entrada de Radix \\
+Desarrollo: \code{tailwindcss} 4.3.3, \code{@tailwindcss/\allowbreak{}turbopack}, \code{typescript}, \code{vitest}, \code{eslint} & Estilos, tipos, pruebas \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Herramientas fuera de npm}{Herramientas fuera de npm}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=1.298\hsize}X>{\raggedright\arraybackslash\hsize=0.448\hsize}X>{\raggedright\arraybackslash\hsize=1.254\hsize}X}
+\toprule
+\textbf{Herramienta} & \textbf{Dónde} & \textbf{Para qué} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Herramienta} & \textbf{Dónde} & \textbf{Para qué} \\
+\midrule
+\endhead
+Docker y Docker Compose & Local y Railway & Infraestructura e imágenes \\
+PostgreSQL 17 (18 el cliente de copias) & Docker y Railway & Base de datos \\
+RustFS & Docker & S3 local \\
+Mailpit & Docker & Correo local \\
+GitHub Actions, CodeQL, Dependabot, OWASP ZAP & GitHub & CI, análisis estático, avisos de dependencias, escaneo dinámico (manual) \\
+Playwright (solo scripts de estrés del front) & Local & Escenarios en un navegador real \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Control de dependencias:} \code{npm audit -\allowbreak{}-\allowbreak{}omit=\allowbreak{}dev -\allowbreak{}-\allowbreak{}audit-\allowbreak{}level=\allowbreak{}high} en cada CI (0 vulnerabilidades), Dependabot semanal para npm y mensual para Actions y Docker, y \code{package-\allowbreak{}lock.\allowbreak{}json} versionado para que todas las instalaciones sean idénticas. Licencias de terceros: \href{https://github.com/kikisaito/sonora/blob/main/docs/LICENCIAS_TERCEROS.md}{LICENCIAS\_TERCEROS.md}.
+
+\section{\texorpdfstring{Seguridad: cómo podría vulnerarse y qué lo impide}{Seguridad: cómo podría vulnerarse y qué lo impide}}
+\label{sec:15}
+
+\subsection{\texorpdfstring{Cómo se razonó: defensa en profundidad}{Cómo se razonó: defensa en profundidad}}
+
+La idea guía es que \textbf{ninguna defensa dependa de otra}. Si una capa falla, la siguiente sigue protegiendo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.78\textheight,keepaspectratio]{diagramas/d24.pdf}
+\caption{Defensa en profundidad}
+\end{figure}
+
+Referencias usadas: \textbf{OWASP Top 10 (2021)}, \textbf{OWASP ASVS 4.0}, la guía de pruebas WSTG y la \textbf{LFPDPPP} (ley mexicana de datos personales).
+
+\subsection{\texorpdfstring{Matriz de amenazas}{Matriz de amenazas}}
+
+Para cada ataque: cómo se intentaría, qué lo impide hoy y qué se podría añadir.
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.417\hsize}X>{\raggedright\arraybackslash\hsize=0.630\hsize}X>{\raggedright\arraybackslash\hsize=1.287\hsize}X>{\raggedright\arraybackslash\hsize=2.083\hsize}X>{\raggedright\arraybackslash\hsize=0.583\hsize}X}
+\toprule
+\textbf{\#} & \textbf{Ataque} & \textbf{Cómo se intentaría} & \textbf{Qué lo impide hoy} & \textbf{Mejora posible} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Ataque} & \textbf{Cómo se intentaría} & \textbf{Qué lo impide hoy} & \textbf{Mejora posible} \\
+\midrule
+\endhead
+1 & \textbf{Inyección SQL} & \code{' OR 1=\allowbreak{}1 -\allowbreak{}-\allowbreak{}} en la búsqueda, un cursor o un @usuario & Todas las consultas son parametrizadas (Kysely); auditoría automática que falla si aparece \code{sql.\allowbreak{}raw} o SQL concatenado; 27 técnicas probadas en 10 puntos de entrada; rol \code{sonora\_\allowbreak{}app} sin DDL & — \\
+2 & \textbf{XSS} (inyectar scripts) & \code{\textless{}img src=\allowbreak{}x onerror=\allowbreak{}\dots{}\textgreater{}} en una descripción o un nombre & React escapa el texto; CSP con nonce sin \code{'unsafe-\allowbreak{}inline'} en scripts; \code{safe\allowbreak{}Text} & Quitar también \code{'unsafe-\allowbreak{}inline'} de estilos cuando las librerías lo permitan \\
+3 & \textbf{CSRF} (acciones con tu cookie desde otra web) & Un formulario oculto en otro sitio que hace POST a la API & Cookie \code{Same\allowbreak{}Site=\allowbreak{}Lax}; la API exige \code{Origin} igual a la web en toda petición que cambia datos & — \\
+4 & \textbf{IDOR} (ver lo de otro cambiando un id) & \code{GET /\allowbreak{}api/\allowbreak{}posts/\allowbreak{}\textless{}id ajeno privado\textgreater{}} & \code{can\_\allowbreak{}view\_\allowbreak{}post} en la BD; 404 igual que si no existiera; enlaces cortos aleatorios de \textasciitilde{}59 bits & — \\
+5 & \textbf{Escalada de privilegios} & Falsificar un \code{Viewer} con rol admin, o ser admin sin MFA & El \code{Viewer} lo construye el servidor; \code{require\allowbreak{}Staff} exige MFA; \code{is\_\allowbreak{}staff} y \code{can\_\allowbreak{}moderate\_\allowbreak{}user} lo vuelven a exigir en SQL & MFA obligatorio también para cuentas con muchos seguidores \\
+6 & \textbf{Fuerza bruta de contraseñas} & Probar miles de contraseñas & Límites por IP (proxy y Better Auth), bloqueo por cuenta (10 fallos $\rightarrow$ 15 min), contraseñas de 12+ caracteres y filtradas rechazadas & CAPTCHA (Cloudflare Turnstile) en el registro \\
+7 & \textbf{Enumeración de cuentas} & Ver si un correo «ya existe» al registrarse o recuperar la contraseña & Misma respuesta y tiempos equivalentes exista o no & — \\
+8 & \textbf{Secuestro de cuenta con Google} & Registrar tu correo sin verificar y esperar a que entres con Google & La cuenta sin verificar se borra al entrar con Google; nunca se unen & — \\
+9 & \textbf{Robo de cookie} & XSS o red insegura & Cookie \code{http\allowbreak{}Only} (JS no la lee), \code{Secure}, HSTS con preload; para tocar el MFA en cuentas sin contraseña hace falta una sesión de menos de 10 min & Revocar sesiones desde Ajustes («cerrar en todos los dispositivos») \\
+10 & \textbf{DoS de aplicación} & Miles de peticiones válidas, consultas caras & Límite por IP y global en memoria, límites por persona y acción, descarte de carga por espera estimada, tiempos máximos, «Para ti» reutilizado y limitado & — \\
+11 & \textbf{DDoS volumétrico} & Gigabits de tráfico & Solo la infraestructura (Vercel y Railway absorben parte) & Cloudflare delante de la API y \code{EDGE\_\allowbreak{}SECRET} activo \\
+12 & \textbf{Saltarse la web} & Llamar directamente a la dirección de Railway e inventar \code{x-\allowbreak{}vercel-\allowbreak{}forwarded-\allowbreak{}for} & \code{edge-\allowbreak{}guard.\allowbreak{}ts} lo rechaza \textbf{si \code{EDGE\_\allowbreak{}SECRET} está configurado}; si no, siguen frenando el bloqueo por cuenta y los límites por persona & \textbf{Configurar \code{EDGE\_\allowbreak{}SECRET} en Vercel y Railway} (pendiente) \\
+13 & \textbf{Archivos maliciosos} & SVG con JS, HTML disfrazado, bomba de descompresión, vídeo con duración falsa & Tipo por los bytes; 25 Mpx; 300 fotogramas; duración real; metadatos borrados; 10 000 vídeos mutados sin fallos & — \\
+14 & \textbf{SSRF} (hacer que el servidor pida URLs internas) & Dar una URL de portada \code{http:\allowbreak{}/\allowbreak{}/\allowbreak{}169.\allowbreak{}254.\allowbreak{}169.\allowbreak{}254/\allowbreak{}} o un GIF de otro dominio & Lista blanca de dominios https; \code{fetch\allowbreak{}Image} sin redirecciones; los GIF solo por id & — \\
+15 & \textbf{Suplantación con Unicode} & Nombres con caracteres invisibles o invertidos & \code{clean\allowbreak{}Text} los elimina & — \\
+16 & \textbf{Fuga de errores} & Provocar errores para ver tablas o rutas & \code{from\allowbreak{}Db\allowbreak{}Error} y \code{to\allowbreak{}Http\allowbreak{}Error}: solo código, mensaje y un \code{error\allowbreak{}Id} & — \\
+17 & \textbf{Bucket público} & Listar o leer fotos sin permiso & Bucket privado, URLs firmadas de 2 h, rutas con forma fija & Bajar el TTL si hace falta revocar al instante \\
+18 & \textbf{Clickjacking} & Incrustar Sonora en un iframe invisible & \code{X-\allowbreak{}Frame-\allowbreak{}Options:\allowbreak{} DENY} y \code{frame-\allowbreak{}ancestors 'none'} & — \\
+19 & \textbf{Redirección abierta} & \code{/\allowbreak{}login?next=\allowbreak{}/\allowbreak{}/\allowbreak{}sitio-\allowbreak{}malo.\allowbreak{}com} & \code{safe\allowbreak{}Next} & — \\
+20 & \textbf{Contrabando de peticiones} & \code{Transfer-\allowbreak{}Encoding} junto a \code{Content-\allowbreak{}Length} & Cualquier \code{Transfer-\allowbreak{}Encoding} $\rightarrow$ 411 & — \\
+21 & \textbf{Dependencia comprometida} & Un paquete de npm con código malicioso & \code{package-\allowbreak{}lock.\allowbreak{}json}, \code{npm audit} en el CI, Dependabot, CodeQL & Revisar a mano cada actualización mayor \\
+22 & \textbf{Secretos expuestos} & Clave en git o en el JavaScript público & \code{.\allowbreak{}env} fuera de git; nada secreto en \code{NEXT\_\allowbreak{}PUBLIC\_\allowbreak{}*}; mapas de código no se sirven; revisado el historial & Rotar los secretos con periodicidad \\
+23 & \textbf{Pérdida de datos} & Borrado accidental o ransomware & Copias diarias cifradas (14 días), papelera de 30 días, \code{moderation\_\allowbreak{}log} inmutable & Copiar las copias también fuera de Railway \\
+24 & \textbf{Abuso de terceros a través de Sonora} & Buscar sin freno para agotar la cuota de GIPHY o golpear a Deezer & Límites por persona, cachés, peticiones iguales compartidas, cortacircuitos & — \\
+25 & \textbf{Datos personales en la URL} & El correo en \code{?email=\allowbreak{}} queda en historiales y registros & Se pasa por \code{session\allowbreak{}Storage} & — \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Privacidad y cumplimiento (LFPDPPP)}{Privacidad y cumplimiento (LFPDPPP)}}
+
+\begin{itemize}
+\item \textbf{Consentimiento expreso y trazable:} casillas separadas y desmarcadas; \code{consent\_\allowbreak{}records} guarda versión, IP cifrada, navegador y hora exacta, y no se puede modificar.
+\item \textbf{Cifrado en reposo} de IPs y solicitudes ARCO (AES-256-GCM).
+\item \textbf{Derechos ARCO:} exportación JSON de todos tus datos, solicitudes con plazo de 20 días hábiles, panel del staff con MFA.
+\item \textbf{Oposición al perfilado:} sin afinidades ni similitud para quien se opone, y nadie usa sus datos para perfilar a otros.
+\item \textbf{Minimización:} el panel de métricas nunca ve correos, IPs ni contenido privado; los registros de seguridad no llevan datos personales.
+\end{itemize}
+
+Detalle: \href{https://github.com/kikisaito/sonora/blob/main/docs/CUMPLIMIENTO.md}{CUMPLIMIENTO.md} y \href{https://github.com/kikisaito/sonora/blob/main/docs/AVISO_DE_PRIVACIDAD.md}{AVISO\_DE\_PRIVACIDAD.md}.
+
+\section{\texorpdfstring{Endurecimiento aplicado (hardening)}{Endurecimiento aplicado (hardening)}}
+\label{sec:16}
+
+El endurecimiento se hizo por rondas: en cada una se escribieron pruebas de ataque y de estrés \textbf{antes} de corregir, se ejecutaron (muchas fallaron), se corrigió y se repitió hasta que todo pasó.
+
+\subsection{\texorpdfstring{Cronología}{Cronología}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.408\hsize}X>{\raggedright\arraybackslash\hsize=1.201\hsize}X>{\raggedright\arraybackslash\hsize=1.391\hsize}X}
+\toprule
+\textbf{Versión} & \textbf{Qué se endureció} & \textbf{Fallos reales encontrados} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Versión} & \textbf{Qué se endureció} & \textbf{Fallos reales encontrados} \\
+\midrule
+\endhead
+1.0–1.1 & OWASP Top 10 completo; anti-DoS en 7 capas & 15 de seguridad (por ejemplo, \code{get\allowbreak{}Profile\allowbreak{}By\allowbreak{}Id(\allowbreak{}"")} devolvía el perfil de otra persona; cuentas suspendidas seguían publicando) y 16 de DoS (no había ningún límite por IP) \\
+1.2 & Inyección SQL en profundidad, mínimo privilegio, MFA & La app se conectaba como dueña del esquema; un nombre de tabla interpolado \\
+1.3 & CSP con nonce, bloqueo por cuenta, contraseñas filtradas, passkeys & — \\
+1.4 & Separación web/API: CORS, CSRF, CSP propia & — \\
+1.5 & Subidas (fotos, GIF, vídeos), Docker & 7: redirección abierta, límite de fotos de perfil, cuerpo troceado, GPS en vídeos, fuga de URLs temporales, puertos de Docker abiertos a la red, código escribible en el worker \\
+1.6 & Privacidad, SAST (CodeQL) y DAST (ZAP), revisión externa & 6 de estrés (ARCO simultáneas, orden del historial\dots{}); enumeración de cuentas al registrarse; 14 acciones sin límite \\
+v3 & Enlaces cortos, notas, fondo del perfil, copias de seguridad, entrada única & Sin copias de la BD en producción; la dirección de Railway permitía saltarse Vercel \\
+Revisión externa & Excepción de subidas demasiado amplia, copias sin cifrar, contraseña de la BD visible en procesos, longitudes negativas & 6, todos corregidos \\
+3.6–3.14 & Rondas de estrés por versión & Ver \S{}17 y \href{https://github.com/kikisaito/sonora/blob/main/docs/RENDIMIENTO_Y_ESTRES.md}{RENDIMIENTO\_Y\_ESTRES.md} \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Resumen por capa}{Resumen por capa}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.391\hsize}X>{\raggedright\arraybackslash\hsize=1.609\hsize}X}
+\toprule
+\textbf{Capa} & \textbf{Medidas} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Capa} & \textbf{Medidas} \\
+\midrule
+\endhead
+Red & HTTPS obligatorio, HSTS con preload, mismo origen, IP real desde cabeceras de confianza \\
+Proxy de la API & 404 fuera de \code{/\allowbreak{}api}; CORS solo para la web; cuerpo máximo por ruta exacta; 411 sin longitud; cubo de fichas por IP (IPv6 por /64) y global; entrada única con secreto \\
+HTTP & \code{route(\allowbreak{})} en todas las rutas: sesión, CSRF, \code{no-\allowbreak{}store}, errores seguros, \code{read\allowbreak{}Form} sin 500 \\
+Módulos & Zod + \code{safe\allowbreak{}Text} en toda entrada; \code{rate\allowbreak{}Limit} en \textbf{todas} las acciones (también las de deshacer); ids con \code{UUID\_\allowbreak{}RE}; terceros solo con \code{fetch\allowbreak{}Json}/\code{fetch\allowbreak{}Image}; datos de proveedores con \code{sanitize\allowbreak{}Track} \\
+Autenticación & 12+ caracteres, scrypt, correo verificado, bloqueo por cuenta, HIBP, MFA, passkeys, sesión reciente para acciones sensibles, respuesta de registro uniforme \\
+Archivos & Tipo por bytes, recodificación, límites de píxeles, fotogramas, peso y duración; metadatos borrados; bucket privado \\
+Base de datos & Privacidad en SQL, \code{assert\_\allowbreak{}active\_\allowbreak{}actor}, contadores con guarda de cascada, mínimo privilegio, auditoría inmutable, tiempos máximos \\
+Web & CSP con nonce, cabeceras, \code{safe\allowbreak{}Next}, colores validados, \code{error.\allowbreak{}tsx}, tiempo máximo en \code{api(\allowbreak{})} \\
+Docker & Usuario sin privilegios, código de solo lectura, sin npm, parches, puertos locales solo en \code{127.\allowbreak{}0.\allowbreak{}0.\allowbreak{}1} \\
+Operación & Copias cifradas diarias, registros de seguridad en JSON, CodeQL, Dependabot, \code{npm audit}, rama \code{main} protegida \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{\texorpdfstring{Endurecimiento de esta versión (3.14.x)}{Endurecimiento de esta versión (3.14.x)}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.430\hsize}X>{\raggedright\arraybackslash\hsize=1.570\hsize}X}
+\toprule
+\textbf{Qué} & \textbf{Medida} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Qué} & \textbf{Medida} \\
+\midrule
+\endhead
+Explorar por color & Color validado en el servidor (422 si es raro, nunca quita el filtro); 200 peticiones hostiles a la vez solo dan 200, 422 o 429 \\
+Color de las portadas & Solo se descargan portadas de dominios de la lista; sin redirecciones; bombas de descompresión y archivos falsos se apuntan sin color \\
+Vista previa de los éxitos (3.14.1) & Solo para canciones de la lista actual (no sirve para pedir cualquier pista); id numérico; límite propio; los fallos no se guardan en caché \\
+Filtro de Explorar & Preferencias del botón validadas campo a campo; dos cambios rápidos no se pisan \\
+Fichas en el móvil & En un portal por encima de la barra de navegación: «Escuchar» siempre visible \\
+\bottomrule
+\end{xltabular}}
+
+\section{\texorpdfstring{Optimizaciones}{Optimizaciones}}
+\label{sec:17}
+
+\subsection{\texorpdfstring{Base de datos y API}{Base de datos y API}}
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.802\hsize}X>{\raggedright\arraybackslash\hsize=0.675\hsize}X>{\raggedright\arraybackslash\hsize=0.567\hsize}X>{\raggedright\arraybackslash\hsize=1.956\hsize}X}
+\toprule
+\textbf{Optimización} & \textbf{Antes} & \textbf{Después} & \textbf{Cómo} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Optimización} & \textbf{Antes} & \textbf{Después} & \textbf{Cómo} \\
+\midrule
+\endhead
+Ranking de «Para ti» & 310 ms & 134 ms & \code{is\_\allowbreak{}discoverable} antes de \code{can\_\allowbreak{}view\_\allowbreak{}post}; las 5 señales con joins en vez de 5 subconsultas por candidato \\
+Recalcular 50 usuarios & 5 854 ms & 4 217 ms & La similitud solo lee interacciones con mis canciones \\
+«Para ti» por persona & 240 cálculos/min posibles & 6/min, reutilizado 1 min & Sesión reutilizada, cálculo compartido, límite propio \\
+Descubrimientos & — & 7 ms & Índice \code{(\allowbreak{}user\_\allowbreak{}id,\allowbreak{} discovered\_\allowbreak{}at DESC,\allowbreak{} song\_\allowbreak{}id DESC)} \\
+Explorar por color con 10 000 posts & — & p95 3–31 ms & Tabla aparte \code{post\_\allowbreak{}colors} (no reescribe \code{posts} ni dispara sus triggers) \\
+Abrir un post (400 personas a la vez) & se descartaba el 95 \% & se sirven todas & Descarte por espera estimada en lugar de tope de cola \\
+Purgas nocturnas & fallaban con volumen & por tandas & \code{in\allowbreak{}Batches} con \code{SKIP LOCKED} \\
+Borrar cuentas & recorría tablas sin índice & índices en las 8 FK importantes & Migración 37; prueba que exige índice en cada FK \\
+Mostrar contadores & contar filas & leer \code{post\_\allowbreak{}stats} & Triggers que mantienen los contadores \\
+Hidratar un muro & una consulta por tarjeta & número fijo & \code{hydrate\allowbreak{}Posts} agrupa por ids \\
+Llamadas a terceros & esperar el tiempo límite en cada caída & fallar al instante & Cortacircuitos + cachés (búsqueda 5 min, éxitos 1 h, GIF 10 min) \\
+Imágenes & URL nueva en cada petición & caché del navegador & URLs firmadas agrupadas por hora \\
+\bottomrule
+\end{xltabular}}
+
+Con 10 000 publicaciones y 60 000 me gusta: Explorar 7 ms, Siguiendo 10 ms, detalle de post 4 ms, búsqueda global 5 ms.
+
+\subsection{\texorpdfstring{Frontend}{Frontend}}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.940\hsize}X>{\raggedright\arraybackslash\hsize=1.060\hsize}X}
+\toprule
+\textbf{Optimización} & \textbf{Resultado} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Optimización} & \textbf{Resultado} \\
+\midrule
+\endhead
+Medidas reservadas para imágenes y esqueletos & Saltos de diseño (CLS): Inicio 0,68 $\rightarrow$ 0; Ajustes 0,85 $\rightarrow$ 0,05; Post 0,13 $\rightarrow$ 0 \\
+Presentación con vídeo y fotos comprimidos & 3 067 $\rightarrow$ 1 727 KB \\
+Portadas del tamaño justo (\code{srcset}, según el zoom en Explorar) & Explorar $-$21 \% e Inicio $-$39 \% en imágenes \\
+Diálogos y editores bajo demanda (\code{lazy\allowbreak{}Part}) & 17–27 KB de JS comprimido menos por pantalla \\
+Cada tarjeta se suscribe solo a su parte del reproductor & Reproducir: 464 $\rightarrow$ 88 ms de respuesta (INP) \\
+Menú «$\cdots$» no modal & Abrirlo: 392 $\rightarrow$ 104 ms \\
+Explorar virtualizado & \textasciitilde{}60 fichas montadas con cientos de portadas; memoria 8 $\rightarrow$ 13 MB tras 300 arrastres \\
+\code{preconnect} a las portadas y al almacenamiento & DNS y TLS listos antes de la primera imagen \\
+Animaciones solo de \code{transform} y \code{opacity} & Ningún fotograma de más de 200 ms en un scroll de 200 tarjetas \\
+Muros sin reordenarse al volver a la pestaña & Menos peticiones y nada «salta» mientras lees \\
+\bottomrule
+\end{xltabular}}
+
+\section{\texorpdfstring{Pruebas y calidad}{Pruebas y calidad}}
+\label{sec:18}
+
+{\footnotesize\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.443\hsize}X>{\raggedright\arraybackslash\hsize=0.801\hsize}X>{\raggedright\arraybackslash\hsize=0.456\hsize}X>{\raggedright\arraybackslash\hsize=2.300\hsize}X}
+\toprule
+\textbf{Batería} & \textbf{Dónde} & \textbf{Cuántas} & \textbf{Qué cubre} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Batería} & \textbf{Dónde} & \textbf{Cuántas} & \textbf{Qué cubre} \\
+\midrule
+\endhead
+Funcionales de la API & \code{apps/\allowbreak{}api/\allowbreak{}tests/\allowbreak{}modules}, \code{tests/\allowbreak{}api} & 475 en total con seguridad & Cada caso de uso contra una Postgres real, HTTP con sesiones reales \\
+Seguridad & \code{apps/\allowbreak{}api/\allowbreak{}tests/\allowbreak{}security} & (incluidas) & Validación de entradas, control de acceso, SQLi, anti-DoS, CORS, MFA, passkeys, plataforma \\
+Estrés & \code{apps/\allowbreak{}api/\allowbreak{}tests/\allowbreak{}stress} & 91 & Concurrencia, carga de 10 000 posts, fuzzing de archivos, barrido HTTP de 86 rutas \\
+Web & \code{apps/\allowbreak{}web/\allowbreak{}tests} & 39 & CSP, \code{safe\allowbreak{}Next}, cliente de la API, preferencias manipuladas, sonidos, hora \\
+Reglas SQL & \code{apps/\allowbreak{}api/\allowbreak{}db/\allowbreak{}tests/\allowbreak{}rules\_\allowbreak{}smoke.\allowbreak{}sql} & — & Privacidad y triggers directamente en psql \\
+Navegador real & \code{scripts/\allowbreak{}estres-\allowbreak{}front/\allowbreak{}*.\allowbreak{}mjs} & 24 + 17 + 8 + 7 + 7 + 6 escenarios & Explorar, estrés general, tutorial, movimiento, UX, reposts y sonidos \\
+CI & \code{.\allowbreak{}github/\allowbreak{}workflows/\allowbreak{}ci.\allowbreak{}yml} & En cada push & \code{npm audit}, tipos, lint, pruebas con Postgres, S3 y correo reales, reglas SQL, builds \\
+Análisis estático & \code{codeql.\allowbreak{}yml} & En cada push & CodeQL \code{security-\allowbreak{}extended} \\
+\bottomrule
+\end{xltabular}}
+
+\textbf{Las pruebas usan un usuario de mínimo privilegio}: solo \code{reset\allowbreak{}Db}, \code{owner\allowbreak{}Query} y el setup global usan la conexión de dueño. Las llamadas a Deezer, iTunes y GIPHY se simulan (\code{vi.\allowbreak{}stub\allowbreak{}Global(\allowbreak{}"fetch",\allowbreak{} .\allowbreak{}.\allowbreak{}.\allowbreak{})}): ninguna prueba depende de la red.
+
+\section{\texorpdfstring{Riesgos pendientes y mejoras posibles}{Riesgos pendientes y mejoras posibles}}
+\label{sec:19}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=1.118\hsize}X>{\raggedright\arraybackslash\hsize=0.644\hsize}X>{\raggedright\arraybackslash\hsize=1.238\hsize}X}
+\toprule
+\textbf{Riesgo} & \textbf{Por qué queda} & \textbf{Qué haría} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Riesgo} & \textbf{Por qué queda} & \textbf{Qué haría} \\
+\midrule
+\endhead
+\code{EDGE\_\allowbreak{}SECRET} no configurado en producción & Requiere poner el mismo valor en Vercel y Railway & Configurarlo: cierra la entrada directa a Railway y las IPs inventadas \\
+Sin CDN/WAF delante de la API & Coste y configuración & Cloudflare delante; \code{CLIENT\_\allowbreak{}IP\_\allowbreak{}HEADER=\allowbreak{}cf-\allowbreak{}connecting-\allowbreak{}ip} \\
+Copias de la BD solo en el bucket de Railway & Simplicidad & Copiar también a otro proveedor \\
+CI no obligatorio en \code{main} & Decisión pendiente & Exigir el check antes de fusionar \\
+Sin CAPTCHA en el registro & Requiere cuenta de Cloudflare & Turnstile \\
+MFA opcional para usuarios & Fricción & Exigirlo a cuentas con muchos seguidores \\
+Una URL firmada vale hasta 2 h aunque el post se restrinja & Precio de cachear & Bajar el TTL \\
+Límites por IP por instancia & Están en memoria para ser baratos & Con varias instancias, límite global en la CDN \\
+Logs sin alertas & Railway los guarda pero no avisa & Alertas para \code{unhandled\_\allowbreak{}error} y \code{rate\_\allowbreak{}limited} \\
+Periodo de prueba de Railway (termina hacia el 30/12/2026) y dominio con renovación automática desactivada (vence el 04/03/2027) & Decisiones de pago & Elegir plan y renovar a tiempo; guía en \href{https://github.com/kikisaito/sonora/blob/main/docs/MIGRACION.md}{MIGRACION.md} \\
+Letras de LRCLIB y algunas chapas de terceros & Derechos de autor & Interruptor \code{LYRICS\_\allowbreak{}ENABLED}; sustituir chapas por propias \\
+Una sola persona mantiene todo & Proyecto académico & Esta documentación, \code{AGENTS.\allowbreak{}md}, CI y pruebas permiten que otra persona continúe \\
+\bottomrule
+\end{xltabular}}
+
+\section{\texorpdfstring{Glosario}{Glosario}}
+\label{sec:20}
+
+{\small\begin{xltabular}{\linewidth}{>{\raggedright\arraybackslash\hsize=0.403\hsize}X>{\raggedright\arraybackslash\hsize=1.597\hsize}X}
+\toprule
+\textbf{Término} & \textbf{Significado} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Término} & \textbf{Significado} \\
+\midrule
+\endhead
+\textbf{API} & El servidor que recibe peticiones y devuelve datos en JSON \\
+\textbf{Monorepo} & Un repositorio con varios paquetes que se desarrollan juntos \\
+\textbf{Contrato} & Los tipos que describen lo que viaja entre la web y la API (\code{@sonora/\allowbreak{}contracts}) \\
+\textbf{Viewer} & Quién hace la petición (id, rol, onboarding, MFA), construido por el servidor a partir de la sesión \\
+\textbf{Módulo dueño} & El único módulo que puede escribir en una tabla \\
+\textbf{Migración} & Archivo SQL versionado que cambia el esquema de la BD \\
+\textbf{Trigger} & Código de la BD que se ejecuta solo al insertar, cambiar o borrar filas \\
+\textbf{Kysely} & Librería para escribir SQL con tipos de TypeScript \\
+\textbf{Zod} & Librería que valida datos en tiempo de ejecución \\
+\textbf{pg-boss} & Cola de tareas guardada en Postgres \\
+\textbf{Cursor} & Marcador de «dónde me quedé» para pedir la página siguiente \\
+\textbf{CSP} & Content-Security-Policy: lista de lo que el navegador puede cargar y ejecutar \\
+\textbf{Nonce} & Número aleatorio de un solo uso que marca los scripts permitidos \\
+\textbf{CORS} & Reglas que deciden qué otras webs pueden leer las respuestas de la API \\
+\textbf{CSRF} & Ataque que usa tu sesión desde otra web para hacer acciones sin que lo sepas \\
+\textbf{IDOR} & Ver o modificar algo ajeno cambiando un identificador \\
+\textbf{MFA / TOTP} & Verificación en dos pasos con códigos de 6 dígitos que cambian cada 30 s \\
+\textbf{Passkey} & Inicio de sesión con huella, cara o PIN del dispositivo, sin contraseña \\
+\textbf{Cortacircuitos} & Mecanismo que deja de llamar a un servicio caído durante un rato \\
+\textbf{Descarte de carga} & Rechazar al instante (503) cuando el servidor está saturado, en vez de dejar a todos esperando \\
+\textbf{URL firmada} & Enlace temporal a un archivo privado \\
+\textbf{Preview} & Fragmento de 30 s de una canción que dan Deezer o iTunes \\
+\textbf{Modo embed} & Usar el reproductor oficial del proveedor en lugar del propio \\
+\textbf{Space} & El mosaico personal del perfil \\
+\textbf{ARCO} & Derechos de Acceso, Rectificación, Cancelación y Oposición sobre tus datos (LFPDPPP) \\
+\textbf{Hardening} & Endurecer: cerrar huecos de seguridad y robustez \\
+\textbf{p95} & El tiempo que no supera el 95 \% de las peticiones \\
+\textbf{INP / LCP / CLS} & Métricas de experiencia: respuesta a una interacción, tiempo hasta lo principal, saltos de diseño \\
+\bottomrule
+\end{xltabular}}
+

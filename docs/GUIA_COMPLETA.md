@@ -1066,35 +1066,19 @@ flowchart TB
 PostgreSQL (versión 17 en local y en el CI; la imagen del worker trae el cliente 18 para las copias). **41 migraciones**, 63 sentencias `CREATE TABLE` (algunas son particiones), 72 funciones SQL y 78 triggers. Identificadores `uuid_v7()` (ordenados en el tiempo, buenos para los índices). Extensiones: `citext` (texto sin distinguir mayúsculas, para correos y @usuarios), `pg_trgm` (búsqueda por parecido) y `unaccent` (sin tildes).
 
 ```mermaid
-flowchart TB
-  subgraph Personas
-    users; user_stats; sessions; user_identities; two_factors; passkeys
-  end
-  subgraph Catálogo
-    songs; artists; provider_tracks; genres
-  end
-  subgraph Social
-    follows; audience_groups
-  end
-  subgraph Publicaciones
-    posts; post_media; post_stats; post_colors; hashtags
-  end
-  subgraph Interacciones
-    likes; saves; reposts; plays; comments; discoveries
-  end
-  subgraph Recomendaciones
-    user_genre_affinity; user_similarity; pymk_suggestions; feed_sessions
-  end
-  subgraph Perfil
-    profile_tiles; space_media; profile_status; user_badges
-  end
-  subgraph Gobierno
-    reports; moderation_log; consent_records; arco_requests; notifications
-  end
-  Personas --> Social --> Publicaciones --> Interacciones --> Recomendaciones
-  Catálogo --> Publicaciones
-  Personas --> Perfil
-  Publicaciones --> Gobierno
+flowchart LR
+  P["<b>Personas</b><br/>users · user_stats · sessions<br/>user_identities · two_factors · passkeys"]
+  C["<b>Catálogo</b><br/>songs · artists<br/>provider_tracks · genres"]
+  S["<b>Social</b><br/>follows · audience_groups"]
+  PU["<b>Publicaciones</b><br/>posts · post_media · post_stats<br/>post_colors · hashtags"]
+  I["<b>Interacciones</b><br/>likes · saves · reposts · plays<br/>comments · discoveries"]
+  R["<b>Recomendaciones</b><br/>user_genre_affinity · user_similarity<br/>pymk_suggestions · feed_sessions"]
+  PE["<b>Perfil</b><br/>profile_tiles · space_media<br/>profile_status · user_badges"]
+  G["<b>Gobierno</b><br/>reports · moderation_log · notifications<br/>consent_records · arco_requests"]
+  P --> S --> PU --> I --> R
+  C --> PU
+  P --> PE
+  PU --> G
 ```
 
 ### 9.2 El núcleo: personas, publicaciones e interacciones
