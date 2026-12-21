@@ -331,76 +331,80 @@ export function PostCard({
           </p>
         )}
 
-        <div className="flex items-center gap-1.5 border-t border-[var(--card-line)] pt-3 text-sm text-[var(--card-muted)]">
-          <Link href={`/@${post.author.username}`} className="flex min-w-0 flex-1 items-center gap-2 hover:text-[var(--card-fg)]">
+        {/* Dos filas: con las cinco acciones en la misma fila, el nombre se
+            quedaba en una letra en tarjetas de ~360 px (las del muro) */}
+        <div className="space-y-2 border-t border-[var(--card-line)] pt-3 text-sm text-[var(--card-muted)]">
+          <Link href={`/@${post.author.username}`} className="flex w-fit max-w-full items-center gap-2 hover:text-[var(--card-fg)]">
             <UserAvatar name={post.author.displayName} url={post.author.avatarUrl} size={26} />
             <span className="truncate">{post.author.displayName}</span>
           </Link>
-          <button
-            data-sound
-            onClick={() => {
-              if (!post.viewer.liked) setPops((n) => n + 1);
-              void toggle("like");
-            }}
-            aria-pressed={post.viewer.liked}
-            aria-label="Me gusta"
-            className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.liked ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
-          >
-            <HeartIcon key={pops} className={`size-4 ${pops && post.viewer.liked ? "like-pop" : ""}`} fill={post.viewer.liked ? "currentColor" : "none"} />
-            {post.stats.likes}
-          </button>
-          <Link
-            href={`/p/${post.shortId}#comentarios`}
-            aria-label={`Comentarios (${post.stats.comments})`}
-            className="flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums hover:text-[var(--card-fg)] focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <MessageCircleIcon className="size-4" />
-            {post.stats.comments}
-          </Link>
-          {(post.viewer.canRepost || post.viewer.reposted) && (
+          <div className="-mx-1.5 flex items-center gap-1.5">
             <button
               data-sound
-              onClick={() => void toggle("repost")}
-              aria-pressed={post.viewer.reposted}
-              aria-label={post.viewer.reposted ? `Quitar de tus reposts (${post.stats.reposts})` : `Compartir en tu perfil (${post.stats.reposts})`}
-              title={post.viewer.reposted ? "Quitar de tus reposts" : "Compartir en tu perfil"}
-              className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.reposted ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
+              onClick={() => {
+                if (!post.viewer.liked) setPops((n) => n + 1);
+                void toggle("like");
+              }}
+              aria-pressed={post.viewer.liked}
+              aria-label="Me gusta"
+              className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.liked ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
             >
-              <Repeat2Icon className={`size-4 ${post.viewer.reposted ? "stroke-[2.6]" : ""}`} />
-              {post.stats.reposts > 0 && post.stats.reposts}
+              <HeartIcon key={pops} className={`size-4 ${pops && post.viewer.liked ? "like-pop" : ""}`} fill={post.viewer.liked ? "currentColor" : "none"} />
+              {post.stats.likes}
             </button>
-          )}
-          <button
-            data-sound
-            onClick={() => void toggle("save")}
-            aria-pressed={post.viewer.saved}
-            aria-label="Guardar"
-            className={`rounded-full p-1.5 focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.saved ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
-          >
-            <BookmarkIcon className="size-4" fill={post.viewer.saved ? "currentColor" : "none"} />
-          </button>
-          {/* No modal: uno modal marca toda la página como oculta y bloquea el scroll al abrirse (392 ms con un muro largo) */}
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger className="rounded-full p-1.5 hover:text-[var(--card-fg)]" aria-label="Más opciones">
-              <MoreHorizontalIcon className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {post.viewer.isAuthor ? (
-                <>
-                  <DropdownMenuItem onSelect={() => afterMenu(() => setEditing(true))}>
-                    <PencilIcon /> Editar
+            <Link
+              href={`/p/${post.shortId}#comentarios`}
+              aria-label={`Comentarios (${post.stats.comments})`}
+              className="flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums hover:text-[var(--card-fg)] focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <MessageCircleIcon className="size-4" />
+              {post.stats.comments}
+            </Link>
+            {(post.viewer.canRepost || post.viewer.reposted) && (
+              <button
+                data-sound
+                onClick={() => void toggle("repost")}
+                aria-pressed={post.viewer.reposted}
+                aria-label={post.viewer.reposted ? `Quitar de tus reposts (${post.stats.reposts})` : `Compartir en tu perfil (${post.stats.reposts})`}
+                title={post.viewer.reposted ? "Quitar de tus reposts" : "Compartir en tu perfil"}
+                className={`flex items-center gap-1 rounded-full px-1.5 py-1 text-xs tabular-nums focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.reposted ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
+              >
+                <Repeat2Icon className={`size-4 ${post.viewer.reposted ? "stroke-[2.6]" : ""}`} />
+                {post.stats.reposts > 0 && post.stats.reposts}
+              </button>
+            )}
+            <button
+              data-sound
+              onClick={() => void toggle("save")}
+              aria-pressed={post.viewer.saved}
+              aria-label="Guardar"
+              className={`rounded-full p-1.5 focus-visible:outline-2 focus-visible:outline-ring ${post.viewer.saved ? "text-[var(--card-fg)]" : "hover:text-[var(--card-fg)]"}`}
+            >
+              <BookmarkIcon className="size-4" fill={post.viewer.saved ? "currentColor" : "none"} />
+            </button>
+            {/* No modal: uno modal marca toda la página como oculta y bloquea el scroll al abrirse (392 ms con un muro largo) */}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger className="ml-auto rounded-full p-1.5 hover:text-[var(--card-fg)]" aria-label="Más opciones">
+                <MoreHorizontalIcon className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {post.viewer.isAuthor ? (
+                  <>
+                    <DropdownMenuItem onSelect={() => afterMenu(() => setEditing(true))}>
+                      <PencilIcon /> Editar
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void remove()} className="text-destructive">
+                      <Trash2Icon /> Borrar
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <DropdownMenuItem onSelect={() => afterMenu(() => setReporting(true))}>
+                    <FlagIcon /> Reportar
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => void remove()} className="text-destructive">
-                    <Trash2Icon /> Borrar
-                  </DropdownMenuItem>
-                </>
-              ) : (
-                <DropdownMenuItem onSelect={() => afterMenu(() => setReporting(true))}>
-                  <FlagIcon /> Reportar
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
       {reporting && <ReportDialog open={reporting} onOpenChange={setReporting} target={{ postId: post.id }} />}
